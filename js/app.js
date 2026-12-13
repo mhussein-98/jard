@@ -473,12 +473,30 @@ function fx(kind,title,msg,stamp){return new Promise(res=>{
 
 /* close a count: it's done and goes to the admin. Still editable (marked "edited after close") until the admin approves it;
    the owner can't delete it any more, and it's deleted on its own 60 days after closing */
+/* items with nothing recorded yet ("لا يوجد" counts as recorded) */
+function uncounted(id){const m=months[id];const cc=id===cur?counts:(()=>{try{return JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}catch(e){return {}}})();
+ return m.items.filter(i=>!cc[key(i)]?.entries?.length)}
+function ckAsk(id,left){return new Promise(res=>{const m=months[id];let done=false;
+ const fin=r=>{if(done)return;done=true;ob.disconnect();$('ck').classList.remove('on');res(r)};
+ $('ckT').textContent='فاضل '+left.length+' صنف متجردوش';
+ $('ckP').textContent='في '+lbl(id)+'. ارجع كمّلهم، أو اقفل برضه لو مش موجودين أو مش محتاجين يتجردوا — '+(CLOUD&&m.owner?'هتفضل تقدر تعدّل لحد ما الأدمن يعتمده.':'هتفضل تقدر تعدّل فيه.');
+ let g=null,html='';for(const it of left){if(it.g!==g){g=it.g;html+=`<div class="hd2">${esc(g||'بدون قسم')} (${left.filter(x=>x.g===g).length})</div>`}
+  html+=`<button class="ckr" data-ck="${esc(key(it))}" type="button">${esc(it.n)}<small>${esc([codeTxt(it),it.u].filter(Boolean).join(' · '))}</small></button>`}
+ $('ckL').innerHTML=html;$('ckL').scrollTop=0;
+ const goBack=k=>{fin('back');if(id!==cur)setMonth(id);fS='none';fG='';fQ='';$('q').value='';saveUI();filters();render();window.scrollTo({top:0});
+  const it=k&&findItem(k);if(it)openSheet(it);else toast('دول الـ '+left.length+' صنف اللي لسه متجردوش')};
+ $('ckBack').onclick=()=>goBack(null);$('ckGo').onclick=()=>fin('close');
+ $('ckL').onclick=e=>{const b=e.target.closest('[data-ck]');if(b)goBack(b.dataset.ck)};
+ const ob=new MutationObserver(()=>{if(!$('ck').classList.contains('on'))fin('back')});
+ $('ck').classList.add('on');ob.observe($('ck'),{attributes:true,attributeFilter:['class']})})}
 const myOpenBr=()=>Object.values(months).filter(m=>m.kind==='br'&&!m.closed&&canManage(m)&&(!CLOUD||!m.owner||m.owner===ME()));
 async function closeCount(id,ask=true){const m=months[id];if(!m)return false;
  if(m.closed)return toast('الجرد ده مقفول خلاص'),false;
  if(!canManage(m))return toast(roMsg()),false;
  if(CLOUD&&m.owner&&CL.pending()){toast(navigator.onLine?'استنى ثانية لحد ما الجرد كله يترفع وجرّب تاني':'لازم الجرد كله يترفع الأول — شغّل النت وجرّب تاني');kick();return false}
- if(ask&&!(await confirmBox('تقفل '+lbl(id)+'؟',CLOUD&&m.owner?'هيروح للأدمن يراجعه. هتفضل تقدر تعدّل فيه وتصدّره اكسيل لحد ما الأدمن يعتمده، بس مش هتقدر تمسحه. بعد 60 يوم من القفل بيتمسح لوحده.':'هيفضل موجود تعدّل فيه وتصدّره اكسيل.','اقفل الجرد')))return false;
+ const left=uncounted(id);
+ if(left.length){if((await ckAsk(id,left))!=='close')return false}
+ else if(ask&&!(await confirmBox('تقفل '+lbl(id)+'؟',CLOUD&&m.owner?'هيروح للأدمن يراجعه. هتفضل تقدر تعدّل فيه وتصدّره اكسيل لحد ما الأدمن يعتمده، بس مش هتقدر تمسحه. بعد 60 يوم من القفل بيتمسح لوحده.':'هيفضل موجود تعدّل فيه وتصدّره اكسيل.','اقفل الجرد')))return false;
  await fx('close',lbl(id));
  m.closed=new Date().toISOString();logH({k:'close',x:lbl(id),mm:id,ml:lbl(id)});
  saveMonthRaw(id);qSheet(id);

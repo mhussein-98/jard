@@ -417,3 +417,10 @@ body.canwh .notwh{display:none!important}
 @keyframes fadeOut{to{opacity:0}}
 @keyframes stOff{0%{opacity:1;transform:scale(1) rotate(-14deg)}100%{opacity:0;transform:translate(-90px,-160px) scale(1.5) rotate(-60deg)}}
 @keyframes lkDrop{0%{opacity:1;transform:none}30%{transform:translateY(-10px) rotate(8deg)}100%{opacity:0;transform:translateY(140px) rotate(35deg)}}
+
+/* before closing: the items nobody counted yet */
+.ckl{max-height:42vh;overflow:auto;margin:10px 0 4px;border:1.5px solid var(--line);border-radius:14px;padding:0 12px}
+.ckl .hd2{background:var(--card)}
+.ckr{display:block;width:100%;text-align:right;padding:9px 2px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px;background:none;color:inherit}
+.ckr:last-child{border-bottom:0}.ckr small{display:block;color:var(--mute);font-weight:400;font-size:12px;margin-top:1px}
+#ck .bt.pri{background:var(--ink);border-color:var(--ink);color:var(--bg)}#ck .bt.dng{color:var(--red)}
