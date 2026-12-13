@@ -1,34 +1,47 @@
 -- ============================================================
--- جرد المخزن والفروع — قاعدة البيانات على Supabase (المرحلة 2)
+-- جرد المخزن والفروع — قاعدة البيانات على Supabase
 -- شغّل الملف ده كله مرة واحدة من Supabase: SQL Editor ← New query ← Run.
 -- آمن لو اتشغّل تاني (بيحدّث الدوال والسياسات من غير ما يمسح بيانات).
 -- ============================================================
 
--- ---------- المستخدمين والأدوار ----------
--- pending: سجّل ومستني موافقة · jard: جارد · super: مشرف (يرفع كشف المخزن ويحدد المشاركين)
--- admin: صاحب التطبيق · disabled: موقوف
+-- ---------- مين يدخل: قايمة الإيميلات المسموحة ----------
+-- الدخول بجوجل أو بإيميل وباسورد (الحسابات دي بيعملها الأدمن من لوحة Supabase).
+-- أي حد يدخل وإيميله مش في القايمة دي مبيشوفش أي بيانات.
+-- admin: صاحب التطبيق · super: مشرف (يرفع كشف المخزن ويحدد المشاركين) · counter: جارد
+create table if not exists public.allowed (
+  email text primary key,
+  role text not null default 'counter' check (role in ('admin','super','counter')),
+  name text not null default '',
+  added_by uuid default auth.uid(),
+  created_at timestamptz not null default now()
+);
+
+-- كل حساب دخل مرة (بجوجل أو باسورد) بيتعمله profile فيه اسمه وإيميله
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   email text,
   name text not null default '',
-  role text not null default 'pending' check (role in ('pending','jard','super','admin','disabled')),
   created_at timestamptz not null default now()
 );
+alter table public.profiles drop column if exists role;
 
 create or replace function public.my_role() returns text
 language sql stable security definer set search_path = public as
-$$ select role from public.profiles where id = auth.uid() $$;
+$$ select a.role from public.profiles p join public.allowed a on a.email = lower(p.email) where p.id = auth.uid() $$;
 
 create or replace function public.is_active() returns boolean
 language sql stable security definer set search_path = public as
-$$ select coalesce((select role in ('jard','super','admin') from public.profiles where id = auth.uid()), false) $$;
+$$ select public.my_role() is not null $$;
 
--- أي حد يسجّل بيتعمله profile "مستني موافقة"
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as
 $$ begin
   insert into public.profiles (id, email, name)
-  values (new.id, new.email, coalesce(nullif(trim(new.raw_user_meta_data->>'name'), ''), split_part(new.email, '@', 1)))
+  values (new.id, lower(new.email), coalesce(
+    nullif(trim((select a.name from public.allowed a where a.email = lower(new.email))), ''),
+    nullif(trim(new.raw_user_meta_data->>'full_name'), ''),
+    nullif(trim(new.raw_user_meta_data->>'name'), ''),
+    split_part(new.email, '@', 1)))
   on conflict (id) do nothing;
   return new;
 end $$;
@@ -36,26 +49,48 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- محدش يغيّر دوره غير الأدمن (أو صاحب المشروع من الـ SQL Editor)
+-- الإيميل في الـ profile مبيتغيرش من التطبيق (الاسم بس)
 create or replace function public.guard_profile() returns trigger
 language plpgsql security definer set search_path = public as
-$$ begin
-  if auth.uid() is not null and new.role is distinct from old.role and coalesce(public.my_role(), '') <> 'admin' then
-    raise exception 'only admin can change roles';
-  end if;
-  if auth.uid() is not null and new.role is distinct from old.role and old.id = auth.uid() then
-    raise exception 'admin cannot change own role';
-  end if;
-  new.email := old.email;
-  return new;
-end $$;
+$$ begin new.email := old.email; return new; end $$;
 drop trigger if exists profiles_guard on public.profiles;
 create trigger profiles_guard before update on public.profiles
   for each row execute function public.guard_profile();
 
+-- الإيميلات بتتحفظ بحروف صغيرة، والأدمن ميقدرش يشيل نفسه أو ينزّل دوره بالغلط
+create or replace function public.guard_allowed() returns trigger
+language plpgsql security definer set search_path = public as
+$$ declare me text := (select email from public.profiles where id = auth.uid());
+begin
+  if tg_op = 'DELETE' then
+    if auth.uid() is not null and old.email = me then raise exception 'admin cannot remove own email'; end if;
+    return old;
+  end if;
+  new.email := lower(trim(new.email));
+  if new.email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'invalid email'; end if;
+  if tg_op = 'UPDATE' and auth.uid() is not null and old.email = me and (new.role <> 'admin' or new.email <> old.email) then
+    raise exception 'admin cannot change own role';
+  end if;
+  return new;
+end $$;
+drop trigger if exists allowed_guard on public.allowed;
+create trigger allowed_guard before insert or update or delete on public.allowed
+  for each row execute function public.guard_allowed();
+
+-- مين انا: بيرجّع الدور (null = مش مسموحله)
+create or replace function public.whoami() returns json
+language sql stable security definer set search_path = public as
+$$ select json_build_object('id', p.id, 'email', p.email, 'name', p.name, 'role', a.role)
+   from public.profiles p left join public.allowed a on a.email = lower(p.email) where p.id = auth.uid() $$;
+
+-- الناس اللي دخلوا ومسموحلهم (لاختيار المشاركين في جرد المخزن)
+create or replace function public.members() returns json
+language sql stable security definer set search_path = public as
+$$ select case when public.is_active() then coalesce(json_agg(json_build_object('id', p.id, 'name', p.name, 'role', a.role) order by p.name), '[]'::json) end
+   from public.profiles p join public.allowed a on a.email = lower(p.email) $$;
 -- ---------- الجرد (شيت لكل جرد فرع أو جرد مخزن شهري) ----------
 -- data: نفس شكل الجرد في التطبيق (الفرع، الشهر، الأصناف…)
--- parts: المشاركين في جرد المخزن (null = كل الجاردين المتوافق عليهم)
+-- parts: المشاركين في جرد المخزن (null = كل الجاردين المسموحلهم)
 create table if not exists public.sheets (
   id text primary key,
   kind text not null check (kind in ('br','wh')),
@@ -197,6 +232,7 @@ begin
 end $$;
 
 -- ---------- الصلاحيات (Row Level Security) ----------
+alter table public.allowed enable row level security;
 alter table public.profiles enable row level security;
 alter table public.sheets enable row level security;
 alter table public.entries enable row level security;
@@ -212,6 +248,17 @@ drop policy if exists profiles_upd on public.profiles;
 create policy profiles_upd on public.profiles for update to authenticated
   using (id = auth.uid() or public.my_role() = 'admin')
   with check (id = auth.uid() or public.my_role() = 'admin');
+
+-- قايمة الإيميلات المسموحة: الأدمن بس يشوفها ويعدّلها
+drop policy if exists allowed_sel on public.allowed;
+create policy allowed_sel on public.allowed for select to authenticated using (public.my_role() = 'admin');
+drop policy if exists allowed_ins on public.allowed;
+create policy allowed_ins on public.allowed for insert to authenticated with check (public.my_role() = 'admin');
+drop policy if exists allowed_upd on public.allowed;
+create policy allowed_upd on public.allowed for update to authenticated
+  using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+drop policy if exists allowed_del on public.allowed;
+create policy allowed_del on public.allowed for delete to authenticated using (public.my_role() = 'admin');
 
 drop policy if exists sheets_sel on public.sheets;
 -- (بيشوف أعمدة الصف نفسه مش can_read_sheet: الـ upsert بيطبّق شرط القراءة على الصف الجديد قبل ما يتحفظ)
@@ -266,15 +313,17 @@ drop policy if exists catalog_sel on public.catalog;
 create policy catalog_sel on public.catalog for select to authenticated using (public.is_active());
 
 grant usage on schema public to authenticated;
-grant select, update (name, role) on public.profiles to authenticated;
+grant select, update (name) on public.profiles to authenticated;
+grant select, insert, update, delete on public.allowed to authenticated;
 grant select, insert, update on public.sheets, public.entries, public.notes, public.sheet_items to authenticated;
 grant select, insert on public.history to authenticated;
 grant select on public.catalog, public.sheet_list to authenticated;
 grant execute on function public.publish_catalog(int, jsonb, text), public.my_role(), public.is_active(),
-  public.can_read_sheet(text), public.can_write_sheet(text) to authenticated;
-revoke all on public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog from anon;
+  public.can_read_sheet(text), public.can_write_sheet(text), public.whoami(), public.members() to authenticated;
+revoke all on public.allowed, public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog from anon;
 
 -- ============================================================
--- بعد ما تسجّل دخول من التطبيق أول مرة، خلّي نفسك أدمن (غيّر الإيميل):
---   update public.profiles set role = 'admin' where email = 'you@example.com';
+-- أول أدمن (غيّر الإيميل لإيميلك وشغّل السطر ده مرة):
+--   insert into public.allowed (email, role) values ('you@example.com', 'admin') on conflict (email) do update set role = 'admin';
+-- وبعد كده الأدمن بيضيف ويشيل الإيميلات من التطبيق: الإعدادات ← لوحة الأدمن ← الحسابات.
 -- ============================================================

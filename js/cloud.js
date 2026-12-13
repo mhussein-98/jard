@@ -1,4 +1,4 @@
-/* الاتصال بـ Supabase من غير مكتبات: تسجيل الدخول بكود الإيميل، REST، وطابور المزامنة (offline-first).
+/* الاتصال بـ Supabase من غير مكتبات: الدخول بجوجل أو بإيميل وباسورد، REST، وطابور المزامنة (offline-first).
    كل حاجة بتتحفظ على الموبايل الأول، والطابور بيترفع لما النت يكون موجود. */
 window.Cloud = (() => {
   const C = window.JARD_CONFIG || {};
@@ -50,11 +50,24 @@ window.Cloud = (() => {
     catch (e) { if (e.status === 401 && ses) { await refresh(); return raw(path, opts); } throw e; }
   }
 
-  /* ---------- auth: 6-digit code by email ---------- */
+  /* ---------- auth: Google, or email + password (accounts made by the admin in Supabase) ---------- */
   const auth = {
-    sendCode: (email, name) => raw('/auth/v1/otp', { method: 'POST', auth: false, body: { email, create_user: true, data: name ? { name } : {} } }),
-    async verify(email, token) {
-      setSes(await raw('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'email', email, token } }));
+    // full-page redirect (not a popup) so it works inside the app added to the home screen
+    google(back) { location.href = url + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(back); },
+    // coming back from Google: the session is in the address (#access_token=…)
+    async fromRedirect() {
+      const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
+      const err = h.get('error_description') || q.get('error_description');
+      const at = h.get('access_token');
+      if (!at && !err) return null;
+      history.replaceState(null, '', location.pathname);
+      if (err) throw new ApiErr(400, { message: err });
+      const user = await raw('/auth/v1/user', { headers: { Authorization: 'Bearer ' + at }, auth: false });
+      setSes({ access_token: at, refresh_token: h.get('refresh_token'), expires_at: +h.get('expires_at') || 0, expires_in: +h.get('expires_in') || 3600, user });
+      return loadProfile();
+    },
+    async password(email, password) {
+      setSes(await raw('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email, password } }));
       return loadProfile();
     },
     async signOut() {
@@ -62,18 +75,19 @@ window.Cloud = (() => {
       ses = null; prof = null; del('jard:auth'); del('jard:prof');
     }
   };
+  // role comes from the allowed-emails list; null there = not allowed ('pending' here)
   async function loadProfile() {
-    const rows = await api('/rest/v1/profiles?select=id,email,name,role&id=eq.' + ses.user.id);
-    prof = rows?.[0] || { id: ses.user.id, email: ses.user.email, name: '', role: 'pending' };
+    const w = await api('/rest/v1/rpc/whoami', { method: 'POST', body: {} });
+    prof = { id: ses.user.id, email: w?.email || ses.user.email, name: w?.name || '', role: w?.role || 'pending' };
     put('jard:prof', prof); return prof;
   }
-
   /* ---------- REST ---------- */
   const enc = encodeURIComponent;
   const rest = {
     sel: (table, q) => api('/rest/v1/' + table + (q ? '?' + q : '')),
     upsert: (table, rows, conflict, ignore) => api('/rest/v1/' + table + '?on_conflict=' + enc(conflict), { method: 'POST', body: rows, headers: { Prefer: (ignore ? 'resolution=ignore-duplicates' : 'resolution=merge-duplicates') + ',return=minimal' } }),
     patch: (table, q, body) => api('/rest/v1/' + table + '?' + q, { method: 'PATCH', body, headers: { Prefer: 'return=minimal' } }),
+    del: (table, q) => api('/rest/v1/' + table + '?' + q, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }),
     rpc: (fn, args) => api('/rest/v1/rpc/' + fn, { method: 'POST', body: args })
   };
 

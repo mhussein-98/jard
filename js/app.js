@@ -603,7 +603,7 @@ function ownApply(){isOwnerF=isAdmin();const b=document.body.classList;b.toggle(
 const roMsg=()=>{const m=months[cur];if(!m)return 'ابدأ جرد الأول';if(m.kind==='br')return 'ده جرد '+(m.by||m.ownerName||'جارد تاني')+' — للمشاهدة بس';return 'انت مش من المشاركين في جرد المخزن ده'};
 function roApply(){const m=months[cur];const ro=!!m&&!canWrite(m);document.body.classList.toggle('ro',ro);document.body.classList.toggle('canman',!!m&&canManage(m));
  $('roNote').textContent=ro?roMsg():'';$('ppB').hidden=!(CLOUD&&m&&m.kind!=='br'&&m.owner&&canManage(m))}
-const ROLES={pending:'مستني موافقة',jard:'جارد',super:'مشرف',admin:'أدمن',disabled:'موقوف'};
+const ROLES={pending:'مش مفعّل',counter:'جارد',super:'مشرف',admin:'أدمن'};
 function acInfo(){if(!CLOUD)return;const p=CL.profile;$('acN').textContent=p?.name||'';$('acE').textContent=p?.email||CL.session?.user?.email||'';$('acR').textContent=ROLES[p?.role]||''}
 
 /* --- catalog: the admin's edits go to everyone automatically --- */
@@ -633,7 +633,7 @@ function qSheet(id){const m=months[id];if(!onSrv(id)||!canManage(m))return;const
  if(m.owner===ME())CL.enqueue({key:'s:'+id,table:'sheets',mode:'upsert',row:{id,kind:m.kind==='br'?'br':'wh',owner:m.owner,data,parts:m.parts||null,deleted:false}});
  else CL.enqueue({key:'s:'+id,table:'sheets',mode:'patch',q:'id=eq.'+enc(id),row:{data,parts:m.parts||null}});kick()}
 function qSheetDelete(id){const m=months[id];if(!onSrv(id)||!canManage(m))return;CL.enqueue({key:'s:'+id,table:'sheets',mode:'patch',q:'id=eq.'+enc(id),row:{deleted:true}});kick()}
-function qHist(e){if(!CLOUD||!ME()||!['jard','super','admin'].includes(ROLE()))return;
+function qHist(e){if(!CLOUD||!ME()||!['counter','super','admin'].includes(ROLE()))return;
  const sid=e.m&&months[e.m]?(onSrv(e.m)?e.m:false):null;if(sid===false)return;/* local-only count: goes up with it when it moves to the account */
  CL.enqueue({key:'h:'+e.id,table:'history',mode:'insert',row:{id:e.id,sheet_id:sid,user_id:ME(),ev:e,t:e.t}});kick()}
 let kt=null,netDown=false;
@@ -739,41 +739,34 @@ async function migrate(){if(!navigator.onLine)return toast('محتاج نت عش
 $('updGo').onclick=migrate;
 $('updX').onclick=()=>{sessionStorage.setItem('jard:updx',String(legacy().length));$('upd').hidden=true;toast('تقدر ترفعهم بعدين من نفس الشريط لما تفتح التطبيق')};
 
-/* --- sign in with a 6-digit code by email --- */
-const authOk=()=>!CLOUD||(CL.signedIn()&&['jard','super','admin'].includes(CL.profile?.role));
-let authEmail='',rsT=null;
+/* --- sign in: Google, or email + password; only emails on the allowed list get in --- */
+const ACTIVE=['counter','super','admin'];
+const authOk=()=>!CLOUD||(CL.signedIn()&&ACTIVE.includes(CL.profile?.role));
 function showAuth(step,msg){const a=$('auth');a.hidden=false;a.dataset.step=step;$('authMsg').textContent=msg||'';$('authMsg').hidden=!msg;
- if(step==='pending'||step==='disabled'){$('authHi').textContent=CL.profile?.name||'';$('authHiE').textContent=CL.profile?.email||''}
- if(step==='login')setTimeout(()=>$('authE').focus(),50);if(step==='code')setTimeout(()=>$('authC').focus(),50)}
+ if(step==='pending'){$('authHi').textContent=CL.profile?.name||'';$('authHiE').textContent=CL.profile?.email||CL.session?.user?.email||''}}
 function authGate(){if(!CLOUD){$('auth').hidden=true;return true}
  if(!CL.signedIn()){showAuth('login');return false}
  const p=CL.profile;
  if(!p){showAuth(navigator.onLine?'wait':'offline');return false}
- if(p.role==='pending'){showAuth('pending');return false}
- if(p.role==='disabled'){showAuth('disabled');return false}
+ if(!ACTIVE.includes(p.role)){showAuth('pending');return false}
  $('auth').hidden=true;return true}
 const busy=(b,on,t)=>{b.disabled=on;b.classList.toggle('busy',on);if(t)b.textContent=t};
-const authErr=e=>e?.net?'مفيش نت — اتأكد من الاتصال وجرّب تاني':e?.status===429?'طلبات كتير — استنى دقيقة وجرّب تاني':/expired|invalid/i.test(e?.message||'')||e?.status===403?'الكود غلط أو خلص — اطلب كود جديد':'حصلت مشكلة: '+(e?.message||'');
-function rsTimer(){let s=60;clearInterval(rsT);$('authRs').disabled=true;$('authRs').textContent=`ابعت كود تاني (${s})`;
- rsT=setInterval(()=>{s--;if(s<=0){clearInterval(rsT);$('authRs').disabled=false;$('authRs').textContent='ابعت كود تاني'}else $('authRs').textContent=`ابعت كود تاني (${s})`},1000)}
-async function sendCode(){const em=$('authE').value.trim().toLowerCase(),nm=$('authN').value.replace(/\s+/g,' ').trim();
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){$('authE').classList.add('bad');return showAuth('login','اكتب إيميل صحيح')}
- $('authE').classList.remove('bad');const b=$('authSend');busy(b,true,'بيبعت…');
- try{await CL.auth.sendCode(em,nm);authEmail=em;$('authTo').textContent=em;$('authC').value='';showAuth('code');rsTimer()}
- catch(e){showAuth('login',authErr(e))}finally{busy(b,false,'ابعتلي الكود')}}
-$('authSend').onclick=sendCode;
-$('authE').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('authN').value?sendCode():$('authN').focus()}});
-$('authN').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendCode()}});
-$('authRs').onclick=async()=>{try{await CL.auth.sendCode(authEmail);rsTimer();toast('اتبعت كود جديد')}catch(e){$('authMsg').hidden=false;$('authMsg').textContent=authErr(e)}};
-$('authBk').onclick=()=>{clearInterval(rsT);showAuth('login')};
-async function verifyCode(){const code=$('authC').value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');
- if(code.length<6)return showAuth('code','الكود 6 أرقام');const b=$('authGo');busy(b,true,'بيتأكد…');
- try{await CL.auth.verify(authEmail,code);await afterLogin()}catch(e){showAuth('code',authErr(e))}finally{busy(b,false,'دخول')}}
-$('authGo').onclick=verifyCode;
-$('authC').addEventListener('input',()=>{const v=$('authC').value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');if(v.length===6&&!$('authGo').disabled)verifyCode()});
-$('authC').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();verifyCode()}});
-$('authRe').onclick=async()=>{const b=$('authRe');busy(b,true,'بيشوف…');try{await CL.loadProfile();if(authGate())await afterLogin();else toast('لسه مستني موافقة الأدمن')}catch(e){toast(authErr(e))}finally{busy(b,false,'حدّث')}};
-document.querySelectorAll('[data-out]').forEach(b=>b.onclick=()=>signOut());
+const authErr=e=>{const m=String(e?.message||'');
+ return e?.net?'مفيش نت — اتأكد من الاتصال وجرّب تاني':e?.status===429?'محاولات كتير — استنى شوية وجرّب تاني':
+  /invalid login|invalid_credentials/i.test(m)?'الإيميل أو الباسورد غلط':/not confirmed/i.test(m)?'الحساب ده لسه مش مفعّل في Supabase — كلّم المسؤول':
+  /access_denied|cancel/i.test(m)?'الدخول بجوجل اتلغى':'حصلت مشكلة: '+m}
+$('authG').onclick=()=>{if(!navigator.onLine)return showAuth('login','مفيش نت — اتأكد من الاتصال وجرّب تاني');busy($('authG'),true);CL.auth.google(location.origin+location.pathname)};
+async function pwLogin(){const em=$('authE').value.trim().toLowerCase(),pw=$('authP').value;
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){$('authE').classList.add('bad');$('authE').focus();return showAuth('login','اكتب إيميل صحيح')}
+ if(!pw){$('authP').focus();return showAuth('login','اكتب الباسورد')}
+ $('authE').classList.remove('bad');const b=$('authGo');busy(b,true,'بيدخل…');
+ try{await CL.auth.password(em,pw);$('authP').value='';await afterLogin()}catch(e){showAuth('login',authErr(e))}finally{busy(b,false,'دخول')}}
+$('authGo').onclick=pwLogin;
+$('authE').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('authP').focus()}});
+$('authP').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();pwLogin()}});
+$('authEm').onclick=()=>{$('auth').classList.add('pwopen');setTimeout(()=>$('authE').focus(),50)};
+$('authRe').onclick=async()=>{const b=$('authRe');busy(b,true,'بيشوف…');try{await CL.loadProfile();if(authGate())await afterLogin();else toast('لسه مش مفعّل — كلّم المسؤول')}catch(e){toast(authErr(e))}finally{busy(b,false,'حدّث')}};
+document.querySelectorAll('[data-out]').forEach(b=>b.onclick=async()=>{await CL.auth.signOut();clearLocal();location.reload()});
 /* a different person signing in on this phone doesn't see the last one's data */
 function clearLocal(){const keep=new Set(['jard:theme','jard:ui','jard:dev']);const ks=[];for(let i=0;i<(ls?.length||0);i++){const k=ls.key(i);if(k.startsWith('jard:')&&!keep.has(k))ks.push(k)}ks.forEach(k=>ls.removeItem(k));for(const k of Object.keys(months))delete months[k];cur=null;CAT=null}
 async function afterLogin(){const uid=ME();const prev=CL.get('jard:uid',null);
@@ -786,16 +779,16 @@ async function signOut(){const n=CL.pending();
  if(!(await confirmBox('تسجّل خروج؟',n?`لسه فيه ${n} تعديل مترفعش على حسابك. لو خرجت دلوقتي هيضيعوا — شغّل النت واستنى لما يترفعوا.`:'الجرد كله مترفع على حسابك، وهيتشال من الموبايل ده. لما تدخل تاني هيرجع.',n?'اخرج برضه':'خروج')))return;
  await CL.auth.signOut();clearLocal();location.reload()}
 $('acOut').onclick=signOut;
-CL?.on_('signout',()=>{showAuth('login','الجلسة خلصت — سجّل دخول تاني بنفس الإيميل')});
+CL?.on_('signout',()=>{showAuth('login','الجلسة خلصت — سجّل دخول تاني')});
 CL?.on_('queue',()=>{qUI();catRemoteUI()});
 
 /* --- warehouse participants --- */
 let ppList=[];
 async function ppOpen(){const m=months[cur];if(!m||!canManage(m))return;$('menu').classList.remove('on');
  if(!navigator.onLine)return toast('محتاج نت عشان تجيب أسماء الجاردين');
- try{ppList=(await CL.rest.sel('profiles','select=id,name,email,role&role=in.(jard,super,admin)&order=name.asc'))||[]}catch(e){return toast(authErr(e))}
+ try{ppList=(await CL.rest.rpc('members',{}))||[]}catch(e){return toast(authErr(e))}
  const all=!m.parts;const set=new Set(m.parts||[]);
- $('ppAll').checked=all;$('ppL').innerHTML=ppList.map(p=>`<label class="ck"><input type="checkbox" value="${esc(p.id)}"${all||set.has(p.id)||p.id===m.owner?' checked':''}${p.id===m.owner?' disabled':''}> ${esc(p.name||p.email)} <small>${esc(ROLES[p.role]||'')}${p.id===m.owner?' · رفع الكشف':''}</small></label>`).join('');
+ $('ppAll').checked=all;$('ppL').innerHTML=ppList.map(p=>`<label class="ck"><input type="checkbox" value="${esc(p.id)}"${all||set.has(p.id)||p.id===m.owner?' checked':''}${p.id===m.owner?' disabled':''}> ${esc(p.name||'—')} <small>${esc(ROLES[p.role]||'')}${p.id===m.owner?' · رفع الكشف':''}</small></label>`).join('');
  $('ppL').classList.toggle('off',all);$('pp').classList.add('on')}
 $('ppB').onclick=ppOpen;
 $('ppAll').onchange=()=>{$('ppL').classList.toggle('off',$('ppAll').checked);if($('ppAll').checked)$('ppL').querySelectorAll('input').forEach(i=>i.checked=true)};
@@ -804,18 +797,19 @@ $('ppGo').onclick=()=>{const m=months[cur];if(!m)return;
  m.parts=$('ppAll').checked?null:[...new Set([m.owner,...[...$('ppL').querySelectorAll('input:checked')].map(i=>i.value)])];
  saveMonth(cur);$('pp').classList.remove('on');logH({k:'parts',x:m.parts?String(m.parts.length):''});toast(m.parts?'اتحفظ — '+m.parts.length+' مشارك':'اتحفظ — كل الجاردين يقدروا يشاركوا')};
 
-/* --- admin panel: every count's progress, export any count, approve accounts --- */
-let admTab='s',admRows=[],admUsers=[],admMonth='';
+/* --- admin panel: every count's progress, export any count, and the allowed emails --- */
+let admTab='s',admRows=[],admAllow=[],admProfs=[],admMonth='';
 async function admOpen(){$('menu').classList.remove('on');$('adm').classList.add('on');await admLoad()}
 async function admLoad(){if(!navigator.onLine){$('admL').innerHTML='<div class="empty">لوحة الأدمن محتاجة نت</div>';return}
  $('admL').innerHTML='<div class="empty">جارٍ التحميل…</div>';
- try{[admRows,admUsers]=await Promise.all([selAll('sheet_list','select=*&deleted=eq.false&order=updated_at.desc',500),selAll('profiles','select=id,name,email,role,created_at&order=created_at.desc',500)])}
+ try{[admRows,admAllow,admProfs]=await Promise.all([selAll('sheet_list','select=*&deleted=eq.false&order=updated_at.desc',500),selAll('allowed','select=email,role,name,created_at&order=email.asc',1000),selAll('profiles','select=id,name,email,created_at&order=created_at.desc',1000)])}
  catch(e){$('admL').innerHTML=`<div class="empty">${esc(authErr(e))}</div>`;return}
  admRender()}
 const mOf=r=>r.kind==='br'?r.month:String(r.date||r.id).slice(0,7);
 const moLbl=mo=>{const d=new Date(mo+'-01T00:00:00');return isNaN(d)?mo:MON[d.getMonth()]+' '+d.getFullYear()};
-function admRender(){const pend=admUsers.filter(u=>u.role==='pending').length;
- $('admC').innerHTML=[['s','الجرد'],['u','الحسابات'+(pend?` <em class="num">${pend}</em>`:'')]].map(([v,t])=>`<button class="chip" data-t="${v}" aria-pressed="${v===admTab}">${t}</button>`).join('');
+const strangers=()=>{const ok=new Set(admAllow.map(a=>a.email));return admProfs.filter(p=>p.email&&!ok.has(p.email.toLowerCase()))};
+function admRender(){const st=strangers().length;
+ $('admC').innerHTML=[['s','الجرد'],['u','الحسابات'+(st?` <em class="num">${st}</em>`:'')]].map(([v,t])=>`<button class="chip" data-t="${v}" aria-pressed="${v===admTab}">${t}</button>`).join('');
  if(admTab==='u')return admUsersRender();
  const mos=[...new Set(admRows.map(mOf))].sort().reverse();if(!mos.includes(admMonth))admMonth=mos[0]||'';
  const list=admRows.filter(r=>mOf(r)===admMonth).sort((a,b)=>(a.kind===b.kind?0:a.kind==='wh'?-1:1)||String(a.branch||'').localeCompare(String(b.branch||''),'ar'));
@@ -827,26 +821,44 @@ function admRender(){const pend=admUsers.filter(u=>u.role==='pending').length;
     <small>${esc(r.by||r.owner_name||'')}${r.kind!=='br'?' · '+(r.parts?r.parts.length+' مشارك':'كل الجاردين'):''} · آخر إدخال ${esc(when)}</small>
     <div class="bar"><i style="width:${p}%"></i></div><small>اتجرد <b class="num">${r.n_done}</b> من <span class="num">${r.n_items}</span></small>
     <div class="row2"><button class="bt" data-open="${esc(r.id)}">افتح</button><button class="bt" data-xls="${esc(r.id)}">صدّر اكسيل</button></div></div>`}).join(''):'<div class="empty">مفيش جرد لسه</div>')}
-function admUsersRender(){const me=ME();const pend=admUsers.filter(u=>u.role==='pending'),rest=admUsers.filter(u=>u.role!=='pending');
- const row=u=>`<div class="ar"><div class="arh"><b>${esc(u.name||'—')}</b><span class="tag ${u.role==='pending'?'t-over':u.role==='disabled'?'t-short':'t-done'}">${ROLES[u.role]||u.role}</span></div><small>${esc(u.email||'')}</small>`+
-  (u.id===me?'<small>ده انت</small>':u.role==='pending'?`<div class="row3 ua"><button class="bt pri" data-role="jard" data-u="${esc(u.id)}">وافق كجارد</button><button class="bt" data-role="super" data-u="${esc(u.id)}">مشرف</button><button class="bt dng" data-role="disabled" data-u="${esc(u.id)}">ارفض</button></div>`
-  :`<select class="sel" data-ru="${esc(u.id)}">${['jard','super','admin','disabled'].map(r=>`<option value="${r}"${r===u.role?' selected':''}>${ROLES[r]}</option>`).join('')}</select>`)+'</div>';
- $('admL').innerHTML=(pend.length?`<div class="hd2">مستنيين موافقة (${pend.length})</div>`+pend.map(row).join(''):'')+`<div class="hd2">الحسابات (${rest.length})</div>`+rest.map(row).join('')}
-async function setRole(id,role){const u=admUsers.find(x=>x.id===id);if(!u)return;
- if(role==='admin'&&!(await confirmBox('تخلّيه أدمن؟',(u.name||u.email)+' هيقدر يشوف كل الجرد ويعدّل قايمة الأصناف ويوافق على الحسابات.','أيوه')))return admRender();
- if(role==='disabled'&&!(await confirmBox(u.role==='pending'?'ترفض الحساب ده؟':'توقف الحساب ده؟',(u.name||u.email)+' مش هيقدر يدخل التطبيق. الجرد اللي سجّله هيفضل زي ما هو.','أيوه')))return admRender();
- try{await CL.rest.patch('profiles','id=eq.'+enc(id),{role});u.role=role;toast((u.name||u.email)+': '+ROLES[role])}catch(e){toast(authErr(e))}admRender()}
+const roleSel=(v,attr)=>`<select class="sel" ${attr}>${['counter','super','admin'].map(r=>`<option value="${r}"${r===v?' selected':''}>${ROLES[r]}</option>`).join('')}</select>`;
+function admUsersRender(){const myEmail=(CL.profile?.email||'').toLowerCase();const byEmail=new Map(admProfs.map(p=>[String(p.email||'').toLowerCase(),p]));const st=strangers();
+ const form=`<div class="ar addu"><b>ضيف إيميل</b><small>اللي إيميله في القايمة يقدر يدخل بجوجل أو بالباسورد اللي انت عاملهوله في Supabase.</small>
+  <input class="srch" id="auE" type="email" inputmode="email" dir="ltr" placeholder="name@gmail.com" autocomplete="off">
+  <div class="row2"><input class="srch" id="auN" placeholder="الاسم (اختياري)">${roleSel('counter','id="auR"')}</div>
+  <button class="bt pri" id="auGo" type="button">ضيف</button></div>`;
+ const row=a=>{const p=byEmail.get(a.email);const me=a.email===myEmail;
+  return `<div class="ar"><div class="arh"><b>${esc(p?.name||a.name||a.email.split('@')[0])}</b><span class="tag ${p?'t-done':'t-none'}">${p?'دخل قبل كده':'لسه مدخلش'}</span></div><small dir="ltr" style="text-align:right">${esc(a.email)}</small>`+
+   (me?`<small>ده انت · ${ROLES[a.role]}</small>`:`<div class="row2">${roleSel(a.role,`data-re="${esc(a.email)}"`)}<button class="bt dng" data-rm="${esc(a.email)}" type="button">شيل</button></div>`)+'</div>'};
+ $('admL').innerHTML=form+
+  (st.length?`<div class="hd2">حاولوا يدخلوا ومش في القايمة (${st.length})</div>`+st.map(p=>`<div class="ar"><div class="arh"><b>${esc(p.name||'—')}</b></div><small dir="ltr" style="text-align:right">${esc(p.email)}</small><button class="bt" data-addp="${esc(p.email)}" data-n="${esc(p.name||'')}" type="button">ضيفه كجارد</button></div>`).join(''):'')+
+  `<div class="hd2">الإيميلات المسموحة (${admAllow.length})</div>`+admAllow.map(row).join('')}
+async function allowAdd(email,role,name){email=String(email||'').trim().toLowerCase();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('اكتب إيميل صحيح');$('auE')?.focus();return}
+ if(admAllow.some(a=>a.email===email))return toast('الإيميل ده موجود في القايمة');
+ if(role==='admin'&&!(await confirmBox('تخلّيه أدمن؟',email+' هيقدر يشوف كل الجرد ويعدّل قايمة الأصناف والإيميلات المسموحة.','أيوه')))return;
+ try{await CL.rest.upsert('allowed',[{email,role,name:name||''}],'email');admAllow.push({email,role,name:name||''});admAllow.sort((a,b)=>a.email.localeCompare(b.email));toast('اتضاف '+email+' — '+ROLES[role])}
+ catch(e){toast(authErr(e))}admRender()}
+async function allowRole(email,role){const a=admAllow.find(x=>x.email===email);if(!a)return;
+ if(role==='admin'&&!(await confirmBox('تخلّيه أدمن؟',email+' هيقدر يشوف كل الجرد ويعدّل قايمة الأصناف والإيميلات المسموحة.','أيوه')))return admRender();
+ try{await CL.rest.patch('allowed','email=eq.'+enc(email),{role});a.role=role;toast(email+': '+ROLES[role])}catch(e){toast(authErr(e))}admRender()}
+async function allowRemove(email){
+ if(!(await confirmBox('تشيل الإيميل ده؟',email+' مش هيقدر يدخل التطبيق تاني. الجرد اللي سجّله هيفضل زي ما هو.','شيله')))return;
+ try{await CL.rest.del('allowed','email=eq.'+enc(email));admAllow=admAllow.filter(a=>a.email!==email);toast('اتشال '+email)}catch(e){toast(authErr(e))}admRender()}
 async function admSheet(id){/* bring someone else's count to this phone (view / export) */
  let m=months[id];
  if(!m||!m.srv){const r=(await CL.rest.sel('sheets','select=id,kind,owner,parts,deleted,updated_at,data&id=eq.'+enc(id)))?.[0];if(!r)throw new Error('الجرد ده مش موجود');
   const ln=admRows.find(x=>x.id===id);months[id]=fromRow({...r,owner_name:ln?.owner_name},months[id]);saveMonthRaw(id)}
  await pullSheetData(id);return months[id]}
-$('admL').onclick=async e=>{const o=e.target.closest('[data-open]'),x=e.target.closest('[data-xls]'),r=e.target.closest('[data-role]');
- if(r)return setRole(r.dataset.u,r.dataset.role);
+$('admL').onclick=async e=>{const o=e.target.closest('[data-open]'),x=e.target.closest('[data-xls]');
+ if(e.target.closest('#auGo'))return allowAdd($('auE').value,$('auR').value,$('auN').value.replace(/\s+/g,' ').trim());
+ const rm=e.target.closest('[data-rm]');if(rm)return allowRemove(rm.dataset.rm);
+ const ap=e.target.closest('[data-addp]');if(ap)return allowAdd(ap.dataset.addp,'counter',ap.dataset.n);
  const id=o?.dataset.open||x?.dataset.xls;if(!id)return;const b=o||x;busy(b,true,'…');
  try{await admSheet(id);setMonth(id);if(x){await expRun();toast('اتصدّر '+lbl(id))}else{$('adm').classList.remove('on');toast('اتفتح '+lbl(id))}}
  catch(err){toast(err.net?'محتاج نت':err.message||'حصلت مشكلة')}finally{busy(b,false,o?'افتح':'صدّر اكسيل')}};
-$('admL').onchange=e=>{if(e.target.id==='admM'){admMonth=e.target.value;admRender()}else if(e.target.dataset.ru)setRole(e.target.dataset.ru,e.target.value)};
+$('admL').onchange=e=>{if(e.target.id==='admM'){admMonth=e.target.value;admRender()}else if(e.target.dataset.re)allowRole(e.target.dataset.re,e.target.value)};
+$('admL').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='auE'||e.target.id==='auN')){e.preventDefault();$('auGo').click()}});
 $('admC').onclick=e=>{const b=e.target.closest('[data-t]');if(b){admTab=b.dataset.t;admRender()}};
 $('admB').onclick=admOpen;$('admX').onclick=()=>$('adm').classList.remove('on');$('admR').onclick=admLoad;
 
@@ -884,7 +896,8 @@ else{try{navigator.storage?.persist?.()}catch(e){}
  if(!CLOUD)setSync('ok','محفوظ على الموبايل ده — شغال من غير نت');
  else{actor=ME();
   users={profiles:async ids=>{const r=await CL.rest.sel('profiles','select=id,name&id=in.('+ids.map(enc).join(',')+')');const o={};(r||[]).forEach(p=>o[p.id]=p);return o}};
-  if(authGate()){migrateCheck();sync()}else if(CL.signedIn()&&navigator.onLine)CL.loadProfile().then(()=>{ownApply();if(authGate())afterLogin()}).catch(()=>{});
+  if(/access_token=|error_description=/.test(location.hash+location.search)){showAuth('wait');CL.auth.fromRedirect().then(()=>afterLogin()).catch(e=>showAuth('login',authErr(e)))}
+  else if(authGate()){migrateCheck();sync()}else if(CL.signedIn()&&navigator.onLine)CL.loadProfile().then(()=>{ownApply();if(authGate())afterLogin()}).catch(()=>{});
   window.addEventListener('online',()=>sync());window.addEventListener('offline',qUI);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
   setInterval(()=>{if(document.visibilityState==='visible')sync()},30000);
