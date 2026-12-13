@@ -1,6 +1,6 @@
 /* Service Worker: يخلّي التطبيق يتفتح ويشتغل من غير نت.
    مع كل نشر لنسخة جديدة من الكود زوّد رقم VERSION عشان الموبايلات تاخد الملفات الجديدة. */
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = 'jard-' + VERSION;
 const SHELL = [
   './',
