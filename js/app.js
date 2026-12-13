@@ -909,18 +909,22 @@ function admRender(){const st=strangers().length;
    return `<div class="ar"><div class="arh"><b>${r.kind==='br'?'فرع '+esc(r.branch||''):'المخزن'}</b>${r.closed_at?'<span class="tag t-none">مقفول</span>':`<span class="tag ${p>=100?'t-done':p?'t-over':'t-none'}">${p>=100?'خلص':p?'شغال':'لسه'}</span>`}</div>
     <small>${esc(r.by||r.owner_name||'')}${r.kind!=='br'?' · '+(r.parts?r.parts.length+' مشارك':'كل الجاردين'):''} · آخر إدخال ${esc(when)}</small>${r.closed_at?`<small>اتقفل ${esc(ymd(new Date(r.closed_at)))} · هيتمسح لوحده بعد <b class="num">${daysLeft(r.closed_at)}</b> يوم</small>`:''}
     <div class="bar"><i style="width:${p}%"></i></div><small>اتجرد <b class="num">${r.n_done}</b> من <span class="num">${r.n_items}</span></small>
-    <div class="row2"><button class="bt" data-open="${esc(r.id)}">افتح</button><button class="bt" data-xls="${esc(r.id)}">صدّر اكسيل</button></div></div>`}).join(''):'<div class="empty">مفيش جرد لسه</div>')}
+    <div class="row2"><button class="bt" data-open="${esc(r.id)}">افتح</button><button class="bt" data-xls="${esc(r.id)}">صدّر اكسيل</button></div>${r.closed_at?`<button class="bt dng" data-purge="${esc(r.id)}" type="button">امسحه نهائي دلوقتي</button>`:''}</div>`}).join(''):'<div class="empty">مفيش جرد لسه</div>')}
 /* deleted counts: kept on the server 60 days as a backup, then gone for good */
 function admDelRender(){
- $('admL').innerHTML=`<div class="ro" style="margin-top:10px">أي جرد بيتمسح بيتحفظ هنا ${KEEP_DAYS} يوم، تقدر ترجّعه زي ما كان بالكميات والملاحظات. بعدها بيتمسح لوحده.</div>`+
+ $('admL').innerHTML=`<div class="ro" style="margin-top:10px">أي جرد بيتمسح بيتحفظ هنا ${KEEP_DAYS} يوم، تقدر ترجّعه زي ما كان بالكميات والملاحظات. بعدها بيتمسح لوحده، أو امسحه انت نهائي قبلها.</div>`+
   (admDel.length?admDel.map(r=>{const d=r.deleted_at?new Date(r.deleted_at):null;
    return `<div class="ar"><div class="arh"><b>${esc(sheetName(r))}</b><span class="tag t-short">اتمسح</span></div>
     <small>${esc(r.by||r.owner_name||'')} · اتجرد <b class="num">${r.n_done}</b> من <span class="num">${r.n_items}</span></small>
     <small>اتمسح ${d&&!isNaN(d)?esc(ymd(d)):''} · فاضل <b class="num">${daysLeft(r.deleted_at)}</b> يوم</small>
-    <button class="bt pri" data-restore="${esc(r.id)}" type="button">رجّعه</button></div>`}).join(''):'<div class="empty">مفيش حاجة اتمسحت</div>')}
+    <div class="row2"><button class="bt pri" data-restore="${esc(r.id)}" type="button">رجّعه</button><button class="bt dng" data-purge="${esc(r.id)}" type="button">امسحه نهائي</button></div></div>`}).join(''):'<div class="empty">مفيش حاجة اتمسحت</div>')}
 async function admRestore(id,b){const r=admDel.find(x=>x.id===id);if(!r)return;
  if(!(await confirmBox('ترجّع '+sheetName(r)+'؟','هيرجع زي ما كان بكل الكميات والملاحظات، وهيظهر تاني عند '+(r.by||r.owner_name||'صاحبه')+'.','رجّعه')))return;
  busy(b,true,'…');try{await CL.rest.rpc('restore_sheet',{sid:id});toast('رجع '+sheetName(r));await admLoad()}catch(e){toast(authErr(e));busy(b,false,'رجّعه')}}
+/* delete for good right away, without waiting the 60 days (deleted or closed counts only) */
+async function admPurge(id,b){const r=admDel.find(x=>x.id===id)||admRows.find(x=>x.id===id);if(!r)return;
+ if(!(await confirmBox('تمسح '+sheetName(r)+' نهائي؟','هيتمسح من السيرفر بكل الكميات والملاحظات، ومش هيتحفظ منه نسخة. الخطوة دي مش هترجع خالص.','امسحه نهائي')))return;
+ busy(b,true,'…');try{await CL.rest.rpc('purge_sheet',{sid:id});if(months[id])dropLocal(id);if(!months[cur])setMonth(latest());toast('اتمسح نهائي');await admLoad()}catch(e){toast(authErr(e));busy(b,false,'امسحه نهائي')}}
 const roleSel=(v,attr)=>`<select class="sel" ${attr}>${['counter','super','admin'].map(r=>`<option value="${r}"${r===v?' selected':''}>${ROLES[r]}</option>`).join('')}</select>`;
 function admUsersRender(){const myEmail=(CL.profile?.email||'').toLowerCase();const byEmail=new Map(admProfs.map(p=>[String(p.email||'').toLowerCase(),p]));const st=strangers();
  const form=`<div class="ar addu"><b>ضيف إيميل</b><small>اللي إيميله في القايمة يقدر يدخل بجوجل أو بالباسورد اللي انت عاملهوله في Supabase.</small>
@@ -954,6 +958,7 @@ $('admL').onclick=async e=>{const o=e.target.closest('[data-open]'),x=e.target.c
  if(e.target.closest('#auGo'))return allowAdd($('auE').value,$('auR').value,$('auN').value.replace(/\s+/g,' ').trim());
  const rm=e.target.closest('[data-rm]');if(rm)return allowRemove(rm.dataset.rm);
  const rs=e.target.closest('[data-restore]');if(rs)return admRestore(rs.dataset.restore,rs);
+ const pg=e.target.closest('[data-purge]');if(pg)return admPurge(pg.dataset.purge,pg);
  const ap=e.target.closest('[data-addp]');if(ap)return allowAdd(ap.dataset.addp,'counter',ap.dataset.n);
  const id=o?.dataset.open||x?.dataset.xls;if(!id)return;const b=o||x;busy(b,true,'…');
  try{await admSheet(id);setMonth(id);if(x){await expRun();toast('اتصدّر '+lbl(id))}else{$('adm').classList.remove('on');toast('اتفتح '+lbl(id))}}

@@ -248,6 +248,15 @@ $$ begin
   if not found then raise exception 'الجرد ده مش في المحذوفات'; end if;
 end $$;
 
+-- الأدمن بيمسح نهائي قبل الـ 60 يوم (اللي اتمسح أو اتقفل بس، مش جرد شغال)
+create or replace function public.purge_sheet(sid text) returns void
+language plpgsql security definer set search_path = public as
+$$ begin
+  if coalesce(public.my_role(), '') <> 'admin' then raise exception 'only admin can delete permanently'; end if;
+  delete from public.sheets where id = sid and (deleted or closed_at is not null);
+  if not found then raise exception 'الجرد ده لازم يتقفل أو يتمسح الأول'; end if;
+end $$;
+
 -- ---------- لوحة الأدمن ----------
 create or replace view public.sheet_list with (security_invoker = on) as
 select s.id, s.kind, s.owner, p.name as owner_name, s.parts, s.deleted, s.n_items,
@@ -359,9 +368,9 @@ grant select, insert on public.history to authenticated;
 grant select on public.catalog, public.sheet_list to authenticated;
 grant execute on function public.publish_catalog(int, jsonb, text), public.my_role(), public.is_active(),
   public.can_read_sheet(text), public.can_write_sheet(text), public.whoami(), public.members(),
-  public.restore_sheet(text) to authenticated;
-revoke execute on function public.purge_old(), public.restore_sheet(text) from public, anon;
-grant execute on function public.restore_sheet(text) to authenticated;
+  public.restore_sheet(text), public.purge_sheet(text) to authenticated;
+revoke execute on function public.purge_old(), public.restore_sheet(text), public.purge_sheet(text) from public, anon;
+grant execute on function public.restore_sheet(text), public.purge_sheet(text) to authenticated;
 revoke all on public.allowed, public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog from anon;
 
 -- ============================================================
