@@ -142,6 +142,7 @@ function render(){
  $('list').innerHTML=view.length?view.map((it,ix)=>{const s=status(it);const c=counts[key(it)];const d=c&&c.entries?.length?c.total-it.b:null;
   const dc=d==null?'':Math.abs(d)<EPS?'zero':d<0?'neg':'pos';
   const nt=notes[key(it)];const has=c&&c.entries?.length;
+  if(isBr())return `<button class="it it1" data-i="${ix}"><span class="hd"><span class="nm">${esc(it.n)}<span class="meta">${esc([codeTxt(it),it.u].filter(Boolean).join(' · '))}</span>${nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}</span><span class="cv t-${s}">${!has?'<small>لم يُجرد</small>':s==='zero'?'لا يوجد':`<span class="num">${fmt(c.total)}</span>`}</span></span></button>`;
   const vals=isBr()?`<span>الوحدة<b class="u">${esc(it.u||'—')}</b></span><span>الجرد<b class="${s==='zero'?'pos':''}"><span class="num">${!has?'—':s==='zero'?'0':fmt(c.total)}</span></b></span>`
    :`<span>الرصيد<b><span class="num">${fmt(it.b)}</span></b></span><span>الجرد<b><span class="num">${d==null?'—':fmt(c.total)}</span></b></span><span>الفرق<b class="${dc}"><span class="num">${d==null?'—':(d>0?'+':'')+fmt(d)}</span></b></span>`;
   return `<button class="it" data-i="${ix}"><span class="hd"><span class="nm">${esc(it.n)}</span><span class="tag t-${s}">${SL[s]}</span></span><span class="meta">${esc(codeTxt(it))}</span>${nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}<span class="vals">${vals}</span></button>`}).join(''):(fQ.trim()?`<div class="empty">مفيش صنف بالاسم ده<br><button class="addit" data-add="main">+ ضيف "${esc(fQ.trim())}" كصنف جديد</button></div>`:'<div class="empty">مفيش أصناف بالفلتر ده</div>');
@@ -594,6 +595,59 @@ document.querySelectorAll('.dlg.drw').forEach(d=>{const p=d.firstElementChild;co
  new MutationObserver(()=>{if(d.classList.contains('on')){p.style.transform='';p.scrollTop=0}}).observe(d,{attributes:true,attributeFilter:['class']});
 });
 
+/* Android back button: closes the open sheet / dialog instead of leaving the app */
+{const layers=()=>document.querySelectorAll('.dlg.on,.hist.on,#ov.open,#tour:not([hidden])').length;
+ let depth=0,skip=0;
+ const closeTop=()=>{
+  if(!$('tour').hidden)return tourEnd();
+  if($('cf').classList.contains('on'))return $('cfN').click();
+  const d=[...document.querySelectorAll('.dlg.on')].pop();if(d){d.firstElementChild.style.transform='';d.classList.remove('on');document.activeElement?.blur?.();return}
+  if($('ov').classList.contains('open'))return closeSheet();
+  if(hOpen)return closeHist();
+  const h=[...document.querySelectorAll('.hist.on')].pop();if(h)h.classList.remove('on')};
+ const track=()=>{const n=layers();
+  while(depth<n){history.pushState({jl:++depth},'')}
+  if(depth>n){depth=n;skip++;history.back()}};
+ new MutationObserver(track).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','hidden']});
+ window.addEventListener('popstate',()=>{if(skip){skip--;return}if(depth>0){depth--;closeTop()}});
+}
+
+/* first-run quick tour: spotlight + bubble, one step at a time */
+let tourI=0,tourS=[];
+function tourSteps(){const br=isBr(),s=[];
+ if(cur){
+  s.push({t:'header .pg',h:'وصلت لفين',p:'الشريط ده بيقولك جرّدت كام صنف من كام، وبيتملى وانت شغال.'});
+  s.push({t:'.flt .fr',h:'دوّر بسرعة',p:'اكتب اسم الصنف أو الكود، أو اختار القسم عشان تشوف أصنافه بس.'});
+  s.push({t:'#st',h:'فلتر',p:br?'اعرض اللي لسه متجردش بس، أو اللي اتجرد، أو اللي مش موجود في الفرع.':'اعرض اللي لسه متجردش، أو العجز والزيادة والمطابق.'});
+  s.push({t:'main .it',h:'سجّل الكمية',p:'دوس على أي صنف وهتفتحلك خانة الكمية. تقدر تكتب حساب زي 12+5، أو تدوس أزرار الكرتونة والكيس، وكل إدخال بيتجمع على اللي قبله.'});
+ }else s.push({t:'main .newbr',h:'ابدأ جرد',p:'دوس هنا، اختار الفرع وشهر الجرد، وهتتفتحلك قايمة الأصناف كلها.'});
+ if(CLOUD)s.push({t:'.top .sub',h:'المزامنة',p:'النقطة الخضرا يعني كله مترفع. لو النت فصل كمّل عادي: الجرد بيتحفظ على الموبايل ويترفع لوحده أول ما النت يرجع.'});
+ s.push({t:'#menuB',h:'الإعدادات',p:'من هنا تبدأ جرد جديد، تصدّر اكسيل، تشوف السجل، وتغيّر شكل الصفحة.'+(document.body.classList.contains('isadm')?' ولوحة الأدمن والحسابات هنا كمان.':'')+' والشرح ده تلاقيه هنا لو احتجته تاني.'});
+ return s.filter(x=>{const e=document.querySelector(x.t);return e&&e.getClientRects().length})}
+function tourShow(){const st=tourS[tourI];if(!st)return tourEnd();const e=document.querySelector(st.t);if(!e)return tourNext();
+ e.scrollIntoView({block:'center',behavior:'instant'});
+ $('tSt').textContent=(tourI+1)+' من '+tourS.length;$('tH').textContent=st.h;$('tP').textContent=st.p;
+ $('tNx').textContent=tourI===tourS.length-1?'يلا نبدأ':'التالي';$('tSk').hidden=tourI===tourS.length-1;
+ tourPlace();const b=$('tBox');b.classList.remove('in');void b.offsetWidth;b.classList.add('in');setTimeout(()=>$('tNx').focus({preventScroll:true}),50)}
+function tourPlace(){const st=tourS[tourI];if(!st||$('tour').hidden)return;const e=document.querySelector(st.t);if(!e)return;
+ const r=e.getBoundingClientRect(),pad=6,sp=$('tSpot'),b=$('tBox'),vh=innerHeight;
+ Object.assign(sp.style,{top:(r.top-pad)+'px',left:(r.left-pad)+'px',width:(r.width+pad*2)+'px',height:Math.min(r.height+pad*2,vh*.5)+'px'});
+ const bh=b.offsetHeight,below=r.bottom+pad+12,above=r.top-pad-12-bh;
+ b.style.top=Math.max(12,Math.min(below+bh<vh-12?below:above>12?above:vh-bh-12,vh-bh-12))+'px'}
+function tourNext(){tourI++;tourI<tourS.length?tourShow():tourEnd()}
+function tourStart(){tourS=tourSteps();if(!tourS.length)return;tourI=0;$('tour').hidden=false;document.body.classList.add('touring');tourShow()}
+function tourEnd(){if($('tour').hidden)return;$('tour').hidden=true;document.body.classList.remove('touring');try{ls?.setItem('jard:tour','1')}catch(e){}window.scrollTo({top:0})}
+function tourMaybe(){let seen=true;try{seen=!!ls?.getItem('jard:tour')}catch(e){}
+ if(seen||!$('auth').hidden||!$('tour').hidden)return;
+ if(document.documentElement.classList.contains('spl')||document.documentElement.classList.contains('enter'))return document.addEventListener('jard:splashdone',()=>setTimeout(tourMaybe,200),{once:true});
+ if(document.querySelector('.dlg.on,.hist.on,#ov.open'))return setTimeout(tourMaybe,1500);
+ tourStart()}
+$('tNx').onclick=tourNext;$('tSk').onclick=tourEnd;
+$('tour').addEventListener('click',e=>{if(!e.target.closest('.tbox'))tourNext()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('tour').hidden)tourEnd()});
+window.addEventListener('resize',tourPlace);
+$('tourB').onclick=()=>{$('menu').classList.remove('on');setTimeout(tourStart,350)};
+
 /* ===== accounts + online sync (phase 2) =====
    Everything is saved on the phone first; changes wait in a queue (Cloud) and go up when there is internet.
    Branch count: only its owner records in it (the admin can view/export). Warehouse count: shared by its participants. */
@@ -768,13 +822,13 @@ $('authEm').onclick=()=>{$('auth').classList.add('pwopen');setTimeout(()=>$('aut
 $('authRe').onclick=async()=>{const b=$('authRe');busy(b,true,'بيشوف…');try{await CL.loadProfile();if(authGate())await afterLogin();else toast('لسه مش مفعّل — كلّم المسؤول')}catch(e){toast(authErr(e))}finally{busy(b,false,'حدّث')}};
 document.querySelectorAll('[data-out]').forEach(b=>b.onclick=async()=>{await CL.auth.signOut();clearLocal();location.reload()});
 /* a different person signing in on this phone doesn't see the last one's data */
-function clearLocal(){const keep=new Set(['jard:theme','jard:ui','jard:dev']);const ks=[];for(let i=0;i<(ls?.length||0);i++){const k=ls.key(i);if(k.startsWith('jard:')&&!keep.has(k))ks.push(k)}ks.forEach(k=>ls.removeItem(k));for(const k of Object.keys(months))delete months[k];cur=null;CAT=null}
+function clearLocal(){const keep=new Set(['jard:theme','jard:ui','jard:dev','jard:tour']);const ks=[];for(let i=0;i<(ls?.length||0);i++){const k=ls.key(i);if(k.startsWith('jard:')&&!keep.has(k))ks.push(k)}ks.forEach(k=>ls.removeItem(k));for(const k of Object.keys(months))delete months[k];cur=null;CAT=null}
 async function afterLogin(){const uid=ME();const prev=CL.get('jard:uid',null);
  if(prev&&prev!==uid){const q=CL.get('jard:q',[]);clearLocal();CL.clearQueue();CL.put('jard:auth',CL.session);CL.put('jard:prof',CL.profile);if(q.length)console.warn('dropped queue of previous user',q.length)}
  CL.put('jard:uid',uid);actor=uid;ownApply();
  if(!authGate())return;
  cur=cur&&months[cur]?cur:latest();head();filters();monthSel();catInfo();subscribe();
- toast('أهلاً '+(CL.profile?.name||''));await sync();migrateCheck()}
+ toast('أهلاً '+(CL.profile?.name||''));await sync();migrateCheck();tourMaybe()}
 async function signOut(){const n=CL.pending();
  if(!(await confirmBox('تسجّل خروج؟',n?`لسه فيه ${n} تعديل مترفعش على حسابك. لو خرجت دلوقتي هيضيعوا — شغّل النت واستنى لما يترفعوا.`:'الجرد كله مترفع على حسابك، وهيتشال من الموبايل ده. لما تدخل تاني هيرجع.',n?'اخرج برضه':'خروج')))return;
  await CL.auth.signOut();clearLocal();location.reload()}
@@ -897,10 +951,11 @@ else{try{navigator.storage?.persist?.()}catch(e){}
  else{actor=ME();
   users={profiles:async ids=>{const r=await CL.rest.sel('profiles','select=id,name&id=in.('+ids.map(enc).join(',')+')');const o={};(r||[]).forEach(p=>o[p.id]=p);return o}};
   if(/access_token=|error_description=/.test(location.hash+location.search)){showAuth('wait');CL.auth.fromRedirect().then(()=>afterLogin()).catch(e=>showAuth('login',authErr(e)))}
-  else if(authGate()){migrateCheck();sync()}else if(CL.signedIn()&&navigator.onLine)CL.loadProfile().then(()=>{ownApply();if(authGate())afterLogin()}).catch(()=>{});
+  else if(authGate()){migrateCheck();sync().finally(()=>setTimeout(tourMaybe,300))}else if(CL.signedIn()&&navigator.onLine)CL.loadProfile().then(()=>{ownApply();if(authGate())afterLogin()}).catch(()=>{});
   window.addEventListener('online',()=>sync());window.addEventListener('offline',qUI);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
   setInterval(()=>{if(document.visibilityState==='visible')sync()},30000);
   qUI()}}
 subscribe();
+if(!CLOUD)setTimeout(tourMaybe,300);
 }
