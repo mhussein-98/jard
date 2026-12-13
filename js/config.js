@@ -5,6 +5,6 @@ window.JARD_CONFIG = {
      supabaseKey: الـ anon / publishable key (ده مفتاح عام عادي يتحط هنا).
      إوعى تحط الـ service_role / secret key هنا أبداً.
      لو الاتنين فاضيين، التطبيق بيشتغل على الموبايل بس زي المرحلة 1 من غير حسابات. */
-  supabaseUrl: '',
-  supabaseKey: ''
+  supabaseUrl: 'https://uzwfskrfszczbcvkclco.supabase.co',
+  supabaseKey: 'sb_publishable_8LgitZCCNg6TO1RvKBz8Yg_XVWRuZcu'
 };

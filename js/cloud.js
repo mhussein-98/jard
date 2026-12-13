@@ -57,7 +57,8 @@ window.Cloud = (() => {
     // coming back from Google: the session is in the address (#access_token=…)
     async fromRedirect() {
       const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
-      const err = h.get('error_description') || q.get('error_description');
+      let err = h.get('error_description') || q.get('error_description');
+      if (err) try { err = decodeURIComponent(err.replace(/\+/g, ' ')); } catch (e) { }
       const at = h.get('access_token');
       if (!at && !err) return null;
       history.replaceState(null, '', location.pathname);
