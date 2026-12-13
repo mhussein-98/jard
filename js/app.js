@@ -282,7 +282,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
 /* export */
 function brSheet(m){
  const d=new Date(m.month+'-01T00:00:00');
- const aoa=[[`الجرد الفعلي - فرع ${m.branch} - شهر ${d.getMonth()+1} ${d.getFullYear()} - الجارد: ${m.by||''}`],['الكود','الصنف','الوحدة','كميات الجرد','الإجمالي','ملاحظات']];
+ const aoa=[[`الجرد الفعلي - فرع ${m.branch} - شهر ${d.getMonth()+1} ${d.getFullYear()} - الموظف: ${m.by||''}`],['الكود','الصنف','الوحدة','كميات الجرد','الإجمالي','ملاحظات']];
  const merges=[{s:{r:0,c:0},e:{r:0,c:5}}];let g=null;
  const gOrd=[...new Set(m.items.map(i=>i.g))];for(const it of [...m.items].sort((a,b)=>gOrd.indexOf(a.g)-gOrd.indexOf(b.g))){
   if(it.g!==g){g=it.g;merges.push({s:{r:aoa.length,c:0},e:{r:aoa.length,c:5}});aoa.push([g||'بدون قسم'])}
@@ -369,7 +369,7 @@ function evText(e){
   case 'additem':return `ضاف صنف جديد للقايمة${e.u?' — الوحدة '+esc(e.u):''}`;
   case 'newbr':return `بدأ <b>${esc(e.ml||'')}</b>`;
   case 'cat':return `قايمة الأصناف: ${esc(e.x||'')}`;
-  case 'parts':return e.x?`المشاركين في جرد المخزن بقوا <b class="num">${esc(e.x)}</b>`:'جرد المخزن بقى مفتوح لكل الجاردين';
+  case 'parts':return e.x?`المشاركين في جرد المخزن بقوا <b class="num">${esc(e.x)}</b>`:'جرد المخزن بقى مفتوح لكل الموظفين';
  }return esc(e.k)}
 function who(id,e){if(e?.nm)return e.nm;if(id===(actor||devId))return 'انت';return names[id]||(String(id).startsWith('dev-')?'جهاز '+String(id).slice(4,8):'مستخدم')}
 async function resolveNames(ids){if(!users)return;const need=ids.filter(i=>!(i in names)&&!String(i).startsWith('dev-'));if(!need.length)return;
@@ -509,7 +509,7 @@ $('delSheet').onclick=async()=>{if(!cur)return;$('menu').classList.remove('on');
  const m=months[cur];const n=items().filter(i=>counts[key(i)]).length;const id=cur;
  if(CLOUD&&m.closed&&canManage(m)&&!isAdmin())return toast('الجرد المقفول مبيتمسحش — الأدمن بس يقدر يمسحه');
  if(!canManage(m)){/* someone else's count opened by the admin: just take it off this phone */
-  if(!(await confirmBox('تشيله من الموبايل ده؟',lbl(id)+' بتاع '+(m.by||m.ownerName||'جارد تاني')+'. هيتشال من على الموبايل ده بس، والجرد نفسه هيفضل زي ما هو عند صاحبه.','شيله')))return;
+  if(!(await confirmBox('تشيله من الموبايل ده؟',lbl(id)+' بتاع '+(m.by||m.ownerName||'موظف تاني')+'. هيتشال من على الموبايل ده بس، والجرد نفسه هيفضل زي ما هو عند صاحبه.','شيله')))return;
   dropLocal(id);setMonth(latest());return toast('اتشال من الموبايل')}
  if(!(await confirmBox('مسح الشيت الحالي بالكامل؟','هيتمسح '+lbl(cur)+' ('+m.items.length+' صنف) وكل الجرد المسجّل عليه ('+n+' صنف)'+(CLOUD&&m.owner?' عند كل الناس. هتتحفظ منه نسخة احتياطية، والأدمن يقدر يرجّعه خلال 60 يوم.':'. لو محتاجه صدّر اكسيل الأول. الخطوة دي مش هترجع.'),'أيوه امسح الشيت')))return;
  const L=lbl(id);logH({k:'delsheet',x:String(m.items.length),mm:id,ml:L});
@@ -745,11 +745,11 @@ $('tourB').onclick=()=>{$('menu').classList.remove('on');setTimeout(tourStart,35
 let isOwnerF=isAdmin();
 function ownApply(){isOwnerF=isAdmin();const b=document.body.classList;b.toggle('own',isOwnerF);$('mgRo').hidden=isOwnerF;
  b.toggle('cloud',CLOUD);b.toggle('canwh',!CLOUD||canWh());b.toggle('isadm',CLOUD&&isAdmin());acInfo()}
-const roMsg=()=>{const m=months[cur];if(!m)return 'ابدأ جرد الأول';if(m.approved)return 'الجرد ده اتعمد — للمشاهدة والتصدير بس';if(m.kind==='br')return 'ده جرد '+(m.by||m.ownerName||'جارد تاني')+' — للمشاهدة بس';return 'انت مش من المشاركين في جرد المخزن ده'};
+const roMsg=()=>{const m=months[cur];if(!m)return 'ابدأ جرد الأول';if(m.approved)return 'الجرد ده اتعمد — للمشاهدة والتصدير بس';if(m.kind==='br')return 'ده جرد '+(m.by||m.ownerName||'موظف تاني')+' — للمشاهدة بس';return 'انت مش من المشاركين في جرد المخزن ده'};
 function roApply(){const m=months[cur];const ro=!!m&&!canWrite(m);document.body.classList.toggle('ro',ro);document.body.classList.toggle('canman',!!m&&canManage(m));
  $('roNote').textContent=ro?roMsg():'';$('closeB').hidden=!(m&&!m.closed&&canManage(m));$('exp').hidden=!(m&&(m.closed||isAdmin()));
  $('delSheet').hidden=!m||(CLOUD&&m.closed&&canManage(m)&&!isAdmin());$('ppB').hidden=!(CLOUD&&m&&m.kind!=='br'&&m.owner&&canManage(m))}
-const ROLES={pending:'مش مفعّل',counter:'جارد',super:'مشرف',admin:'أدمن'};
+const ROLES={pending:'مش مفعّل',counter:'موظف',super:'مشرف',admin:'أدمن'};
 function acInfo(){if(!CLOUD)return;const p=CL.profile;$('acN').textContent=p?.name||'';$('acE').textContent=p?.email||CL.session?.user?.email||'';$('acR').textContent=ROLES[p?.role]||''}
 
 /* --- catalog: the admin's edits go to everyone automatically --- */
@@ -944,7 +944,7 @@ CL?.on_('queue',()=>{qUI();catRemoteUI()});
 /* --- warehouse participants --- */
 let ppList=[];
 async function ppOpen(){const m=months[cur];if(!m||!canManage(m))return;$('menu').classList.remove('on');
- if(!navigator.onLine)return toast('محتاج نت عشان تجيب أسماء الجاردين');
+ if(!navigator.onLine)return toast('محتاج نت عشان تجيب أسماء الموظفين');
  try{ppList=(await CL.rest.rpc('members',{}))||[]}catch(e){return toast(authErr(e))}
  const all=!m.parts;const set=new Set(m.parts||[]);
  $('ppAll').checked=all;$('ppL').innerHTML=ppList.map(p=>`<label class="ck"><input type="checkbox" value="${esc(p.id)}"${all||set.has(p.id)||p.id===m.owner?' checked':''}${p.id===m.owner?' disabled':''}> ${esc(p.name||'—')} <small>${esc(ROLES[p.role]||'')}${p.id===m.owner?' · رفع الكشف':''}</small></label>`).join('');
@@ -954,7 +954,7 @@ $('ppAll').onchange=()=>{$('ppL').classList.toggle('off',$('ppAll').checked);if(
 $('ppX').onclick=()=>$('pp').classList.remove('on');
 $('ppGo').onclick=()=>{const m=months[cur];if(!m)return;
  m.parts=$('ppAll').checked?null:[...new Set([m.owner,...[...$('ppL').querySelectorAll('input:checked')].map(i=>i.value)])];
- saveMonth(cur);$('pp').classList.remove('on');logH({k:'parts',x:m.parts?String(m.parts.length):''});toast(m.parts?'اتحفظ — '+m.parts.length+' مشارك':'اتحفظ — كل الجاردين يقدروا يشاركوا')};
+ saveMonth(cur);$('pp').classList.remove('on');logH({k:'parts',x:m.parts?String(m.parts.length):''});toast(m.parts?'اتحفظ — '+m.parts.length+' مشارك':'اتحفظ — كل الموظفين يقدروا يشاركوا')};
 
 /* --- admin panel: every count's progress, export any count, and the allowed emails --- */
 let admTab='s',admRows=[],admAllow=[],admProfs=[],admMonth='',admDel=[];
@@ -981,7 +981,7 @@ function admRender(){const st=strangers().length;
   (list.length?list.map(r=>{const p=r.n_items?Math.round(r.n_done/r.n_items*100):0;const d=r.last_entry?new Date(r.last_entry):null;
    const when=d&&!isNaN(d)?(ymd(d)===ymd(new Date())?'النهارده ':ymd(d)+' ')+d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'لسه مفيش إدخالات';
    return `<div class="ar"><div class="arh"><b>${r.kind==='br'?'فرع '+esc(r.branch||''):'المخزن'}</b><span class="tags">${r.edited_after_close&&!r.approved_at?'<span class="tag t-edit">اتعدّل بعد القفل</span>':''}${r.approved_at?'<span class="tag t-appr">اتعمد ✓</span>':r.closed_at?'<span class="tag t-lock">مقفول · مستني اعتمادك</span>':`<span class="tag ${p>=100?'t-done':p?'t-over':'t-none'}">${p>=100?'خلص':p?'شغال':'لسه'}</span>`}</span></div>
-    <small>${esc(r.by||r.owner_name||'')}${r.kind!=='br'?' · '+(r.parts?r.parts.length+' مشارك':'كل الجاردين'):''} · آخر إدخال ${esc(when)}</small>${r.closed_at?`<small>اتقفل ${esc(ymd(new Date(r.closed_at)))}${r.approved_at?' · اتعمد '+esc(ymd(new Date(r.approved_at))):''} · هيتمسح لوحده بعد <b class="num">${daysLeft(r.closed_at)}</b> يوم</small>`:''}
+    <small>${esc(r.by||r.owner_name||'')}${r.kind!=='br'?' · '+(r.parts?r.parts.length+' مشارك':'كل الموظفين'):''} · آخر إدخال ${esc(when)}</small>${r.closed_at?`<small>اتقفل ${esc(ymd(new Date(r.closed_at)))}${r.approved_at?' · اتعمد '+esc(ymd(new Date(r.approved_at))):''} · هيتمسح لوحده بعد <b class="num">${daysLeft(r.closed_at)}</b> يوم</small>`:''}
     <div class="bar"><i style="width:${p}%"></i></div><small>اتجرد <b class="num">${r.n_done}</b> من <span class="num">${r.n_items}</span></small>
     <div class="row2"><button class="bt" data-open="${esc(r.id)}">افتح</button><button class="bt" data-xls="${esc(r.id)}">صدّر اكسيل</button></div>${r.closed_at&&!r.approved_at?`<button class="bt pri" data-approve="${esc(r.id)}" type="button">اعتمد الجرد</button>`:''}${r.closed_at?`<button class="bt dng" data-purge="${esc(r.id)}" type="button">امسحه نهائي دلوقتي</button>`:''}</div>`}).join(''):'<div class="empty">مفيش جرد لسه</div>')}
 /* deleted counts: kept on the server 60 days as a backup, then gone for good */
@@ -1016,7 +1016,7 @@ function admUsersRender(){const myEmail=(CL.profile?.email||'').toLowerCase();co
   return `<div class="ar"><div class="arh"><b>${esc(p?.name||a.name||a.email.split('@')[0])}</b><span class="tag ${p?'t-done':'t-none'}">${p?'دخل قبل كده':'لسه مدخلش'}</span></div><small dir="ltr" style="text-align:right">${esc(a.email)}</small>`+
    (me?`<small>ده انت · ${ROLES[a.role]}</small>`:`<div class="row2">${roleSel(a.role,`data-re="${esc(a.email)}"`)}<button class="bt dng" data-rm="${esc(a.email)}" type="button">شيل</button></div>`)+'</div>'};
  $('admL').innerHTML=form+
-  (st.length?`<div class="hd2">حاولوا يدخلوا ومش في القايمة (${st.length})</div>`+st.map(p=>`<div class="ar"><div class="arh"><b>${esc(p.name||'—')}</b></div><small dir="ltr" style="text-align:right">${esc(p.email)}</small><button class="bt" data-addp="${esc(p.email)}" data-n="${esc(p.name||'')}" type="button">ضيفه كجارد</button></div>`).join(''):'')+
+  (st.length?`<div class="hd2">حاولوا يدخلوا ومش في القايمة (${st.length})</div>`+st.map(p=>`<div class="ar"><div class="arh"><b>${esc(p.name||'—')}</b></div><small dir="ltr" style="text-align:right">${esc(p.email)}</small><button class="bt" data-addp="${esc(p.email)}" data-n="${esc(p.name||'')}" type="button">ضيفه كموظف</button></div>`).join(''):'')+
   `<div class="hd2">الإيميلات المسموحة (${admAllow.length})</div>`+admAllow.map(row).join('')}
 async function allowAdd(email,role,name){email=String(email||'').trim().toLowerCase();
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('اكتب إيميل صحيح');$('auE')?.focus();return}

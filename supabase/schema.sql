@@ -7,7 +7,7 @@
 -- ---------- مين يدخل: قايمة الإيميلات المسموحة ----------
 -- الدخول بجوجل أو بإيميل وباسورد (الحسابات دي بيعملها الأدمن من لوحة Supabase).
 -- أي حد يدخل وإيميله مش في القايمة دي مبيشوفش أي بيانات.
--- admin: صاحب التطبيق · super: مشرف (يرفع كشف المخزن ويحدد المشاركين) · counter: جارد
+-- admin: صاحب التطبيق · super: مشرف (يرفع كشف المخزن ويحدد المشاركين) · counter: موظف
 create table if not exists public.allowed (
   email text primary key,
   role text not null default 'counter' check (role in ('admin','super','counter')),
@@ -90,7 +90,7 @@ $$ select case when public.is_active() then coalesce(json_agg(json_build_object(
    from public.profiles p join public.allowed a on a.email = lower(p.email) $$;
 -- ---------- الجرد (شيت لكل جرد فرع أو جرد مخزن شهري) ----------
 -- data: نفس شكل الجرد في التطبيق (الفرع، الشهر، الأصناف…)
--- parts: المشاركين في جرد المخزن (null = كل الجاردين المسموحلهم)
+-- parts: المشاركين في جرد المخزن (null = كل الموظفين المسموحلهم)
 create table if not exists public.sheets (
   id text primary key,
   kind text not null check (kind in ('br','wh')),
@@ -157,7 +157,7 @@ create table if not exists public.notes (
 );
 create index if not exists notes_sheet_upd on public.notes (sheet_id, updated_at);
 
--- أصناف اتضافت لجرد المخزن من الجاردين (جرد الفرع بيتحفظ في الشيت نفسه)
+-- أصناف اتضافت لجرد المخزن من الموظفين (جرد الفرع بيتحفظ في الشيت نفسه)
 create table if not exists public.sheet_items (
   id text primary key,
   sheet_id text not null references public.sheets (id) on delete cascade,
