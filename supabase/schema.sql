@@ -102,6 +102,9 @@ create table if not exists public.sheets (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- قفل الجرد (مبيتسجّلش فيه تاني) والمسح (نسخة احتياطية): الاتنين بيفضلوا 60 يوم وبعدين بيتمسحوا لوحدهم
+alter table public.sheets add column if not exists closed_at timestamptz;
+alter table public.sheets add column if not exists deleted_at timestamptz;
 
 -- مين يشوف الشيت: صاحبه، الأدمن، والمشاركين في جرد المخزن
 create or replace function public.can_read_sheet(sid text) returns boolean
@@ -119,7 +122,7 @@ create or replace function public.can_write_sheet(sid text) returns boolean
 language sql stable security definer set search_path = public as
 $$ select exists (
   select 1 from public.sheets s
-  where s.id = sid and not s.deleted and public.is_active() and (
+  where s.id = sid and not s.deleted and s.closed_at is null and public.is_active() and (
     (s.kind = 'br' and s.owner = auth.uid())
     or (s.kind = 'wh' and (
       s.owner = auth.uid() or public.my_role() in ('admin','super')
@@ -204,10 +207,46 @@ $$ begin
   if new.kind <> old.kind then raise exception 'kind cannot change'; end if;
   if old.kind = 'br' and new.owner <> old.owner then raise exception 'owner cannot change'; end if;
   new.created_at := old.created_at;
+  -- الجرد اللي اتمسح يرجع بالأدمن بس (restore_sheet)؛ أي محاولة تانية بتتجاهل من غير ما توقف المزامنة
+  if old.deleted and not new.deleted and coalesce(public.my_role(), '') <> 'admin' then new.deleted := true; end if;
+  if new.deleted and not old.deleted then new.deleted_at := now(); end if;
+  if not new.deleted then new.deleted_at := null; else new.deleted_at := coalesce(new.deleted_at, old.deleted_at, now()); end if;
+  -- القفل مبيتفكّش، ووقته من السيرفر
+  if old.closed_at is not null then new.closed_at := old.closed_at;
+  elsif new.closed_at is not null then new.closed_at := now(); end if;
   return new;
 end $$;
 drop trigger if exists sheets_guard on public.sheets;
 create trigger sheets_guard before update on public.sheets for each row execute function public.guard_sheet();
+create or replace function public.stamp_sheet() returns trigger
+language plpgsql as $$ begin
+  if new.closed_at is not null then new.closed_at := now(); end if;
+  if new.deleted then new.deleted_at := now(); else new.deleted_at := null; end if;
+  return new;
+end $$;
+drop trigger if exists sheets_stamp on public.sheets;
+create trigger sheets_stamp before insert on public.sheets for each row execute function public.stamp_sheet();
+update public.sheets set deleted_at = updated_at where deleted and deleted_at is null;
+
+-- اللي اتقفل أو اتمسح من أكتر من 60 يوم بيتمسح نهائي (مع إدخالاته). بيشتغل لوحده مع أي حفظ للجرد
+create or replace function public.purge_old() returns void
+language sql security definer set search_path = public as
+$$ delete from public.sheets
+   where (deleted and deleted_at < now() - interval '60 days')
+      or (closed_at < now() - interval '60 days') $$;
+create or replace function public.purge_trg() returns trigger
+language plpgsql security definer set search_path = public as $$ begin perform public.purge_old(); return null; end $$;
+drop trigger if exists sheets_purge on public.sheets;
+create trigger sheets_purge after insert or update on public.sheets for each statement execute function public.purge_trg();
+
+-- الأدمن بيرجّع جرد اتمسح
+create or replace function public.restore_sheet(sid text) returns void
+language plpgsql security definer set search_path = public as
+$$ begin
+  if coalesce(public.my_role(), '') <> 'admin' then raise exception 'only admin can restore'; end if;
+  update public.sheets set deleted = false where id = sid and deleted;
+  if not found then raise exception 'الجرد ده مش في المحذوفات'; end if;
+end $$;
 
 -- ---------- لوحة الأدمن ----------
 create or replace view public.sheet_list with (security_invoker = on) as
@@ -215,7 +254,7 @@ select s.id, s.kind, s.owner, p.name as owner_name, s.parts, s.deleted, s.n_item
        s.data->>'branch' as branch, s.data->>'month' as month, s.data->>'date' as date, s.data->>'by' as by,
        (select count(distinct e.k) from public.entries e where e.sheet_id = s.id and not e.deleted) as n_done,
        (select max(e.t) from public.entries e where e.sheet_id = s.id and not e.deleted) as last_entry,
-       s.created_at, s.updated_at
+       s.created_at, s.updated_at, s.closed_at, s.deleted_at
 from public.sheets s left join public.profiles p on p.id = s.owner;
 
 -- نشر نسخة جديدة من قايمة الأصناف (الأدمن بس، ولازم تكون أحدث من الموجودة)
@@ -319,7 +358,10 @@ grant select, insert, update on public.sheets, public.entries, public.notes, pub
 grant select, insert on public.history to authenticated;
 grant select on public.catalog, public.sheet_list to authenticated;
 grant execute on function public.publish_catalog(int, jsonb, text), public.my_role(), public.is_active(),
-  public.can_read_sheet(text), public.can_write_sheet(text), public.whoami(), public.members() to authenticated;
+  public.can_read_sheet(text), public.can_write_sheet(text), public.whoami(), public.members(),
+  public.restore_sheet(text) to authenticated;
+revoke execute on function public.purge_old(), public.restore_sheet(text) from public, anon;
+grant execute on function public.restore_sheet(text) to authenticated;
 revoke all on public.allowed, public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog from anon;
 
 -- ============================================================

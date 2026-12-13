@@ -342,3 +342,6 @@ body:not(.canman) #wipe{display:none}
 .touring .flt{position:static}
 .authb{margin:auto 0}
 html{background:var(--bg)}
+/* history next to the gear; export takes the whole row */
+.top .ib+.ib{margin-inline-start:-2px}
+.tile.expw{flex-direction:row;align-items:center;padding:16px}.expx{display:flex;flex-direction:column;flex:1}.expx small{margin-top:2px}
