@@ -1,0 +1,280 @@
+-- ============================================================
+-- جرد المخزن والفروع — قاعدة البيانات على Supabase (المرحلة 2)
+-- شغّل الملف ده كله مرة واحدة من Supabase: SQL Editor ← New query ← Run.
+-- آمن لو اتشغّل تاني (بيحدّث الدوال والسياسات من غير ما يمسح بيانات).
+-- ============================================================
+
+-- ---------- المستخدمين والأدوار ----------
+-- pending: سجّل ومستني موافقة · jard: جارد · super: مشرف (يرفع كشف المخزن ويحدد المشاركين)
+-- admin: صاحب التطبيق · disabled: موقوف
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  email text,
+  name text not null default '',
+  role text not null default 'pending' check (role in ('pending','jard','super','admin','disabled')),
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.my_role() returns text
+language sql stable security definer set search_path = public as
+$$ select role from public.profiles where id = auth.uid() $$;
+
+create or replace function public.is_active() returns boolean
+language sql stable security definer set search_path = public as
+$$ select coalesce((select role in ('jard','super','admin') from public.profiles where id = auth.uid()), false) $$;
+
+-- أي حد يسجّل بيتعمله profile "مستني موافقة"
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as
+$$ begin
+  insert into public.profiles (id, email, name)
+  values (new.id, new.email, coalesce(nullif(trim(new.raw_user_meta_data->>'name'), ''), split_part(new.email, '@', 1)))
+  on conflict (id) do nothing;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- محدش يغيّر دوره غير الأدمن (أو صاحب المشروع من الـ SQL Editor)
+create or replace function public.guard_profile() returns trigger
+language plpgsql security definer set search_path = public as
+$$ begin
+  if auth.uid() is not null and new.role is distinct from old.role and coalesce(public.my_role(), '') <> 'admin' then
+    raise exception 'only admin can change roles';
+  end if;
+  if auth.uid() is not null and new.role is distinct from old.role and old.id = auth.uid() then
+    raise exception 'admin cannot change own role';
+  end if;
+  new.email := old.email;
+  return new;
+end $$;
+drop trigger if exists profiles_guard on public.profiles;
+create trigger profiles_guard before update on public.profiles
+  for each row execute function public.guard_profile();
+
+-- ---------- الجرد (شيت لكل جرد فرع أو جرد مخزن شهري) ----------
+-- data: نفس شكل الجرد في التطبيق (الفرع، الشهر، الأصناف…)
+-- parts: المشاركين في جرد المخزن (null = كل الجاردين المتوافق عليهم)
+create table if not exists public.sheets (
+  id text primary key,
+  kind text not null check (kind in ('br','wh')),
+  owner uuid not null default auth.uid() references public.profiles (id),
+  data jsonb not null,
+  parts uuid[],
+  n_items int generated always as (coalesce(jsonb_array_length(data->'items'), 0)) stored,
+  deleted boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- مين يشوف الشيت: صاحبه، الأدمن، والمشاركين في جرد المخزن
+create or replace function public.can_read_sheet(sid text) returns boolean
+language sql stable security definer set search_path = public as
+$$ select exists (
+  select 1 from public.sheets s
+  where s.id = sid and public.is_active() and (
+    s.owner = auth.uid()
+    or public.my_role() = 'admin'
+    or (s.kind = 'wh' and (public.my_role() = 'super' or s.parts is null or auth.uid() = any (s.parts)))
+  )) $$;
+
+-- مين يسجّل فيه: جرد الفرع لصاحبه بس (ولا حتى الأدمن)، جرد المخزن للمشاركين والمشرفين والأدمن
+create or replace function public.can_write_sheet(sid text) returns boolean
+language sql stable security definer set search_path = public as
+$$ select exists (
+  select 1 from public.sheets s
+  where s.id = sid and not s.deleted and public.is_active() and (
+    (s.kind = 'br' and s.owner = auth.uid())
+    or (s.kind = 'wh' and (
+      s.owner = auth.uid() or public.my_role() in ('admin','super')
+      or s.parts is null or auth.uid() = any (s.parts)))
+  )) $$;
+
+-- ---------- الإدخالات (كل إدخال صف لوحده عشان اتنين يسجلوا في نفس الوقت من غير ما حاجة تضيع) ----------
+create table if not exists public.entries (
+  id text primary key,
+  sheet_id text not null references public.sheets (id) on delete cascade,
+  k text not null,                 -- الصنف: كود|مخزن
+  user_id uuid not null default auth.uid() references public.profiles (id),
+  e text not null default '',      -- العملية زي 50*5
+  v numeric not null default 0,    -- الناتج
+  z boolean not null default false, -- لا يوجد
+  t timestamptz not null default now(),
+  deleted boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+create index if not exists entries_sheet_upd on public.entries (sheet_id, updated_at);
+
+create table if not exists public.notes (
+  sheet_id text not null references public.sheets (id) on delete cascade,
+  k text not null,
+  txt text not null default '',
+  user_id uuid not null default auth.uid() references public.profiles (id),
+  updated_at timestamptz not null default now(),
+  primary key (sheet_id, k)
+);
+create index if not exists notes_sheet_upd on public.notes (sheet_id, updated_at);
+
+-- أصناف اتضافت لجرد المخزن من الجاردين (جرد الفرع بيتحفظ في الشيت نفسه)
+create table if not exists public.sheet_items (
+  id text primary key,
+  sheet_id text not null references public.sheets (id) on delete cascade,
+  item jsonb not null,
+  user_id uuid not null default auth.uid() references public.profiles (id),
+  updated_at timestamptz not null default now()
+);
+create index if not exists sheet_items_sheet_upd on public.sheet_items (sheet_id, updated_at);
+
+-- السجل: كل حركة صف (بيتضاف بس، مبيتعدّلش)
+create table if not exists public.history (
+  id text primary key,
+  sheet_id text,
+  user_id uuid not null default auth.uid() references public.profiles (id),
+  ev jsonb not null,
+  t timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+create index if not exists history_sheet_created on public.history (sheet_id, created_at);
+
+-- قايمة أصناف الفروع بأرقام نسخها
+create table if not exists public.catalog (
+  id text primary key default 'branch',
+  v int not null,
+  items jsonb not null,
+  at timestamptz not null default now(),
+  by text not null default ''
+);
+
+-- updated_at بيتحط من السيرفر عشان المزامنة تعرف الجديد
+create or replace function public.touch() returns trigger
+language plpgsql as $$ begin new.updated_at := now(); return new; end $$;
+drop trigger if exists sheets_touch on public.sheets;
+create trigger sheets_touch before insert or update on public.sheets for each row execute function public.touch();
+drop trigger if exists entries_touch on public.entries;
+create trigger entries_touch before insert or update on public.entries for each row execute function public.touch();
+drop trigger if exists notes_touch on public.notes;
+create trigger notes_touch before insert or update on public.notes for each row execute function public.touch();
+drop trigger if exists sheet_items_touch on public.sheet_items;
+create trigger sheet_items_touch before insert or update on public.sheet_items for each row execute function public.touch();
+create or replace function public.history_stamp() returns trigger
+language plpgsql as $$ begin new.created_at := now(); return new; end $$;
+drop trigger if exists history_stamp on public.history;
+create trigger history_stamp before insert on public.history for each row execute function public.history_stamp();
+
+-- صاحب جرد الفرع مبيتغيرش، وجرد المخزن مبيتحولش لفرع
+create or replace function public.guard_sheet() returns trigger
+language plpgsql security definer set search_path = public as
+$$ begin
+  if new.kind <> old.kind then raise exception 'kind cannot change'; end if;
+  if old.kind = 'br' and new.owner <> old.owner then raise exception 'owner cannot change'; end if;
+  new.created_at := old.created_at;
+  return new;
+end $$;
+drop trigger if exists sheets_guard on public.sheets;
+create trigger sheets_guard before update on public.sheets for each row execute function public.guard_sheet();
+
+-- ---------- لوحة الأدمن ----------
+create or replace view public.sheet_list with (security_invoker = on) as
+select s.id, s.kind, s.owner, p.name as owner_name, s.parts, s.deleted, s.n_items,
+       s.data->>'branch' as branch, s.data->>'month' as month, s.data->>'date' as date, s.data->>'by' as by,
+       (select count(distinct e.k) from public.entries e where e.sheet_id = s.id and not e.deleted) as n_done,
+       (select max(e.t) from public.entries e where e.sheet_id = s.id and not e.deleted) as last_entry,
+       s.created_at, s.updated_at
+from public.sheets s left join public.profiles p on p.id = s.owner;
+
+-- نشر نسخة جديدة من قايمة الأصناف (الأدمن بس، ولازم تكون أحدث من الموجودة)
+create or replace function public.publish_catalog(p_v int, p_items jsonb, p_by text) returns public.catalog
+language plpgsql security definer set search_path = public as
+$$ declare r public.catalog;
+begin
+  if coalesce(public.my_role(), '') <> 'admin' then raise exception 'only admin can publish the catalog'; end if;
+  insert into public.catalog (id, v, items, at, by) values ('branch', p_v, p_items, now(), coalesce(p_by, ''))
+  on conflict (id) do update set v = excluded.v, items = excluded.items, at = excluded.at, by = excluded.by
+    where public.catalog.v < excluded.v;
+  select * into r from public.catalog where id = 'branch';
+  return r;
+end $$;
+
+-- ---------- الصلاحيات (Row Level Security) ----------
+alter table public.profiles enable row level security;
+alter table public.sheets enable row level security;
+alter table public.entries enable row level security;
+alter table public.notes enable row level security;
+alter table public.sheet_items enable row level security;
+alter table public.history enable row level security;
+alter table public.catalog enable row level security;
+
+drop policy if exists profiles_sel on public.profiles;
+create policy profiles_sel on public.profiles for select to authenticated
+  using (id = auth.uid() or public.is_active());
+drop policy if exists profiles_upd on public.profiles;
+create policy profiles_upd on public.profiles for update to authenticated
+  using (id = auth.uid() or public.my_role() = 'admin')
+  with check (id = auth.uid() or public.my_role() = 'admin');
+
+drop policy if exists sheets_sel on public.sheets;
+-- (بيشوف أعمدة الصف نفسه مش can_read_sheet: الـ upsert بيطبّق شرط القراءة على الصف الجديد قبل ما يتحفظ)
+create policy sheets_sel on public.sheets for select to authenticated
+  using (public.is_active() and (
+    owner = auth.uid()
+    or public.my_role() = 'admin'
+    or (kind = 'wh' and (public.my_role() = 'super' or parts is null or auth.uid() = any (parts)))));
+drop policy if exists sheets_ins on public.sheets;
+create policy sheets_ins on public.sheets for insert to authenticated
+  with check (owner = auth.uid() and public.is_active() and (kind = 'br' or public.my_role() in ('admin','super')));
+drop policy if exists sheets_upd on public.sheets;
+create policy sheets_upd on public.sheets for update to authenticated
+  using (public.is_active() and (owner = auth.uid() or (kind = 'wh' and public.my_role() in ('admin','super'))))
+  with check (public.is_active() and (owner = auth.uid() or (kind = 'wh' and public.my_role() in ('admin','super'))));
+
+drop policy if exists entries_sel on public.entries;
+create policy entries_sel on public.entries for select to authenticated using (public.can_read_sheet(sheet_id));
+drop policy if exists entries_ins on public.entries;
+create policy entries_ins on public.entries for insert to authenticated
+  with check (user_id = auth.uid() and public.can_write_sheet(sheet_id));
+drop policy if exists entries_upd on public.entries;
+create policy entries_upd on public.entries for update to authenticated
+  using (public.can_write_sheet(sheet_id)) with check (public.can_write_sheet(sheet_id));
+
+drop policy if exists notes_sel on public.notes;
+create policy notes_sel on public.notes for select to authenticated using (public.can_read_sheet(sheet_id));
+drop policy if exists notes_ins on public.notes;
+create policy notes_ins on public.notes for insert to authenticated
+  with check (user_id = auth.uid() and public.can_write_sheet(sheet_id));
+drop policy if exists notes_upd on public.notes;
+create policy notes_upd on public.notes for update to authenticated
+  using (public.can_write_sheet(sheet_id)) with check (user_id = auth.uid() and public.can_write_sheet(sheet_id));
+
+drop policy if exists sheet_items_sel on public.sheet_items;
+create policy sheet_items_sel on public.sheet_items for select to authenticated using (public.can_read_sheet(sheet_id));
+drop policy if exists sheet_items_ins on public.sheet_items;
+create policy sheet_items_ins on public.sheet_items for insert to authenticated
+  with check (user_id = auth.uid() and public.can_write_sheet(sheet_id));
+drop policy if exists sheet_items_upd on public.sheet_items;
+create policy sheet_items_upd on public.sheet_items for update to authenticated
+  using (public.can_write_sheet(sheet_id)) with check (public.can_write_sheet(sheet_id));
+
+drop policy if exists history_sel on public.history;
+create policy history_sel on public.history for select to authenticated
+  using (user_id = auth.uid() or public.my_role() = 'admin' or (sheet_id is not null and public.can_read_sheet(sheet_id)));
+drop policy if exists history_ins on public.history;
+create policy history_ins on public.history for insert to authenticated
+  with check (user_id = auth.uid() and public.is_active());
+
+drop policy if exists catalog_sel on public.catalog;
+create policy catalog_sel on public.catalog for select to authenticated using (public.is_active());
+
+grant usage on schema public to authenticated;
+grant select, update (name, role) on public.profiles to authenticated;
+grant select, insert, update on public.sheets, public.entries, public.notes, public.sheet_items to authenticated;
+grant select, insert on public.history to authenticated;
+grant select on public.catalog, public.sheet_list to authenticated;
+grant execute on function public.publish_catalog(int, jsonb, text), public.my_role(), public.is_active(),
+  public.can_read_sheet(text), public.can_write_sheet(text) to authenticated;
+revoke all on public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog from anon;
+
+-- ============================================================
+-- بعد ما تسجّل دخول من التطبيق أول مرة، خلّي نفسك أدمن (غيّر الإيميل):
+--   update public.profiles set role = 'admin' where email = 'you@example.com';
+-- ============================================================

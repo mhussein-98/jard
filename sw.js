@@ -1,12 +1,13 @@
 /* Service Worker: يخلّي التطبيق يتفتح ويشتغل من غير نت.
    مع كل نشر لنسخة جديدة من الكود زوّد رقم VERSION عشان الموبايلات تاخد الملفات الجديدة. */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'jard-' + VERSION;
 const SHELL = [
   './',
   'index.html',
   'css/app.css',
   'js/config.js',
+  'js/cloud.js',
   'js/app.js',
   'js/pwa.js',
   'vendor/xlsx.full.min.js',
@@ -22,8 +23,7 @@ const SHELL = [
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png',
-  'manifest.webmanifest',
-  'catalog.json'
+  'manifest.webmanifest'
 ];
 
 self.addEventListener('install', e => {
@@ -41,14 +41,16 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // طلبات البيانات (المزامنة) مبتتحفظش أبداً
+  if (req.cache === 'no-store' || url.pathname.includes('/rest/v1/') || url.pathname.includes('/auth/v1/')) return;
 
-  // قايمة الأصناف: من النت الأول عشان التنبيه بالتحديث، ولو مفيش نت من النسخة المحفوظة
-  if (url.pathname.endsWith('/catalog.json')) {
+  // إعدادات السيرفر (config.js): من النت الأول عشان أي تعديل فيها يوصل على طول، ولو مفيش نت من النسخة المحفوظة
+  if (url.pathname.endsWith('/js/config.js')) {
     e.respondWith(fetch(req).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(new Request(url.origin + url.pathname), copy)); }
       return res;
     }).catch(() => caches.match(url.origin + url.pathname, { ignoreSearch: true })
-      .then(r => r || new Response('{}', { status: 503, headers: { 'Content-Type': 'application/json' } }))));
+      .then(r => r || new Response('', { status: 503 }))));
     return;
   }
 

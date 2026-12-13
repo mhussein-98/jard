@@ -21,7 +21,7 @@
 <body>
 <header>
  <div class="top">
-  <div class="tt"><h1 id="ttl">جرد المخزن</h1><div class="sub"><i class="dot wait" id="sdot"></i><span id="sub">ارفع كشف الرصيد عشان تبدأ</span></div></div>
+  <div class="tt"><h1 id="ttl">جرد المخزن</h1><div class="sub"><i class="dot wait" id="sdot"></i><span id="sub">ارفع كشف الرصيد عشان تبدأ</span><span id="qn" class="qn"></span></div></div>
   <button class="ib" id="menuB" aria-label="الإعدادات" title="الإعدادات"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
  </div>
  <div class="pg">
@@ -29,7 +29,7 @@
   <div class="pl"><span>تم جرد <b class="num" id="pDone">0</b> من <span class="num" id="pAll">0</span></span><em id="pSt"></em></div>
  </div>
 </header>
-<div class="upd" id="upd" hidden role="status"><span id="updT"></span><span class="ua"><button id="updGo">حدّث دلوقتي</button><button id="updX" class="lt">بعدين</button></span></div>
+<div class="upd" id="upd" hidden role="status"><span id="updT"></span><span class="ua"><button id="updGo">ارفعهم لحسابي</button><button id="updX" class="lt">بعدين</button></span></div>
 
 <div class="flt">
  <div class="row" id="whRow" hidden><select class="sel" id="wh" aria-label="المخزن"></select></div>
@@ -46,6 +46,7 @@
   <div class="grab"></div>
   <div class="ss"><input id="sq" type="search" autocomplete="off" placeholder="🔍 ابحث عن صنف (اسم أو كود)"><button class="x" id="shX" aria-label="إغلاق">✕</button></div>
   <div class="sr" id="sr"></div>
+  <div class="rob" id="roNote"></div>
   <div class="sh-h dragzone"><h2 id="shN"></h2><span id="shM"></span></div>
   <div class="cmp">
    <div><span id="shBl">الرصيد الدفتري</span><b><span class="num" id="shB"></span></b></div>
@@ -68,10 +69,13 @@
 
 <div class="dlg drw" id="menu"><div>
  <div class="mh"><h3>الإعدادات</h3><span id="sync">جارٍ الاتصال…</span></div>
+ <div class="acct cloudonly"><span class="acn"><b id="acN"></b><small id="acE" dir="ltr"></small></span><span class="vb" id="acR"></span><button class="bt sm2" id="acOut" type="button">خروج</button></div>
+ <button class="tile admonly" id="admB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><span style="flex:1">لوحة الأدمن<small style="display:block;margin-top:2px">حالة كل فرع، تصدير أي جرد، والموافقة على الحسابات</small></span></button>
  <div class="row2"><button class="tile pri" id="exp"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span><span id="expT">تصدير اكسيل</span><small id="expS">الجرد والفروق كلها</small></button><button class="tile" id="histB"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span>السجل<small>حركات كل صنف</small></button></div>
  <h4 class="mx">الجرد المفتوح</h4>
  <select class="sel mx" id="mSel" aria-label="الشهر"></select>
- <label class="upz" for="file" role="button" tabindex="0"><span class="upi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><span class="upt"><b>رفع كشف رصيد جديد</b><small>ملف Excel من السيستم (Stock Ledger) — الشهر بيتحدد من تاريخه</small></span><span class="upa">‹</span></label>
+ <button class="tile" id="ppB" hidden style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg></span><span style="flex:1">المشاركين في جرد المخزن<small style="display:block;margin-top:2px">مين يقدر يشوف الجرد ده ويسجّل فيه</small></span></button>
+ <label class="upz whonly" for="file" role="button" tabindex="0"><span class="upi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><span class="upt"><b>رفع كشف رصيد جديد</b><small>ملف Excel من السيستم (Stock Ledger) — الشهر بيتحدد من تاريخه</small></span><span class="upa">‹</span></label>
  <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
  <button class="tile newbr" data-newbr="1" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/></svg></span><span style="flex:1">جرد فرع جديد<small style="display:block;margin-top:2px">اختار الفرع واكتب اسمك وشهر الجرد</small></span></button>
  <button class="tile" id="mgB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span style="flex:1">إدارة الأصناف<small style="display:block;margin-top:2px" id="mgS">قايمة أصناف الفروع</small></span><span class="vb" id="mgV">V1</span></button>
@@ -89,7 +93,7 @@
  <p id="nbP">هيتفتح جرد فيه أصناف الفروع متقسمة بالأقسام، وبتسجّل فيه الجرد الفعلي بس.</p>
  <label class="fl">الفرع<select class="sel" id="nbB"></select></label>
  <input class="srch" id="nbBo" placeholder="اكتب اسم الفرع" hidden style="margin-top:6px">
- <label class="fl">اسمك<input class="srch" id="nbN" placeholder="اسم اللي بيجرد" autocomplete="name"></label>
+ <label class="fl localonly">اسمك<input class="srch" id="nbN" placeholder="اسم اللي بيجرد" autocomplete="name"></label>
  <label class="fl">شهر الجرد<input class="srch" id="nbM" type="month"></label>
  <button class="bt pri" id="nbGo" style="margin-top:16px">ابدأ الجرد</button>
  <button class="bt" id="nbX">إلغاء</button>
@@ -106,13 +110,12 @@
  <button class="bt" id="aiX">إلغاء</button>
 </div></div>
 <div class="hist" id="mg" role="dialog" aria-modal="true" aria-labelledby="mgT">
- <div class="hh"><h3 id="mgT">إدارة الأصناف</h3><span class="vb big" id="mgVV">V1</span><button class="x ownonly" id="ownOff" aria-label="اقفل وضع صاحب التطبيق" title="اقفل وضع صاحب التطبيق">🔓</button><button class="x" id="mgX" aria-label="إغلاق">✕</button></div>
+ <div class="hh"><h3 id="mgT">إدارة الأصناف</h3><span class="vb big" id="mgVV">V1</span><button class="x" id="mgX" aria-label="إغلاق">✕</button></div>
  <div class="hf">
   <div class="mgi" id="mgI"></div>
-  <div class="pubbox ownonly"><span id="mgPubS">—</span><button class="tile pri sm" id="mgPub">جهّز ملف التحديث</button></div>
-  <div class="newv" id="mgNew" hidden><span id="mgNewT"></span><button class="tile pri sm" id="mgNewGo">حدّث</button></div>
-  <div class="ro" id="mgRo">قايمة الأصناف بيحدّثها صاحب التطبيق بس. لو وصلك ملف قايمة جديد، دوس "استيراد قايمة". <button type="button" class="lnk" id="ownOn">أنا صاحب التطبيق</button></div>
-  <div class="row3"><button class="tile pri sm ownonly" id="mgAdd">+ صنف جديد</button><button class="tile sm" id="mgOut">تصدير القايمة</button><label class="tile sm" for="catIn" role="button" tabindex="0">استيراد قايمة</label></div><input type="file" id="catIn" accept=".json,application/json" hidden>
+  <div class="pubbox ownonly"><span id="mgPubS">—</span></div>
+  <div class="ro" id="mgRo">قايمة الأصناف بيعدّلها الأدمن بس، وأي تعديل بيوصلك أوتوماتيك أول ما النت يكون شغال.</div>
+  <button class="tile pri sm ownonly" id="mgAdd">+ صنف جديد</button>
   <div class="row2"><input class="srch" id="mgQ" type="search" placeholder="بحث بالاسم أو الكود"><select class="sel" id="mgG" aria-label="القسم"></select></div>
  </div>
  <div class="hl" id="mgL"></div>
@@ -131,23 +134,61 @@
  <button class="bt pri" id="ieGo" style="margin-top:14px">احفظ</button>
  <div class="row2"><button class="bt" id="ieX">إلغاء</button><button class="bt dng" id="ieD">شيل الصنف</button></div>
 </div></div>
-<div class="dlg drw" id="pin"><div>
- <h3>وضع صاحب التطبيق</h3>
- <p>اكتب الرقم السري عشان تقدر تعدّل قايمة أصناف الفروع. الرقم بيتطلب مرة واحدة على الموبايل ده.</p>
- <label class="fl">الرقم السري<input class="srch" id="pinIn" type="password" inputmode="numeric" autocomplete="off" enterkeyhint="done"></label>
- <button class="bt pri" id="pinGo" type="button" style="margin-top:16px">ادخل</button>
- <button class="bt" id="pinX" type="button">إلغاء</button>
-</div></div>
 <div class="dlg" id="cf"><div><h3 id="cfT"></h3><p id="cfP"></p><button class="bt dng" id="cfY">تأكيد</button><button class="bt" id="cfN">إلغاء</button></div></div>
 <div class="hist" id="hist" role="dialog" aria-modal="true" aria-labelledby="hT">
  <div class="hh"><h3 id="hT">السجل</h3><button class="x" id="hX" aria-label="إغلاق">✕</button></div>
  <div class="hf"><input class="srch" id="hq" type="search" placeholder="بحث في السجل (صنف، شخص…)"><div class="chips" id="hc"></div></div>
  <div class="hl" id="hl"><div class="empty">جارٍ التحميل…</div></div>
 </div>
+<div class="dlg drw" id="pp"><div>
+ <h3>المشاركين في جرد المخزن</h3>
+ <p>اللي هتختارهم بس هيشوفوا الجرد ده ويسجّلوا فيه. الأدمن والمشرفين بيشوفوه دايماً.</p>
+ <label class="ck"><input type="checkbox" id="ppAll"> كل الجاردين المتوافق عليهم (حتى اللي هيتضافوا بعدين)</label>
+ <div class="ppl" id="ppL"></div>
+ <button class="bt pri" id="ppGo" type="button" style="margin-top:14px">احفظ</button>
+ <button class="bt" id="ppX" type="button">إلغاء</button>
+</div></div>
+<div class="hist" id="adm" role="dialog" aria-modal="true" aria-labelledby="admT">
+ <div class="hh"><h3 id="admT">لوحة الأدمن</h3><button class="x" id="admR" aria-label="تحديث" title="تحديث">↻</button><button class="x" id="admX" aria-label="إغلاق">✕</button></div>
+ <div class="hf"><div class="chips" id="admC"></div></div>
+ <div class="hl" id="admL"></div>
+</div>
+<div class="auth" id="auth" hidden data-step="login">
+ <div class="authb">
+  <img class="authi" src="icons/icon.svg" alt="" width="72" height="72">
+  <h2>جرد المخزن والفروع</h2>
+  <p class="authm" id="authMsg" hidden role="alert"></p>
+  <section data-s="login">
+   <p>ادخل بإيميلك، وهيوصلك كود من 6 أرقام.</p>
+   <label class="fl">الإيميل<input class="srch" id="authE" type="email" inputmode="email" autocomplete="email" dir="ltr" placeholder="name@example.com"></label>
+   <label class="fl">اسمك (أول مرة بس)<input class="srch" id="authN" autocomplete="name" placeholder="الاسم اللي هيظهر في الجرد"></label>
+   <button class="bt pri" id="authSend" type="button">ابعتلي الكود</button>
+  </section>
+  <section data-s="code">
+   <p>اكتب الكود اللي وصل على <b id="authTo" dir="ltr"></b><br><small>لو مش لاقيه بص في الـ Spam</small></p>
+   <input class="srch code" id="authC" inputmode="numeric" autocomplete="one-time-code" maxlength="10" dir="ltr" placeholder="••••••" aria-label="الكود">
+   <button class="bt pri" id="authGo" type="button">دخول</button>
+   <div class="row2"><button class="bt" id="authRs" type="button">ابعت كود تاني</button><button class="bt" id="authBk" type="button">غيّر الإيميل</button></div>
+  </section>
+  <section data-s="pending">
+   <p>أهلاً <b id="authHi"></b><br><small id="authHiE" dir="ltr"></small></p>
+   <p class="ro">حسابك مستني موافقة الأدمن. أول ما يوافق دوس "حدّث".</p>
+   <button class="bt pri" id="authRe" type="button">حدّث</button>
+   <button class="bt" data-out type="button">خروج</button>
+  </section>
+  <section data-s="disabled">
+   <p class="ro">الحساب ده موقوف. كلّم الأدمن.</p>
+   <button class="bt" data-out type="button">خروج</button>
+  </section>
+  <section data-s="offline"><p class="ro">محتاج نت أول مرة عشان نتأكد من حسابك. شغّل النت وافتح التطبيق تاني.</p></section>
+  <section data-s="wait"><p>جارٍ التحميل…</p></section>
+ </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="js/config.js"></script>
+<script src="js/cloud.js"></script>
 <script src="js/app.js"></script>
 <script src="js/pwa.js"></script>
 </body>

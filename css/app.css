@@ -230,3 +230,50 @@ body:not(.own) .hf .row3{grid-template-columns:repeat(2,minmax(0,1fr))}
 /* PWA additions */
 .lnk{display:inline;padding:0;margin-inline-start:4px;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;font-size:inherit}
 .hh .x.ownonly{font-size:18px}
+
+/* ===== phase 2: accounts + sync ===== */
+.qn{margin-inline-start:6px;color:var(--amb);font-weight:700}
+body:not(.cloud) .cloudonly{display:none!important}
+body.cloud .localonly{display:none!important}
+body:not(.isadm) .admonly{display:none!important}
+body:not(.canwh) .whonly{display:none!important}
+/* read-only count (someone else's branch count, or a warehouse count you're not part of) */
+.rob{display:none}
+body.ro .rob{display:block;font-size:13px;font-weight:700;color:var(--amb);background:var(--ambBg);border-radius:10px;padding:8px 12px;margin:0 0 10px}
+body.ro #frm,body.ro #pk,body.ro #ops,body.ro #zB,body.ro #clr,body.ro #ntB,body.ro #pv,body.ro .addit,body.ro [data-del]{display:none!important}
+body:not(.canman) #wipe{display:none}
+.acct{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-top:4px;border-radius:14px;background:var(--card);border:1.5px solid var(--line)}
+.acn{flex:1;min-width:0;display:flex;flex-direction:column}.acn b{font-size:15px}.acn small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.dlg .bt.sm2,.bt.sm2{display:inline-block;width:auto;height:36px;line-height:33px;margin:0;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);font-weight:700;font-size:14px}
+/* participants */
+.ppl{max-height:46vh;overflow:auto;margin-top:6px;border-top:1px solid var(--line)}
+.ppl .ck{margin:0;padding:10px 2px;border-bottom:1px solid var(--line)}.ppl small{color:var(--mute);margin-inline-start:auto;font-size:12px}
+.ppl.off{opacity:.45;pointer-events:none}
+/* admin panel */
+.admh{display:flex!important;align-items:center;gap:10px;margin:10px 0 4px}.admh .sel{flex:1}.admS{font-size:13px;color:var(--mute);white-space:nowrap}
+.ar{padding:12px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.arh{display:flex;align-items:center;gap:8px}.arh b{flex:1;font-size:16px}
+.ar small{color:var(--mute);font-size:13px}
+.ar .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:4px 0 0}.ar .bar i{display:block;height:100%;background:var(--grn);border-radius:3px}
+.ar .row2,.ar .row3{display:grid;gap:6px;margin-top:6px}.ar .row2{grid-template-columns:1fr 1fr}.ar .row3{grid-template-columns:1.4fr 1fr 1fr}
+.ar .bt,.ar .sel{height:40px;border-radius:10px;border:1.5px solid var(--line);font-weight:700;font-size:14px;margin-top:4px}
+.ar .bt.pri{background:var(--mint);border-color:var(--mint);color:#0b0b0b}.ar .bt.dng{color:var(--red)}
+#admC .num{font-style:normal;background:var(--red);color:#fff;border-radius:9px;padding:0 6px;font-size:12px;margin-inline-start:4px}
+.bt.busy{opacity:.6}
+/* sign-in */
+.auth{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:max(48px,env(safe-area-inset-top)) 20px 40px}
+.auth[hidden]{display:none}
+.authb{width:100%;max-width:380px;text-align:center}
+.authi{display:block;margin:0 auto 10px;border-radius:18px}
+.authb h2{font-size:22px;margin:0 0 14px}
+.authb p{font-size:15px;line-height:1.7;margin:8px 0}.authb small{color:var(--mute)}
+.authb .fl{text-align:right}
+.authb section{display:none}
+.auth[data-step=login] [data-s=login],.auth[data-step=code] [data-s=code],.auth[data-step=pending] [data-s=pending],.auth[data-step=disabled] [data-s=disabled],.auth[data-step=offline] [data-s=offline],.auth[data-step=wait] [data-s=wait]{display:block}
+.authb .bt{display:block;width:100%;height:50px;border-radius:12px;border:1.5px solid var(--line);margin-top:12px;font-weight:700;font-size:16px}
+.authb .bt.pri{background:var(--mint);border-color:var(--mint);color:#0b0b0b}
+.authb .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.authb .row2 .bt{font-size:14px;height:44px}
+.authb .bt:disabled{opacity:.5}
+.srch.code{height:60px;font-size:28px;letter-spacing:10px;text-align:center;font-weight:700;margin-top:6px}
+.authm{color:var(--red);background:var(--redBg);border-radius:10px;padding:8px 12px;font-size:14px!important;font-weight:700}
+.srch.bad{border-color:var(--red)}
