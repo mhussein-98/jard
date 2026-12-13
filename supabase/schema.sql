@@ -105,6 +105,8 @@ create table if not exists public.sheets (
 -- قفل الجرد (مبيتسجّلش فيه تاني) والمسح (نسخة احتياطية): الاتنين بيفضلوا 60 يوم وبعدين بيتمسحوا لوحدهم
 alter table public.sheets add column if not exists closed_at timestamptz;
 alter table public.sheets add column if not exists deleted_at timestamptz;
+-- اعتماد الأدمن: بعده الجرد بيتقفل خالص ومحدش يعدّل فيه
+alter table public.sheets add column if not exists approved_at timestamptz;
 
 -- مين يشوف الشيت: صاحبه، الأدمن، والمشاركين في جرد المخزن
 create or replace function public.can_read_sheet(sid text) returns boolean
@@ -117,12 +119,13 @@ $$ select exists (
     or (s.kind = 'wh' and (public.my_role() = 'super' or s.parts is null or auth.uid() = any (s.parts)))
   )) $$;
 
--- مين يسجّل فيه: جرد الفرع لصاحبه بس (ولا حتى الأدمن)، جرد المخزن للمشاركين والمشرفين والأدمن
+-- مين يسجّل فيه: جرد الفرع لصاحبه بس (ولا حتى الأدمن)، جرد المخزن للمشاركين والمشرفين والأدمن.
+-- الجرد المقفول لسه بيتعدّل لحد ما الأدمن يعتمده
 create or replace function public.can_write_sheet(sid text) returns boolean
 language sql stable security definer set search_path = public as
 $$ select exists (
   select 1 from public.sheets s
-  where s.id = sid and not s.deleted and s.closed_at is null and public.is_active() and (
+  where s.id = sid and not s.deleted and s.approved_at is null and public.is_active() and (
     (s.kind = 'br' and s.owner = auth.uid())
     or (s.kind = 'wh' and (
       s.owner = auth.uid() or public.my_role() in ('admin','super')
@@ -214,6 +217,15 @@ $$ begin
   -- القفل مبيتفكّش، ووقته من السيرفر
   if old.closed_at is not null then new.closed_at := old.closed_at;
   elsif new.closed_at is not null then new.closed_at := now(); end if;
+  -- الجرد المقفول صاحبه مايقدرش يمسحه (الأدمن بس)
+  if old.closed_at is not null and new.deleted and not old.deleted and coalesce(public.my_role(), '') <> 'admin' then
+    new.deleted := false; new.deleted_at := null; end if;
+  -- الاعتماد للأدمن بس، ومبيتلغيش، والجرد المعتمد مبيتغيرش
+  if old.approved_at is not null then new.approved_at := old.approved_at;
+    if coalesce(public.my_role(), '') <> 'admin' then new.data := old.data; new.parts := old.parts; end if;
+  elsif new.approved_at is not null then
+    if coalesce(public.my_role(), '') <> 'admin' or new.closed_at is null then new.approved_at := null; else new.approved_at := now(); end if;
+  end if;
   return new;
 end $$;
 drop trigger if exists sheets_guard on public.sheets;
@@ -221,6 +233,7 @@ create trigger sheets_guard before update on public.sheets for each row execute 
 create or replace function public.stamp_sheet() returns trigger
 language plpgsql as $$ begin
   if new.closed_at is not null then new.closed_at := now(); end if;
+  new.approved_at := null;
   if new.deleted then new.deleted_at := now(); else new.deleted_at := null; end if;
   return new;
 end $$;
@@ -248,6 +261,15 @@ $$ begin
   if not found then raise exception 'الجرد ده مش في المحذوفات'; end if;
 end $$;
 
+-- الأدمن بيعتمد جرد مقفول
+create or replace function public.approve_sheet(sid text) returns void
+language plpgsql security definer set search_path = public as
+$$ begin
+  if coalesce(public.my_role(), '') <> 'admin' then raise exception 'only admin can approve'; end if;
+  update public.sheets set approved_at = now() where id = sid and not deleted and closed_at is not null and approved_at is null;
+  if not found then raise exception 'الجرد ده لازم يتقفل الأول'; end if;
+end $$;
+
 -- الأدمن بيمسح نهائي قبل الـ 60 يوم (اللي اتمسح أو اتقفل بس، مش جرد شغال)
 create or replace function public.purge_sheet(sid text) returns void
 language plpgsql security definer set search_path = public as
@@ -263,7 +285,10 @@ select s.id, s.kind, s.owner, p.name as owner_name, s.parts, s.deleted, s.n_item
        s.data->>'branch' as branch, s.data->>'month' as month, s.data->>'date' as date, s.data->>'by' as by,
        (select count(distinct e.k) from public.entries e where e.sheet_id = s.id and not e.deleted) as n_done,
        (select max(e.t) from public.entries e where e.sheet_id = s.id and not e.deleted) as last_entry,
-       s.created_at, s.updated_at, s.closed_at, s.deleted_at
+       s.created_at, s.updated_at, s.closed_at, s.deleted_at, s.approved_at,
+       (s.closed_at is not null and (
+          exists (select 1 from public.entries e where e.sheet_id = s.id and e.updated_at > s.closed_at)
+          or exists (select 1 from public.notes n where n.sheet_id = s.id and n.updated_at > s.closed_at))) as edited_after_close
 from public.sheets s left join public.profiles p on p.id = s.owner;
 
 -- نشر نسخة جديدة من قايمة الأصناف (الأدمن بس، ولازم تكون أحدث من الموجودة)
@@ -368,9 +393,9 @@ grant select, insert on public.history to authenticated;
 grant select on public.catalog, public.sheet_list to authenticated;
 grant execute on function public.publish_catalog(int, jsonb, text), public.my_role(), public.is_active(),
   public.can_read_sheet(text), public.can_write_sheet(text), public.whoami(), public.members(),
-  public.restore_sheet(text), public.purge_sheet(text) to authenticated;
-revoke execute on function public.purge_old(), public.restore_sheet(text), public.purge_sheet(text) from public, anon;
-grant execute on function public.restore_sheet(text), public.purge_sheet(text) to authenticated;
+  public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) to authenticated;
+revoke execute on function public.purge_old(), public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) from public, anon;
+grant execute on function public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) to authenticated;
 revoke all on public.allowed, public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog from anon;
 
 -- ============================================================
