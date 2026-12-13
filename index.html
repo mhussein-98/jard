@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>جرد المخزن الشهري</title>
+<meta name="description" content="تطبيق موبايل لتسجيل الجرد الشهري للمخزن ومقارنته بالرصيد الدفتري، وجرد الفروع الفعلي بالأقسام، وتصدير النتيجة اكسيل. شغال من غير نت.">
+<meta name="theme-color" content="#ffc79c" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#3b1e08" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="جرد">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header>
+ <div class="top">
+  <div class="tt"><h1 id="ttl">جرد المخزن</h1><div class="sub"><i class="dot wait" id="sdot"></i><span id="sub">ارفع كشف الرصيد عشان تبدأ</span></div></div>
+  <button class="ib" id="menuB" aria-label="الإعدادات" title="الإعدادات"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+ </div>
+ <div class="pg">
+  <div class="bar"><i id="pBar"></i></div>
+  <div class="pl"><span>تم جرد <b class="num" id="pDone">0</b> من <span class="num" id="pAll">0</span></span><em id="pSt"></em></div>
+ </div>
+</header>
+<div class="upd" id="upd" hidden role="status"><span id="updT"></span><span class="ua"><button id="updGo">حدّث دلوقتي</button><button id="updX" class="lt">بعدين</button></span></div>
+
+<div class="flt">
+ <div class="row" id="whRow" hidden><select class="sel" id="wh" aria-label="المخزن"></select></div>
+ <div class="row"><select class="sel" id="grp" aria-label="المجموعة"></select></div>
+ <div class="row" style="margin-top:8px"><input class="srch" id="q" type="search" placeholder="بحث بالاسم أو الكود"></div>
+ <div class="chips" id="st"></div>
+</div>
+
+<main id="list"><div class="empty">جارٍ التحميل…</div></main>
+
+<div id="ov">
+ <div class="scrim" id="scrim"></div>
+ <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shN">
+  <div class="grab"></div>
+  <div class="ss"><input id="sq" type="search" autocomplete="off" placeholder="🔍 ابحث عن صنف (اسم أو كود)"><button class="x" id="shX" aria-label="إغلاق">✕</button></div>
+  <div class="sr" id="sr"></div>
+  <div class="sh-h dragzone"><h2 id="shN"></h2><span id="shM"></span></div>
+  <div class="cmp">
+   <div><span id="shBl">الرصيد الدفتري</span><b><span class="num" id="shB"></span></b></div>
+   <div class="cbox"><span>الجرد الفعلي</span><b><span class="num" id="shC"></span></b><button type="button" class="zb" id="zB">لا يوجد</button></div>
+   <div class="d" id="shDb"><span id="shDl">الفرق</span><b><span class="num" id="shD"></span></b></div>
+  </div>
+  <div class="inp" id="frm"><input id="ex" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="الكمية"><button type="button" id="addB">إضافة</button></div>
+  <div class="pk" id="pk"></div>
+  <div class="ops" id="ops" dir="ltr">
+   <button data-k="(">(</button><button data-k=")">)</button><button data-k="/">÷</button><button data-k="*">×</button><button data-k="-" class="sub">−</button><button data-k="+">+</button>
+  </div>
+  <div class="prev" id="pv"></div>
+  <div class="lbl">الإدخالات</div>
+  <div class="log" id="log"></div>
+  <div class="ntv" id="ntV" hidden></div>
+  <textarea class="ntx" id="nt" rows="2" placeholder="اكتب الملاحظة…" hidden></textarea>
+  <div class="nav"><button id="ntB">ملاحظة</button><button id="ihist">سجل الصنف</button><button class="clr" id="clr">مسح الجرد</button></div>
+ </div>
+</div>
+
+<div class="dlg drw" id="menu"><div>
+ <div class="mh"><h3>الإعدادات</h3><span id="sync">جارٍ الاتصال…</span></div>
+ <div class="row2"><button class="tile pri" id="exp"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span><span id="expT">تصدير اكسيل</span><small id="expS">الجرد والفروق كلها</small></button><button class="tile" id="histB"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span>السجل<small>حركات كل صنف</small></button></div>
+ <h4 class="mx">الجرد المفتوح</h4>
+ <select class="sel mx" id="mSel" aria-label="الشهر"></select>
+ <label class="upz" for="file" role="button" tabindex="0"><span class="upi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><span class="upt"><b>رفع كشف رصيد جديد</b><small>ملف Excel من السيستم (Stock Ledger) — الشهر بيتحدد من تاريخه</small></span><span class="upa">‹</span></label>
+ <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+ <button class="tile newbr" data-newbr="1" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/></svg></span><span style="flex:1">جرد فرع جديد<small style="display:block;margin-top:2px">اختار الفرع واكتب اسمك وشهر الجرد</small></span></button>
+ <button class="tile" id="mgB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span style="flex:1">إدارة الأصناف<small style="display:block;margin-top:2px" id="mgS">قايمة أصناف الفروع</small></span><span class="vb" id="mgV">V1</span></button>
+ <h4>شكل الصفحة</h4>
+ <div class="seg" id="thm" role="radiogroup" aria-label="شكل الصفحة"><button data-t="auto" role="radio">تلقائي</button><button data-t="light" role="radio">فاتح</button><button data-t="dark" role="radio">غامق</button></div>
+ <h4>نسخة احتياطية</h4>
+ <div class="row2 mx"><button class="tile" id="bkOut"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span>تنزيل نسخة<small id="bkS">لسه متنزلتش نسخة</small></button><label class="tile" for="bkIn" role="button" tabindex="0"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span>استرجاع نسخة<small>من ملف اتنزل قبل كده</small></label></div>
+ <input type="file" id="bkIn" accept=".json,application/json" hidden>
+ <h4 class="mx">مسح</h4>
+ <div class="row2 mx"><button class="tile dng" id="wipe"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>مسح الكميات<small>الرصيد يفضل زي ما هو</small></button><button class="tile dng2" id="delSheet"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></span>مسح الشيت كله<small>الرصيد والجرد</small></button></div>
+ <button class="bt" id="mX">إغلاق</button>
+</div></div>
+<div class="dlg drw" id="nb"><div>
+ <h3>جرد فرع جديد</h3>
+ <p id="nbP">هيتفتح جرد فيه أصناف الفروع متقسمة بالأقسام، وبتسجّل فيه الجرد الفعلي بس.</p>
+ <label class="fl">الفرع<select class="sel" id="nbB"></select></label>
+ <input class="srch" id="nbBo" placeholder="اكتب اسم الفرع" hidden style="margin-top:6px">
+ <label class="fl">اسمك<input class="srch" id="nbN" placeholder="اسم اللي بيجرد" autocomplete="name"></label>
+ <label class="fl">شهر الجرد<input class="srch" id="nbM" type="month"></label>
+ <button class="bt pri" id="nbGo" style="margin-top:16px">ابدأ الجرد</button>
+ <button class="bt" id="nbX">إلغاء</button>
+</div></div>
+<div class="dlg drw" id="ai"><div>
+ <h3>صنف جديد</h3>
+ <p id="aiP">الصنف هيتضاف لقايمة الجرد ده.</p>
+ <label class="fl">اسم الصنف<input class="srch" id="aiN"></label>
+ <label class="fl">الكود (لو معروف)<input class="srch" id="aiC" inputmode="numeric" placeholder="اختياري"></label>
+ <label class="fl">الوحدة<input class="srch" id="aiU" list="aiUl" placeholder="مثلاً Kilo أو كيس1ك"></label><datalist id="aiUl"></datalist>
+ <label class="fl">القسم<select class="sel" id="aiG"></select></label>
+ <label class="ck ownonly" id="aiCatL"><input type="checkbox" id="aiCat" checked> ضيفه كمان لقايمة أصناف الفروع (هتبقى نسخة جديدة)</label>
+ <button class="bt pri" id="aiGo" style="margin-top:16px">ضيف الصنف</button>
+ <button class="bt" id="aiX">إلغاء</button>
+</div></div>
+<div class="hist" id="mg" role="dialog" aria-modal="true" aria-labelledby="mgT">
+ <div class="hh"><h3 id="mgT">إدارة الأصناف</h3><span class="vb big" id="mgVV">V1</span><button class="x ownonly" id="ownOff" aria-label="اقفل وضع صاحب التطبيق" title="اقفل وضع صاحب التطبيق">🔓</button><button class="x" id="mgX" aria-label="إغلاق">✕</button></div>
+ <div class="hf">
+  <div class="mgi" id="mgI"></div>
+  <div class="pubbox ownonly"><span id="mgPubS">—</span><button class="tile pri sm" id="mgPub">جهّز ملف التحديث</button></div>
+  <div class="newv" id="mgNew" hidden><span id="mgNewT"></span><button class="tile pri sm" id="mgNewGo">حدّث</button></div>
+  <div class="ro" id="mgRo">قايمة الأصناف بيحدّثها صاحب التطبيق بس. لو وصلك ملف قايمة جديد، دوس "استيراد قايمة". <button type="button" class="lnk" id="ownOn">أنا صاحب التطبيق</button></div>
+  <div class="row3"><button class="tile pri sm ownonly" id="mgAdd">+ صنف جديد</button><button class="tile sm" id="mgOut">تصدير القايمة</button><label class="tile sm" for="catIn" role="button" tabindex="0">استيراد قايمة</label></div><input type="file" id="catIn" accept=".json,application/json" hidden>
+  <div class="row2"><input class="srch" id="mgQ" type="search" placeholder="بحث بالاسم أو الكود"><select class="sel" id="mgG" aria-label="القسم"></select></div>
+ </div>
+ <div class="hl" id="mgL"></div>
+</div>
+<div class="dlg drw" id="ie"><div>
+ <h3 id="ieT">تعديل صنف</h3>
+ <label class="fl">اسم الصنف<input class="srch" id="ieN"></label>
+ <label class="fl">الكود<input class="srch" id="ieC" inputmode="numeric" placeholder="لو مش معروف سيبه فاضي"></label>
+ <label class="fl">الوحدة<input class="srch" id="ieU" list="aiUl"></label>
+ <label class="fl">القسم<select class="sel" id="ieG"></select></label>
+ <input class="srch" id="ieGn" placeholder="اسم القسم الجديد" hidden style="margin-top:6px">
+ <div class="fl">أزرار التعبئة <span id="ieAuto"></span></div>
+ <div class="pkx" id="ieP"></div>
+ <div class="pka"><input class="srch" id="iePl" placeholder="الاسم (كرتونة)"><input class="srch" id="iePf" inputmode="decimal" placeholder="× كام"><button class="bt" id="iePa" type="button">ضيف</button></div>
+ <button class="bt" id="ieR" type="button" style="height:40px;line-height:37px;font-size:14px">رجّع الحساب التلقائي من الوحدة</button>
+ <button class="bt pri" id="ieGo" style="margin-top:14px">احفظ</button>
+ <div class="row2"><button class="bt" id="ieX">إلغاء</button><button class="bt dng" id="ieD">شيل الصنف</button></div>
+</div></div>
+<div class="dlg drw" id="pin"><div>
+ <h3>وضع صاحب التطبيق</h3>
+ <p>اكتب الرقم السري عشان تقدر تعدّل قايمة أصناف الفروع. الرقم بيتطلب مرة واحدة على الموبايل ده.</p>
+ <label class="fl">الرقم السري<input class="srch" id="pinIn" type="password" inputmode="numeric" autocomplete="off" enterkeyhint="done"></label>
+ <button class="bt pri" id="pinGo" type="button" style="margin-top:16px">ادخل</button>
+ <button class="bt" id="pinX" type="button">إلغاء</button>
+</div></div>
+<div class="dlg" id="cf"><div><h3 id="cfT"></h3><p id="cfP"></p><button class="bt dng" id="cfY">تأكيد</button><button class="bt" id="cfN">إلغاء</button></div></div>
+<div class="hist" id="hist" role="dialog" aria-modal="true" aria-labelledby="hT">
+ <div class="hh"><h3 id="hT">السجل</h3><button class="x" id="hX" aria-label="إغلاق">✕</button></div>
+ <div class="hf"><input class="srch" id="hq" type="search" placeholder="بحث في السجل (صنف، شخص…)"><div class="chips" id="hc"></div></div>
+ <div class="hl" id="hl"><div class="empty">جارٍ التحميل…</div></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>
