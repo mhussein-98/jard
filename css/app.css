@@ -341,3 +341,4 @@ body:not(.canman) #wipe{display:none}
 .tnx{flex:2;background:var(--mint);color:#0b0b0b}
 .touring .flt{position:static}
 .authb{margin:auto 0}
+html{background:var(--bg)}

@@ -9,12 +9,21 @@ let cur=null, counts={}, db=null, ls=null, unsub=null;
 /* search: normalize Arabic spelling variants, diacritics, digits */
 const norm=s=>String(s??'').toLowerCase().replace(/[ً-ٰٟـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const prep=it=>{if(it._s==null){it._s=' '+norm(it.n+' '+it.c+' '+it.g)+' ';it._k=it._s.replace(/ /g,'');it._n=norm(it.n)}return it};
+/* closest first: a whole word beats the start of a word, which beats the middle of one.
+   "رز" counts as the whole word "ارز"/"الرز" (people drop the alef), and a word early in the name ranks higher */
+const AL=['ا','ال'];
+function wscore(w,t){if(w===t||AL.some(p=>w===p+t||p+w===t))return 100;
+ if(w.startsWith(t))return 70;if(AL.some(p=>w.startsWith(p+t)))return 65;
+ return w.includes(t)?40:0}
 function score(it,q){
  prep(it);const nq=norm(q);if(!nq)return 1;const toks=nq.split(' ');
  if(norm(it.c)===nq)return 1000;
- let sc=0;
- for(const t of toks){const i=it._s.indexOf(t);if(i<0){if(it._k.includes(t))sc+=2;else return 0}else sc+=it._s[i-1]===' '?10:4}
- if(it._n.startsWith(nq))sc+=30;
+ const W=it._n.split(' ');let sc=0;
+ for(const t of toks){let b=0;W.forEach((w,p)=>{const s=wscore(w,t);if(s)b=Math.max(b,s-Math.min(p,5)*3)});
+  if(!b){if(norm(it.c).startsWith(t))b=50;else if(it._s.includes(' '+t))b=10;else if(it._s.includes(t))b=6;else if(it._k.includes(t))b=2;else return 0}
+  sc+=b}
+ const nk=it._n.replace(/ /g,''),qk=nq.replace(/ /g,'');
+ if(nk===qk||AL.some(p=>nk===p+qk||p+nk===qk))sc+=50;
  return sc+1/(1+it._n.length);
 }
 function fuzzy(it,q){prep(it);const s=norm(q).replace(/ /g,'');if(s.length<2)return 0;let j=0;for(const ch of it._k){if(ch===s[j])j++;if(j===s.length)return .5}return 0}
@@ -152,7 +161,9 @@ function saveUI(){try{ls?.setItem('jard:ui',JSON.stringify({g:fG,s:fS}))}catch(e
 
 /* sheet */
 function findItem(k){return items().find(i=>key(i)===k)}
-function openSheet(it){openKey=key(it);$('sq').value='';srRender();sheetFill();$('sheet').style.transform='';$('ov').classList.add('open');$('ex').value='';pv();vvFit();setTimeout(()=>{$('ex').focus({preventScroll:true});$('sheet').scrollTop=0},280)}
+function openSheet(it){openKey=key(it);$('sq').value='';srRender();sheetFill();$('sheet').style.transform='';$('ov').classList.add('open');$('ex').value='';pv();vvFit();
+ /* focus right away, inside the tap: the keyboard opens while the sheet slides in (and iOS only opens it this way) */
+ if(!document.body.classList.contains('ro'))$('ex').focus({preventScroll:true});$('sheet').scrollTop=0;setTimeout(()=>{$('sheet').scrollTop=0;vvFit()},300)}
 function closeSheet(){openKey=null;$('ex').blur();$('sq').blur();$('sheet').style.transform='';$('ov').classList.remove('open')}
 function sheetFill(){
  const it=findItem(openKey);if(!it)return closeSheet();
@@ -292,13 +303,16 @@ $('exp').onclick=async()=>{if(!months[cur])return toast('ابدأ جرد فرع 
 
 /* drawer: follows the on-screen keyboard, swipe down to close */
 const vv=window.visualViewport;
+/* Android shrinks the page itself when the keyboard opens (interactive-widget=resizes-content),
+   so only iOS needs the sheet lifted by hand — doing both left a white gap above the keyboard */
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function vvFit(){const s=$('sheet');if(!vv){return}
- const kb=Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop));
+ const kb=IOS?Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop)):0;
  const shrunk=kb>80||vv.height<window.screen.height*0.6;
  s.style.setProperty('--kb',kb+'px');s.style.setProperty('--vh',Math.round(vv.height-12)+'px');
  document.body.classList.toggle('kbon',shrunk&&!!openKey);
  const a=document.activeElement;if(openKey&&a&&s.contains(a)){const r=a.getBoundingClientRect(),sr=s.getBoundingClientRect();if(r.bottom>sr.bottom-8||r.top<sr.top+26)s.scrollTop+=r.bottom-sr.bottom+16}}
-vv?.addEventListener('resize',vvFit);vv?.addEventListener('scroll',vvFit);
+vv?.addEventListener('resize',vvFit);vv?.addEventListener('scroll',vvFit);window.addEventListener('resize',()=>requestAnimationFrame(vvFit));
 {let y0=null,dy=0,t0=0,src=null;const s=$('sheet');
  const start=e=>{const onGrab=e.target.closest('.grab');const onHead=e.target.closest('.dragzone');if(!onGrab&&!(onHead&&s.scrollTop<=0))return;
   if(e.target.closest('input,button,select'))return;y0=e.clientY;dy=0;t0=performance.now();src=e.pointerId;s.classList.add('drag');try{s.setPointerCapture(e.pointerId)}catch(_){}};
