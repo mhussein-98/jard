@@ -435,6 +435,21 @@ $('sq').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(srList[0])jump(s
 $('sr').onclick=e=>{const b=e.target.closest('[data-r]');if(b)jump(srList[+b.dataset.r])};
 $('menuB').onclick=()=>{monthSel();$('menu').classList.add('on')};$('mX').onclick=()=>$('menu').classList.remove('on');
 $('mSel').onchange=e=>{setMonth(e.target.value);$('menu').classList.remove('on')};
+/* little scenes for big actions: a book that closes and gets locked + stamped, a sheet that crumples into the bin.
+   Tap to skip; skipped entirely when the phone asks for reduced motion */
+function fx(kind,title,msg){return new Promise(res=>{
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return res();
+ const o=document.createElement('div');o.className='fx fx-'+kind;o.setAttribute('aria-hidden','true');
+ const lines='<i></i><i></i><i></i><i></i><i></i>';
+ o.innerHTML=kind==='close'
+  ?`<div class="fxs"><div class="bk"><div class="bk-pg">${lines}</div><div class="bk-cv"><span>${esc(title)}</span></div><div class="bk-lk"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><div class="bk-st">مقفول</div></div><p class="fxt">اتقفل الجرد</p></div>`
+  :`<div class="fxs"><div class="tr-cd"><b>${esc(title)}</b>${lines}</div><div class="tr-can"><div class="tr-lid"></div><div class="tr-bd"></div></div><p class="fxt">اتمسح — والأدمن يقدر يرجّعه</p></div>`;
+ if(msg||(kind==='trash'&&!CLOUD))o.querySelector('.fxt').textContent=msg||'اتمسح';
+ document.body.appendChild(o);
+ const end=()=>{if(o.classList.contains('out'))return;o.classList.add('out');setTimeout(()=>{o.remove();res()},260)};
+ o.addEventListener('click',end);setTimeout(end,kind==='close'?2000:1750);
+ if(navigator.vibrate)try{navigator.vibrate(kind==='close'?[0,720,25,280,40]:[0,650,35,250,20])}catch(e){}})}
+
 /* close a branch count: no more recording; it leaves the counter's phone and the admin keeps it 60 days */
 const myOpenBr=()=>Object.values(months).filter(m=>m.kind==='br'&&!m.closed&&canManage(m)&&(!CLOUD||!m.owner||m.owner===ME()));
 async function closeCount(id,ask=true){const m=months[id];if(!m)return false;
@@ -443,6 +458,7 @@ async function closeCount(id,ask=true){const m=months[id];if(!m)return false;
  if(!canManage(m))return toast(roMsg()),false;
  if(CLOUD&&m.owner&&CL.pending()){toast(navigator.onLine?'استنى ثانية لحد ما الجرد كله يترفع وجرّب تاني':'لازم الجرد كله يترفع الأول — شغّل النت وجرّب تاني');kick();return false}
  if(ask&&!(await confirmBox('تقفل '+lbl(id)+'؟',CLOUD&&m.owner?'مش هتقدر تسجّل فيه تاني، وهيختفي من الموبايل ده. الأدمن هيفضل يشوفه ويصدّره لمدة 60 يوم، وبعدها بيتمسح لوحده.':'مش هتقدر تسجّل فيه تاني. هيفضل موجود للمشاهدة والتصدير.','اقفل الجرد')))return false;
+ await fx('close',lbl(id));
  m.closed=new Date().toISOString();logH({k:'close',x:lbl(id),mm:id,ml:lbl(id)});
  if(CLOUD&&m.owner){qSheet(id);dropLocal(id)}else saveMonthRaw(id);
  setMonth(months[cur]?cur:latest());toast('اتقفل '+lbl(id));return true}
@@ -454,7 +470,7 @@ $('delSheet').onclick=async()=>{if(!cur)return;$('menu').classList.remove('on');
   dropLocal(id);setMonth(latest());return toast('اتشال من الموبايل')}
  if(!(await confirmBox('مسح الشيت الحالي بالكامل؟','هيتمسح '+lbl(cur)+' ('+m.items.length+' صنف) وكل الجرد المسجّل عليه ('+n+' صنف)'+(CLOUD&&m.owner?' عند كل الناس. هتتحفظ منه نسخة احتياطية، والأدمن يقدر يرجّعه خلال 60 يوم.':'. لو محتاجه صدّر اكسيل الأول. الخطوة دي مش هترجع.'),'أيوه امسح الشيت')))return;
  const L=lbl(id);logH({k:'delsheet',x:String(m.items.length),mm:id,ml:L});
- qSheetDelete(id);dropLocal(id);setMonth(latest());toast('اتمسح '+L)};
+ await fx('trash',L);qSheetDelete(id);dropLocal(id);setMonth(latest());toast('اتمسح '+L)};
 function dropLocal(id){try{ls?.removeItem('jard:c:'+id);ls?.removeItem('jard:m:'+id);ls?.removeItem('jard:n:'+id)}catch(e){}delete months[id];const sc=CL?.get('jard:sc',{})||{};if(sc[id]){delete sc[id];CL.put('jard:sc',sc)}}
 
 /* branch count */
@@ -924,7 +940,7 @@ async function admRestore(id,b){const r=admDel.find(x=>x.id===id);if(!r)return;
 /* delete for good right away, without waiting the 60 days (deleted or closed counts only) */
 async function admPurge(id,b){const r=admDel.find(x=>x.id===id)||admRows.find(x=>x.id===id);if(!r)return;
  if(!(await confirmBox('تمسح '+sheetName(r)+' نهائي؟','هيتمسح من السيرفر بكل الكميات والملاحظات، ومش هيتحفظ منه نسخة. الخطوة دي مش هترجع خالص.','امسحه نهائي')))return;
- busy(b,true,'…');try{await CL.rest.rpc('purge_sheet',{sid:id});if(months[id])dropLocal(id);if(!months[cur])setMonth(latest());toast('اتمسح نهائي');await admLoad()}catch(e){toast(authErr(e));busy(b,false,'امسحه نهائي')}}
+ busy(b,true,'…');try{await CL.rest.rpc('purge_sheet',{sid:id});await fx('trash',sheetName(r),'اتمسح نهائي');if(months[id])dropLocal(id);if(!months[cur])setMonth(latest());toast('اتمسح نهائي');await admLoad()}catch(e){toast(authErr(e));busy(b,false,'امسحه نهائي')}}
 const roleSel=(v,attr)=>`<select class="sel" ${attr}>${['counter','super','admin'].map(r=>`<option value="${r}"${r===v?' selected':''}>${ROLES[r]}</option>`).join('')}</select>`;
 function admUsersRender(){const myEmail=(CL.profile?.email||'').toLowerCase();const byEmail=new Map(admProfs.map(p=>[String(p.email||'').toLowerCase(),p]));const st=strangers();
  const form=`<div class="ar addu"><b>ضيف إيميل</b><small>اللي إيميله في القايمة يقدر يدخل بجوجل أو بالباسورد اللي انت عاملهوله في Supabase.</small>
