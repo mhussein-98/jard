@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>جرد المخزن الشهري</title>
 <meta name="description" content="تطبيق موبايل لتسجيل الجرد الشهري للمخزن ومقارنته بالرصيد الدفتري، وجرد الفروع الفعلي بالأقسام، وتصدير النتيجة اكسيل. شغال من غير نت.">
 <meta name="theme-color" content="#ffc79c" media="(prefers-color-scheme: light)">
@@ -52,6 +52,32 @@
 </div>
 
 <main id="list"><div class="empty">جارٍ التحميل…</div></main>
+<section class="view" id="vRev" aria-label="المراجعة"><div id="revB"></div></section>
+<section class="view" id="vRep" aria-label="التقارير"><div id="repB"></div>
+ <button class="tile pri expw" id="closeB" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="expx"><span>قفل الجرد</span><small id="closeS">لما تخلص — هتفضل تقدر تعدّل لحد ما الأدمن يعتمده</small></span></button>
+ <button class="tile pri expw" id="exp" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span><span class="expx"><span id="expT">تصدير اكسيل</span><small id="expS">الجرد والفروق كلها</small></span></button>
+<div id="repG"></div>
+</section>
+<section class="view" id="vMore" aria-label="المزيد">
+ <h2 class="vh">المزيد</h2>
+ <button class="tile admonly" id="admB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><span style="flex:1">لوحة الأدمن<small style="display:block;margin-top:2px">حالة كل فرع، تصدير أي جرد، والموافقة على الحسابات</small></span></button>
+ <button class="tile" id="clB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg></span><span style="flex:1">قائمة الجرود<small style="display:block;margin-top:2px" id="clS">كل جرودك: افتح أو صدّر اكسيل</small></span></button>
+ <button class="tile" id="ppB" hidden style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg></span><span style="flex:1">المشاركين في جرد المخزن<small style="display:block;margin-top:2px">مين يقدر يشوف الجرد ده ويسجّل فيه</small></span></button>
+ <button class="tile" id="mgB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span style="flex:1">إدارة الأصناف<small style="display:block;margin-top:2px" id="mgS">قايمة أصناف الفروع</small></span><span class="vb" id="mgV">V1</span></button>
+ <button class="tile" id="tourB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg></span><span style="flex:1">شرح سريع للتطبيق<small style="display:block;margin-top:2px">يعرّفك كل حاجة بتعمل إيه</small></span></button>
+ <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+ <h4>نسخة احتياطية</h4>
+ <div class="row2 mx"><button class="tile" id="bkOut"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span>تنزيل نسخة<small id="bkS">لسه متنزلتش نسخة</small></button><label class="tile" for="bkIn" role="button" tabindex="0"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span>استرجاع نسخة<small>من ملف اتنزل قبل كده</small></label></div>
+ <input type="file" id="bkIn" accept=".json,application/json" hidden>
+ <h4 class="mx">مسح</h4>
+ <button class="tile dng2 mx" id="delSheet" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></span><span style="flex:1">مسح الشيت كله<small style="display:block;margin-top:2px">الرصيد والجرد</small></span></button>
+</section>
+<nav class="tabs" id="tabs" aria-label="أقسام التطبيق">
+ <button data-tab="inv" type="button"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg><span>الجرد</span></button>
+ <button data-tab="rev" type="button"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11l2 2 4-4M9 17h6"/></svg><span>المراجعة</span><em class="bdg" id="revN" hidden></em></button>
+ <button data-tab="rep" type="button"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-7"/><path d="M3 20h18"/></svg><span>التقارير</span></button>
+ <button data-tab="more" type="button"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>المزيد</span></button>
+</nav>
 
 <div id="ov">
  <div class="scrim" id="scrim"></div>
@@ -83,21 +109,8 @@
 <div class="dlg drw" id="menu"><div>
  <div class="mh"><h3>الإعدادات</h3><span id="sync">جارٍ الاتصال…</span></div>
  <div class="acct cloudonly"><span class="acn"><b id="acN"></b><small id="acE" dir="ltr"></small></span><span class="vb" id="acR"></span><button class="bt sm2" id="acOut" type="button">خروج</button></div>
- <button class="tile admonly" id="admB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><span style="flex:1">لوحة الأدمن<small style="display:block;margin-top:2px">حالة كل فرع، تصدير أي جرد، والموافقة على الحسابات</small></span></button>
- <button class="tile pri expw" id="closeB" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="expx"><span>قفل الجرد</span><small id="closeS">لما تخلص — هتفضل تقدر تعدّل لحد ما الأدمن يعتمده</small></span></button>
- <button class="tile pri expw" id="exp" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span><span class="expx"><span id="expT">تصدير اكسيل</span><small id="expS">الجرد والفروق كلها</small></span></button>
- <button class="tile" id="clB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg></span><span style="flex:1">قائمة الجرود<small style="display:block;margin-top:2px" id="clS">كل جرودك: افتح أو صدّر اكسيل</small></span></button>
- <button class="tile" id="ppB" hidden style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg></span><span style="flex:1">المشاركين في جرد المخزن<small style="display:block;margin-top:2px">مين يقدر يشوف الجرد ده ويسجّل فيه</small></span></button>
- <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
- <button class="tile" id="mgB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span style="flex:1">إدارة الأصناف<small style="display:block;margin-top:2px" id="mgS">قايمة أصناف الفروع</small></span><span class="vb" id="mgV">V1</span></button>
  <h4>شكل الصفحة</h4>
  <div class="seg" id="thm" role="radiogroup" aria-label="شكل الصفحة"><button data-t="auto" role="radio">تلقائي</button><button data-t="light" role="radio">فاتح</button><button data-t="dark" role="radio">غامق</button></div>
- <button class="tile" id="tourB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg></span><span style="flex:1">شرح سريع للتطبيق<small style="display:block;margin-top:2px">يعرّفك كل حاجة بتعمل إيه</small></span></button>
- <h4>نسخة احتياطية</h4>
- <div class="row2 mx"><button class="tile" id="bkOut"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span>تنزيل نسخة<small id="bkS">لسه متنزلتش نسخة</small></button><label class="tile" for="bkIn" role="button" tabindex="0"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span>استرجاع نسخة<small>من ملف اتنزل قبل كده</small></label></div>
- <input type="file" id="bkIn" accept=".json,application/json" hidden>
- <h4 class="mx">مسح</h4>
- <button class="tile dng2 mx" id="delSheet" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></span><span style="flex:1">مسح الشيت كله<small style="display:block;margin-top:2px">الرصيد والجرد</small></span></button>
  <button class="bt" id="mX">إغلاق</button>
  <p class="ver" id="ver"></p>
 </div></div>

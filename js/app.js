@@ -138,13 +138,14 @@ function stChips(base){
  if(isBr()&&!['all','none','done','zero'].includes(fS))fS='all';if(!isBr()&&['done','zero'].includes(fS))fS='all';
  $('st').innerHTML=(isBr()?[['all','الكل'],['none','لم يُجرد'],['done','اتجرد'],['zero','لا يوجد']]:[['all','الكل'],['none','لم يُجرد'],['short','عجز'],['over','زيادة'],['ok','مطابق']]).map(([v,t])=>`<button class="chip" data-s="${v}" aria-pressed="${v===fS}">${t}<em class="num">${c[v]}</em></button>`).join('');
 }
-function render(){
+function render(){renderList();tabsRefresh()}
+function renderList(){
  const all=items();
  const tot={done:0,ok:0,short:0,over:0,zero:0,cnt:0};all.forEach(i=>{const s=status(i);if(s!=='none'){tot.cnt++;if(s!=='done')tot[s]++}});
  $('pDone').textContent=tot.cnt;$('pAll').textContent=all.length;$('pSt').textContent=!tot.cnt?'':isBr()?(tot.zero?`لا يوجد ${tot.zero}`:''):`عجز ${tot.short} · زيادة ${tot.over} · مطابق ${tot.ok}`;
  tot.done=tot.cnt;
  $('pBar').style.width=(all.length?tot.done/all.length*100:0)+'%';
- if(!cur){$('list').innerHTML=`<div class="up"><b>ابدأ جرد جديد</b><p>دوس تحت وابدأ. لما تخلص اقفل الجرد من الإعدادات، وبعدها تلاقيه في قائمة الجرود (دوس على العنوان فوق) تعدّل فيه أو تصدّره اكسيل.</p><button class="tile newbr big2" data-newbr="1"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/></svg></span><span style="flex:1">جرد جديد<small class="notwh">اختار الفرع وشهر الجرد</small><small class="whonly">جرد فرع، أو جرد مخزن من كشف الرصيد</small></span></button></div>`;return}
+ if(!cur){$('list').innerHTML=`<div class="up"><b>ابدأ جرد جديد</b><p>دوس تحت وابدأ. لما تخلص اقفله من "التقارير" تحت، وبعدها تلاقيه في قائمة الجرود (دوس على العنوان فوق) تعدّل فيه أو تصدّره اكسيل.</p><button class="tile newbr big2" data-newbr="1"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/></svg></span><span style="flex:1">جرد جديد<small class="notwh">اختار الفرع وشهر الجرد</small><small class="whonly">جرد فرع، أو جرد مخزن من كشف الرصيد</small></span></button></div>`;return}
  const pool=all.filter(i=>i.w===fWh&&(!fG||i.g===fG));
  const base=fQ.trim()?search(pool,fQ):pool;
  stChips(base);
@@ -158,6 +159,53 @@ function render(){
   return `<button class="it" data-i="${ix}"><span class="hd"><span class="nm">${esc(it.n)}</span><span class="tag t-${s}">${SL[s]}</span></span><span class="meta">${esc(codeTxt(it))}</span>${nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}<span class="vals">${vals}</span></button>`}).join(''):(fQ.trim()?`<div class="empty">مفيش صنف بالاسم ده<br><button class="addit" data-add="main">+ ضيف "${esc(fQ.trim())}" كصنف جديد</button></div>`:'<div class="empty">مفيش أصناف بالفلتر ده</div>');
  if(openKey)sheetFill();
 }
+/* ===== tabs: الجرد / المراجعة / التقارير / المزيد. Same data, just different views of it ===== */
+let TAB='inv';try{TAB=sessionStorage.getItem('jard:tab')||'inv'}catch(e){}
+function setTab(t){if(!['inv','rev','rep','more'].includes(t))t='inv';const ch=t!==TAB;TAB=t;
+ document.body.dataset.tab=t;document.body.classList.toggle('offinv',t!=='inv');
+ document.querySelectorAll('#tabs [data-tab]').forEach(b=>{if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ try{sessionStorage.setItem('jard:tab',t)}catch(e){}tabsRefresh();if(ch)window.scrollTo({top:0})}
+$('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)};
+const hasC=it=>!!counts[key(it)]?.entries?.length;
+const isZero=it=>hasC(it)&&Math.abs(counts[key(it)].total)<EPS;
+/* review groups, worked out from the live counts every time */
+function revGroups(){const all=items();const br=isBr();
+ return [
+  {k:'none',t:'لسه متجردتش',d:'مفيش أي كمية متسجّلة عليها',l:all.filter(i=>!hasC(i))},
+  {k:'zero',t:br?'لا يوجد / صفر':'اتجردت بصفر',d:'اتسجّل عليها لا يوجد أو صفر',l:all.filter(isZero)},
+  {k:'chk',t:br?'محتاجة مراجعة':'فيها فرق عن الرصيد',d:br?'الإجمالي طالع بالسالب':'عجز أو زيادة عن الرصيد الدفتري',l:br?all.filter(i=>hasC(i)&&counts[key(i)].total<-EPS):all.filter(i=>['short','over'].includes(status(i)))},
+  {k:'note',t:'عليها ملاحظات',d:'',l:all.filter(i=>notes[key(i)])}]}
+function tabsRefresh(){const m=months[cur];const left=m&&!m.approved?items().filter(i=>!hasC(i)).length:0;
+ $('revN').hidden=!left;$('revN').textContent=left>999?'999+':left;
+ if(TAB==='rev')revRender();else if(TAB==='rep')repRender()}
+const noCount=w=>`<div class="up"><b>مفيش جرد مفتوح</b><p>${w}</p><button class="tile newbr big2" data-newbr="1" type="button" style="justify-content:center">+ جرد جديد</button></div>`;
+let revOpen=null;
+function revRow(it,k){const c=counts[key(it)];const s=status(it);const nt=notes[key(it)];
+ const v=!hasC(it)?'<small>لم يُجرد</small>':isZero(it)?'لا يوجد':`<span class="num">${fmt(c.total)}</span>`;
+ const d=k==='chk'&&!isBr()?`<small class="${s==='short'?'neg':'pos'}">${s==='short'?'عجز':'زيادة'} <span class="num">${fmt(Math.abs(c.total-it.b))}</span></small>`:'';
+ return `<button class="rv" data-rk="${esc(key(it))}" type="button"><span class="nm">${esc(it.n)}<span class="meta">${esc([codeTxt(it),it.u,it.g].filter(Boolean).join(' · '))}</span>${k==='note'&&nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}</span><span class="cv t-${s}">${v}${d}</span></button>`}
+function revRender(){if(!cur){$('revB').innerHTML=noCount('ابدأ جرد عشان تراجعه هنا');return}
+ const G=revGroups();if(revOpen==null)revOpen=new Set([G.find(g=>g.l.length)?.k||'none']);
+ $('revB').innerHTML=`<h2 class="vh">المراجعة<small>${esc(lbl(cur))}</small></h2><div class="rsum">${G.map(g=>`<button class="rs${g.l.length?'':' z'}" data-rj="${g.k}" type="button"><b class="num">${g.l.length}</b><span>${g.t}</span></button>`).join('')}</div>`+
+  G.map(g=>`<details class="rg" data-g="${g.k}"${revOpen.has(g.k)&&g.l.length?' open':''}><summary><b>${g.t}</b><em class="num">${g.l.length}</em>${g.d?`<small>${g.d}</small>`:''}</summary>${g.l.length?g.l.map(it=>revRow(it,g.k)).join(''):'<div class="empty">مفيش — تمام ✓</div>'}</details>`).join('')}
+$('revB').addEventListener('toggle',e=>{const d=e.target.closest?.('details[data-g]');if(!d||!revOpen)return;d.open?revOpen.add(d.dataset.g):revOpen.delete(d.dataset.g)},true);
+$('revB').onclick=e=>{const r=e.target.closest('[data-rk]');if(r){const it=findItem(r.dataset.rk);if(it)openSheet(it);return}
+ const j=e.target.closest('[data-rj]');if(j){const d=$('revB').querySelector(`details[data-g="${j.dataset.rj}"]`);if(d){d.open=true;d.scrollIntoView({block:'start',behavior:'smooth'})}}};
+/* reports: the count's summary; closing and Excel export live here */
+function repRender(){if(!cur){$('repB').innerHTML=noCount('ابدأ جرد عشان تشوف ملخصه هنا');$('repG').innerHTML='';return}
+ const m=months[cur],all=items(),n=all.length,done=all.filter(hasC).length,zero=all.filter(isZero).length,p=n?Math.round(done/n*100):0;
+ let last='';for(const x of Object.values(counts))for(const e of x.entries||[])if(e.t>last)last=e.t;
+ const ld=last?new Date(last):null;
+ const st=m.approved?'<span class="tag t-appr">اتعمد ✓</span>':m.closed?'<span class="tag t-lock">مقفول</span>':'<span class="tag t-over">شغال</span>';
+ const k=(v,t,c)=>`<div class="kp${c?' '+c:''}"><b class="num">${v}</b><span>${t}</span></div>`;
+ let wh='';if(!isBr()){const c={short:0,over:0,ok:0};all.forEach(i=>{const s=status(i);if(s in c)c[s]++});wh=k(c.short,'عجز','neg')+k(c.over,'زيادة','pos')+k(c.ok,'مطابق')}
+ const gs=[...new Set(all.map(i=>i.g))];
+ $('repB').innerHTML=`<h2 class="vh">التقارير<small>${esc(lbl(cur))}</small></h2>
+  <div class="rpc"><div class="rph">${st}<span>${esc(m.kind==='br'?(m.by||m.ownerName||''):'جرد المخزن')}${ld&&!isNaN(ld)?' · آخر إدخال '+(ymd(ld)===ymd(new Date())?'النهارده ':ymd(ld)+' ')+ld.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):''}</span></div>
+   <div class="rpp"><b class="num">${p}%</b><span>نسبة الإنجاز</span></div><div class="bar big"><i style="width:${p}%"></i></div></div>
+  <div class="kps">${k(n,'إجمالي الأصناف')+k(done,'اتجردت','ok')+k(n-done,'فاضل')+k(zero,isBr()?'لا يوجد / صفر':'بصفر')+wh}</div>`;
+ $('repG').innerHTML=`<h4 class="vh4">حسب القسم</h4><div class="gps">${gs.map(g=>{const l=all.filter(i=>i.g===g),d=l.filter(hasC).length,q=l.length?Math.round(d/l.length*100):0;
+   return `<div class="gp"><div class="gph"><b>${esc(g||'بدون قسم')}</b><span class="num">${d} / ${l.length}</span></div><div class="bar"><i style="width:${q}%"></i></div></div>`}).join('')}</div>`}
 function saveUI(){try{ls?.setItem('jard:ui',JSON.stringify({g:fG,s:fS}))}catch(e){}}
 
 /* sheet */
@@ -238,7 +286,7 @@ function clRender(){const all=Object.values(months).sort((a,b)=>String(sortKey(b
 function clOpen(){$('menu').classList.remove('on');clRender();$('cl').classList.add('on')}
 $('ttlB').onclick=clOpen;$('clB').onclick=clOpen;$('clX').onclick=()=>$('cl').classList.remove('on');
 $('clL').onclick=async e=>{const o=e.target.closest('[data-clo]'),x=e.target.closest('[data-clx]');const id=o?.dataset.clo||x?.dataset.clx;if(!id||!months[id])return;
- if(id!==cur)setMonth(id);if(o){$('cl').classList.remove('on');return}
+ if(id!==cur)setMonth(id);if(o){$('cl').classList.remove('on');setTab('inv');return}
  busy(x,true,'بيجهّز…');try{const r=await expRun();if(r!=='copy')toast('اتصدّر '+lbl(id))}finally{busy(x,false,'صدّر اكسيل');clRender()}};
 function setMonth(k){cur=k;try{k?ls?.setItem('jard:cur',k):ls?.removeItem('jard:cur')}catch(e){}closeSheet();head();filters();monthSel();subscribe()}
 
@@ -273,7 +321,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
    else{if(CLOUD)m.owner=ME();m.parts=null}}
   months[m.id]=m;saveMonth(m.id);
   logH({k:'up',x:String(m.items.length),mm:m.id});upState('done','✓ اتحمّل '+m.items.length+' صنف','شهر '+m.id+' · '+f.name);if(navigator.vibrate)try{navigator.vibrate([20,40,20])}catch(_){}
-  const isNew=!wasThere;await new Promise(r=>setTimeout(r,700));setMonth(m.id);$('menu').classList.remove('on');$('nk').classList.remove('on');setTimeout(upReset,400);
+  const isNew=!wasThere;await new Promise(r=>setTimeout(r,700));setMonth(m.id);setTab('inv');$('menu').classList.remove('on');$('nk').classList.remove('on');setTimeout(upReset,400);
   await fx('open',lbl(m.id));toast('اتحمّل '+m.items.length+' صنف لشهر '+m.id);
   /* new warehouse count: pick who works in it right away */
   if(CLOUD&&isNew&&m.owner===ME())ppOpen();
@@ -319,7 +367,7 @@ function saveFile(name,blob){
  catch(e){return false}}
 const expUI=(st,a,b)=>{const x=$('exp');x.classList.remove('busy','done');if(st)x.classList.add(st);$('expT').textContent=a;$('expS').textContent=b};
 $('exp').onclick=async()=>{if(!months[cur])return toast('ابدأ جرد فرع أو ارفع كشف المخزن الأول، وبعدين صدّر');expUI('busy','بيجهّز الملف…',fname());await new Promise(r=>setTimeout(r,80));
- try{const r=await expRun();if(r==='copy')return;expUI('done','✓ جاهز',fname());await new Promise(r=>setTimeout(r,700));$('menu').classList.remove('on')}finally{setTimeout(()=>expUI('','تصدير اكسيل',isBr()?'بنفس شكل شيت الفرع':'الجرد والفروق كلها'),300)}};
+ try{const r=await expRun();if(r==='copy')return;expUI('done','✓ جاهز',fname());await new Promise(r=>setTimeout(r,700))}finally{setTimeout(()=>expUI('','تصدير اكسيل',isBr()?'بنفس شكل شيت الفرع':'الجرد والفروق كلها'),300)}};
 
 
 /* drawer: follows the on-screen keyboard, swipe down to close */
@@ -485,7 +533,7 @@ function ckAsk(id,left){return new Promise(res=>{const m=months[id];let done=fal
  let g=null,html='';for(const it of left){if(it.g!==g){g=it.g;html+=`<div class="hd2">${esc(g||'بدون قسم')} (${left.filter(x=>x.g===g).length})</div>`}
   html+=`<button class="ckr" data-ck="${esc(key(it))}" type="button">${esc(it.n)}<small>${esc([codeTxt(it),it.u].filter(Boolean).join(' · '))}</small></button>`}
  $('ckL').innerHTML=html;$('ckL').scrollTop=0;
- const goBack=k=>{fin('back');if(id!==cur)setMonth(id);fS='none';fG='';fQ='';$('q').value='';saveUI();filters();render();window.scrollTo({top:0});
+ const goBack=k=>{fin('back');if(id!==cur)setMonth(id);setTab('inv');fS='none';fG='';fQ='';$('q').value='';saveUI();filters();render();window.scrollTo({top:0});
   const it=k&&findItem(k);if(it)openSheet(it);else toast('دول الـ '+left.length+' صنف اللي لسه متجردوش')};
  $('ckBack').onclick=()=>goBack(null);$('ckGo').onclick=()=>fin('close');
  $('ckL').onclick=e=>{const b=e.target.closest('[data-ck]');if(b)goBack(b.dataset.ck)};
@@ -503,7 +551,7 @@ async function closeCount(id,ask=true){const m=months[id];if(!m)return false;
  m.closed=new Date().toISOString();logH({k:'close',x:lbl(id),mm:id,ml:lbl(id)});
  saveMonthRaw(id);qSheet(id);
  /* the closed count leaves the screen; it's in the counts list to edit or export */
- setMonth(cur&&cur!==id&&months[cur]?cur:latest());window.scrollTo({top:0});toast('اتقفل '+lbl(id)+' — تلاقيه في قائمة الجرود تصدّره اكسيل');return true}
+ setMonth(cur&&cur!==id&&months[cur]?cur:latest());setTab('inv');window.scrollTo({top:0});toast('اتقفل '+lbl(id)+' — تلاقيه في قائمة الجرود تصدّره اكسيل');return true}
 $('closeB').onclick=()=>{$('menu').classList.remove('on');if(cur)closeCount(cur)};
 $('delSheet').onclick=async()=>{if(!cur)return;$('menu').classList.remove('on');
  const m=months[cur];const n=items().filter(i=>counts[key(i)]).length;const id=cur;
@@ -544,7 +592,7 @@ $('nbGo').onclick=async()=>{
  const C=getCat();months[id]={id,kind:'br',branch:br,by:nm,month:mo,date:mo+'-01',created:new Date().toISOString(),cv:C.v,items:C.items.map(i=>({...i,w:br}))};
  if(CLOUD)months[id].owner=ME();
  saveMonth(id);fG='';fS='all';fQ='';$('q').value='';saveUI();
- $('nb').classList.remove('on');setMonth(id);logH({k:'newbr',x:nm});window.scrollTo({top:0});await fx('open',lbl(id));toast('اتفتح '+lbl(id))};
+ $('nb').classList.remove('on');setMonth(id);setTab('inv');logH({k:'newbr',x:nm});window.scrollTo({top:0});await fx('open',lbl(id));toast('اتفتح '+lbl(id))};
 /* zero + pack buttons + notes */
 $('zB').onclick=async()=>{const it=findItem(openKey);if(!it)return;const c=counts[openKey];
  if(c?.entries?.length===1&&c.entries[0].z)return toast('متسجّل لا يوجد بالفعل — لو عايز تلغيه دوس على الإدخال واحذفه');
@@ -685,7 +733,7 @@ document.querySelectorAll('.dlg.drw').forEach(d=>{const p=d.firstElementChild;co
 });
 
 /* Android back button: closes the open sheet / dialog instead of leaving the app */
-{const layers=()=>document.querySelectorAll('.dlg.on,.hist.on,#ov.open,#tour:not([hidden])').length;
+{const layers=()=>document.querySelectorAll('.dlg.on,.hist.on,#ov.open,#tour:not([hidden])').length+(document.body.classList.contains('offinv')?1:0);
  let depth=0,skip=0;
  const closeTop=()=>{
   if(!$('tour').hidden)return tourEnd();
@@ -693,7 +741,8 @@ document.querySelectorAll('.dlg.drw').forEach(d=>{const p=d.firstElementChild;co
   const d=[...document.querySelectorAll('.dlg.on')].pop();if(d){d.firstElementChild.style.transform='';d.classList.remove('on');document.activeElement?.blur?.();return}
   if($('ov').classList.contains('open'))return closeSheet();
   if(hOpen)return closeHist();
-  const h=[...document.querySelectorAll('.hist.on')].pop();if(h)h.classList.remove('on')};
+  const h=[...document.querySelectorAll('.hist.on')].pop();if(h)return h.classList.remove('on');
+  if(TAB!=='inv')setTab('inv')};
  const track=()=>{const n=layers();
   while(depth<n){history.pushState({jl:++depth},'')}
   if(depth>n){depth=n;skip++;history.back()}};
@@ -713,7 +762,8 @@ function tourSteps(){const br=isBr(),s=[];
  }else s.push({t:'main .newbr',h:'ابدأ جرد',p:'دوس هنا، اختار الفرع وشهر الجرد، وهتتفتحلك قايمة الأصناف كلها.'});
  if(CLOUD)s.push({t:'.top .sub',h:'المزامنة',p:'النقطة الخضرا يعني كله مترفع. لو النت فصل كمّل عادي: الجرد بيتحفظ على الموبايل ويترفع لوحده أول ما النت يرجع.'});
  s.push({t:'#histB',h:'السجل',p:'كل حركة اتعملت في الجرد: مين سجّل إيه وإمتى، وتقدر تدوّر فيه باسم الصنف أو الشخص.'});
- s.push({t:'#menuB',h:'الإعدادات',p:'من هنا تقفل الجرد لما تخلص، وتغيّر شكل الصفحة. وبعد القفل تبدأ جرد جديد من قائمة الجرود.'+(document.body.classList.contains('isadm')?' ولوحة الأدمن والحسابات هنا كمان.':'')+' والشرح ده تلاقيه هنا لو احتجته تاني.'});
+ s.push({t:'#tabs',h:'الأقسام',p:'تحت فيه 4 أقسام: الجرد للتسجيل، المراجعة تشوف فيها اللي لسه متجردش واللي عليه ملاحظات، التقارير فيها الملخص وقفل الجرد والتصدير، والمزيد فيه قائمة الجرود وإدارة الأصناف والنسخة الاحتياطية.'});
+ s.push({t:'#menuB',h:'الإعدادات',p:'حسابك وتسجيل الخروج وشكل الصفحة.'});
  return s.filter(x=>{const e=document.querySelector(x.t);return e&&e.getClientRects().length})}
 function tourShow(){const st=tourS[tourI];if(!st)return tourEnd();const e=document.querySelector(st.t);if(!e)return tourNext();
  e.scrollIntoView({block:'center',behavior:'instant'});
@@ -726,7 +776,7 @@ function tourPlace(){const st=tourS[tourI];if(!st||$('tour').hidden)return;const
  const bh=b.offsetHeight,below=r.bottom+pad+12,above=r.top-pad-12-bh;
  b.style.top=Math.max(12,Math.min(below+bh<vh-12?below:above>12?above:vh-bh-12,vh-bh-12))+'px'}
 function tourNext(){tourI++;tourI<tourS.length?tourShow():tourEnd()}
-function tourStart(){tourS=tourSteps();if(!tourS.length)return;tourI=0;$('tour').hidden=false;document.body.classList.add('touring');tourShow()}
+function tourStart(){setTab('inv');tourS=tourSteps();if(!tourS.length)return;tourI=0;$('tour').hidden=false;document.body.classList.add('touring');tourShow()}
 function tourEnd(){if($('tour').hidden)return;$('tour').hidden=true;document.body.classList.remove('touring');try{ls?.setItem('jard:tour','1')}catch(e){}window.scrollTo({top:0})}
 function tourMaybe(){let seen=true;try{seen=!!ls?.getItem('jard:tour')}catch(e){}
  if(seen||!$('auth').hidden||!$('tour').hidden)return;
@@ -869,7 +919,7 @@ function whNotice(){if(!CLOUD)return;const seen=new Set(whSeen());
  if(m&&m.id===cur){CL.put('jard:whseen',[...seen,m.id]);return whNotice()}
  $('whn').hidden=!m;if(m){$('whn').dataset.id=m.id;$('whnT').textContent='📦 '+(m.parts?'اتضفت لجرد المخزن':'جرد المخزن اتفتح')+' — '+lbl(m.id).replace('مخزن · ','')}}
 const whDone=()=>{const id=$('whn').dataset.id;CL.put('jard:whseen',[...whSeen(),id]);$('whn').hidden=true;return id};
-$('whnGo').onclick=async()=>{const id=whDone();if(months[id]){setMonth(id);window.scrollTo({top:0});await fx('open',lbl(id));toast('اتفتح '+lbl(id))}whNotice()};
+$('whnGo').onclick=async()=>{const id=whDone();if(months[id]){setMonth(id);setTab('inv');window.scrollTo({top:0});await fx('open',lbl(id));toast('اتفتح '+lbl(id))}whNotice()};
 $('whnX').onclick=()=>{whDone();whNotice()};
 
 /* --- moving counts made before the account (or restored from a backup) up to the account --- */
@@ -1090,6 +1140,6 @@ else{try{navigator.storage?.persist?.()}catch(e){}
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
   setInterval(()=>{if(document.visibilityState==='visible')sync()},30000);
   qUI()}}
-subscribe();
+subscribe();setTab(TAB);
 if(!CLOUD)setTimeout(tourMaybe,300);
 }

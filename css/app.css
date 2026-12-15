@@ -433,3 +433,67 @@ body.canwh .notwh{display:none!important}
 @keyframes fxClear{to{background:transparent}}
 .fx-open.out{animation:fxOut .12s both}
 .ver{text-align:center;font-size:12px;color:var(--mute);margin:10px 0 0}
+
+/* ===== tabs: bottom bar on phones, side bar on wide screens ===== */
+:root{--nav:62px;--acc:light-dark(#c95c12,#ffb37a);--accBg:light-dark(#ffe3cf,#3b1e08)}
+header{padding-top:calc(12px + env(safe-area-inset-top))}
+.view{display:none;padding:8px 12px calc(var(--nav) + 40px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+body[data-tab=rev] #vRev,body[data-tab=rep] #vRep,body[data-tab=more] #vMore{display:block}
+body.offinv .flt,body.offinv #list{display:none}
+main{padding-bottom:calc(var(--nav) + 40px + env(safe-area-inset-bottom))}
+.tabs{position:fixed;inset-inline:0;bottom:0;z-index:15;display:grid;grid-template-columns:repeat(4,1fr);height:calc(var(--nav) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.05)}
+.tabs button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;color:var(--mute);font:inherit;font-size:12px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tabs svg{width:24px;height:24px;padding:3px 14px;box-sizing:content-box;border-radius:14px;transition:background .2s,color .2s}
+.tabs button[aria-current]{color:var(--acc)}.tabs button[aria-current] svg{background:var(--accBg)}
+.tabs button:active svg{transform:scale(.92)}
+.bdg{position:absolute;top:5px;inset-inline-start:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--acc);color:light-dark(#fff,#0b0b0b);font:700 11px/18px system-ui,sans-serif;font-style:normal;text-align:center}
+.toast{bottom:calc(var(--nav) + 14px + env(safe-area-inset-bottom))}
+.touring .tabs{z-index:15}
+/* view headings */
+.vh{font-size:20px;margin:10px 2px 6px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.vh small{font-size:13px;color:var(--mute);font-weight:400}
+.vh4{margin:20px 2px 6px;font-size:13px;color:var(--mute)}
+#vMore h4{margin:18px 2px 4px;font-size:13px;color:var(--mute);font-weight:700}
+#vMore .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+/* review */
+.rsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 4px}
+.rs{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:inherit;font:inherit;cursor:pointer}
+.rs b{font-size:22px;line-height:1.1}.rs span{font-size:11.5px;color:var(--mute);text-align:center;line-height:1.3}.rs.z b{color:var(--mute)}
+.rg{margin-top:10px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+.rg summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.rg summary::-webkit-details-marker{display:none}
+.rg summary b{flex:1;font-size:16px}.rg summary em{font-style:normal;font-weight:700;min-width:28px;text-align:center;padding:1px 8px;border-radius:10px;background:var(--accBg);color:var(--acc)}
+.rg summary small{width:100%;color:var(--mute);font-size:12.5px}
+.rg summary::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg);opacity:.5;margin-inline-start:4px;transition:transform .2s}
+.rg[open] summary::after{transform:rotate(135deg)}
+.rg .empty{padding:14px}
+.rv{display:flex;align-items:center;gap:10px;width:100%;text-align:right;padding:10px 14px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer}
+.rv:active{background:var(--line)}
+.rv .nm{flex:1;font-weight:700;display:flex;flex-direction:column}.rv .meta{font-weight:400;font-size:12.5px;color:var(--mute)}
+.rv .cv{display:flex;flex-direction:column;align-items:center;min-width:64px}.rv .cv small{font-size:11.5px}
+.rv .cv small.neg{color:var(--red)}.rv .cv small.pos{color:light-dark(#1d7a3a,#7fe0a0)}
+/* reports */
+.rpc{border:1.5px solid var(--line);background:var(--card);border-radius:18px;padding:14px;margin-top:6px}
+.rph{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.rpp{display:flex;align-items:baseline;gap:8px;margin:10px 0 8px}.rpp b{font-size:40px;line-height:1;color:var(--acc)}.rpp span{color:var(--mute);font-size:14px}
+.bar.big{height:10px}
+.kps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.kp{border:1.5px solid var(--line);background:var(--card);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column}
+.kp b{font-size:26px;line-height:1.15}.kp span{font-size:13px;color:var(--mute)}
+.kp.ok b{color:light-dark(#1d7a3a,#7fe0a0)}.kp.neg b{color:var(--red)}.kp.pos b{color:light-dark(#8a5a00,#ffc96b)}
+.gps{border:1.5px solid var(--line);background:var(--card);border-radius:16px;padding:4px 14px}
+.gp{padding:10px 0;border-bottom:1px solid var(--line)}.gp:last-child{border-bottom:0}
+.gph{display:flex;gap:8px;font-size:14px;margin-bottom:6px}.gph b{flex:1;font-weight:700}.gph span{color:var(--mute)}
+#vRep .tile.expw{margin-top:14px}
+/* wide screens: the tabs become a side bar (right, it's Arabic) */
+@media (min-width:900px){
+ :root{--nav:0px}
+ body{padding-inline-start:212px}
+ .tabs{inset-inline:0 auto;inset-inline-start:0;inset-inline-end:auto;top:0;bottom:0;width:212px;height:auto;padding:90px 12px 20px;grid-template-columns:none;grid-auto-rows:min-content;gap:4px;border-top:0;border-inline-end:1px solid var(--line);box-shadow:none}
+ .tabs button{flex-direction:row;justify-content:flex-start;gap:10px;font-size:15px;padding:6px 8px;border-radius:14px}
+ .tabs svg{padding:6px}
+ .tabs button[aria-current]{background:var(--accBg)}.tabs button[aria-current] svg{background:none}
+ .bdg{position:static;margin-inline-start:auto}
+ .toast{inset-inline-start:228px}
+ .kps{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.rg summary small{order:3}.rg summary::after{order:2}
