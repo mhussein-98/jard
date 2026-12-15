@@ -42,6 +42,7 @@
   <div class="pl"><span>تم جرد <b class="num" id="pDone">0</b> من <span class="num" id="pAll">0</span></span><em id="pSt"></em></div>
  </div>
 </header>
+<div class="upd" id="dgn" hidden role="status"><span id="dgnT"></span><span class="ua"><button id="dgnGo">وزّع</button></span></div>
 <div class="upd" id="whn" hidden role="status"><span id="whnT"></span><span class="ua"><button id="whnGo">افتحه</button><button id="whnX" class="lt">بعدين</button></span></div>
 <div class="upd" id="upd" hidden role="status"><span id="updT"></span><span class="ua"><button id="updGo">ارفعهم لحسابي</button><button id="updX" class="lt">بعدين</button></span></div>
 
@@ -62,7 +63,7 @@
  <h2 class="vh">المزيد</h2>
  <button class="tile admonly" id="admB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><span style="flex:1">لوحة الأدمن<small style="display:block;margin-top:2px">حالة كل فرع، تصدير أي جرد، والموافقة على الحسابات</small></span></button>
  <button class="tile" id="clB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg></span><span style="flex:1">قائمة الجرود<small style="display:block;margin-top:2px" id="clS">كل جرودك: افتح أو صدّر اكسيل</small></span></button>
- <button class="tile" id="ppB" hidden style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg></span><span style="flex:1">المشاركين في جرد المخزن<small style="display:block;margin-top:2px">مين يقدر يشوف الجرد ده ويسجّل فيه</small></span></button>
+ <button class="tile" id="ppB" hidden style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg></span><span style="flex:1"><span id="ppBt">المشاركين في جرد المخزن</span><small style="display:block;margin-top:2px" id="ppBs">مين يقدر يشوف الجرد ده ويسجّل فيه</small></span></button>
  <button class="tile" id="mgB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span style="flex:1">إدارة الأصناف<small style="display:block;margin-top:2px" id="mgS">قايمة أصناف الفروع</small></span><span class="vb" id="mgV">V1</span></button>
  <button class="tile" id="tourB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg></span><span style="flex:1">شرح سريع للتطبيق<small style="display:block;margin-top:2px">يعرّفك كل حاجة بتعمل إيه</small></span></button>
  <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
@@ -182,6 +183,22 @@
  </div>
  <div class="hl" id="mgL"></div>
 </div>
+<div class="hist" id="dist" role="dialog" aria-modal="true" aria-labelledby="dgH">
+ <div class="hh"><h3 id="dgH">توزيع المجموعات</h3><button class="x" id="dgX" aria-label="إغلاق">✕</button></div>
+ <div class="hf">
+  <div class="mgi" id="dgS"></div>
+  <p class="ipt" id="dgN"></p>
+  <div class="seg" id="dgK" role="radiogroup" aria-label="العرض"><button data-k="g" role="radio" type="button">المجموعات</button><button data-k="u" role="radio" type="button">الموظفين</button></div>
+ </div>
+ <div class="hl" id="dgL"></div>
+</div>
+<div class="dlg drw" id="dge"><div>
+ <h3 id="dgeT"></h3>
+ <p id="dgeP"></p>
+ <div class="ppl" id="dgeL"></div>
+ <button class="bt pri" id="dgeGo" type="button" style="margin-top:14px">احفظ</button>
+ <button class="bt" id="dgeX" type="button">إلغاء</button>
+</div></div>
 <div class="dlg drw" id="ie"><div>
  <h3 id="ieT">تعديل صنف</h3>
  <label class="fl">اسم الصنف<input class="srch" id="ieN"></label>

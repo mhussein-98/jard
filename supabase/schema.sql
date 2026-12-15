@@ -111,6 +111,26 @@ alter table public.sheets add column if not exists approved_at timestamptz;
 -- جرد العدة (eq) نوع جديد: الجداول القديمة كان الشرط فيها br و wh بس
 alter table public.sheets drop constraint if exists sheets_kind_check;
 alter table public.sheets add constraint sheets_kind_check check (kind in ('br','wh','eq'));
+-- جرد المخزن بالتوزيع (grp): كل موظف بيشتغل في المجموعات اللي اتوزعتله بس، والمجموعة اللي محدش عليها مقفولة.
+-- جرود المخزن القديمة (grp = false) بتفضل بنظام المشاركين (parts) زي ما هي.
+alter table public.sheets add column if not exists grp boolean not null default false;
+
+-- توزيع المجموعات: صف لكل (جرد، مجموعة، موظف). الشيل بيبقى active = false عشان المزامنة تعرف، ومحدش بيمسح صفوف.
+create table if not exists public.assign (
+  sheet_id text not null references public.sheets (id) on delete cascade,
+  g text not null,
+  user_id uuid not null references public.profiles (id),
+  active boolean not null default true,
+  set_by uuid default auth.uid() references public.profiles (id),
+  updated_at timestamptz not null default now(),
+  primary key (sheet_id, g, user_id)
+);
+create index if not exists assign_sheet_upd on public.assign (sheet_id, updated_at);
+
+-- الموظف ده متوزعله أي مجموعة في الجرد ده؟
+create or replace function public.has_asg(sid text) returns boolean
+language sql stable security definer set search_path = public as
+$$ select exists (select 1 from public.assign a where a.sheet_id = sid and a.user_id = auth.uid() and a.active) $$;
 
 -- مين يشوف الشيت: صاحبه، الأدمن، والمشاركين في جرد المخزن
 create or replace function public.can_read_sheet(sid text) returns boolean
@@ -120,7 +140,9 @@ $$ select exists (
   where s.id = sid and public.is_active() and (
     s.owner = auth.uid()
     or public.my_role() = 'admin'
-    or (s.kind = 'wh' and (public.my_role() = 'super' or s.parts is null or auth.uid() = any (s.parts)))
+    or (s.kind = 'wh' and (public.my_role() = 'super'
+        or (not s.grp and (s.parts is null or auth.uid() = any (s.parts)))
+        or (s.grp and public.has_asg(s.id))))
   )) $$;
 
 -- مين يسجّل فيه: جرد الفرع والعدة لصاحبه بس (ولا حتى الأدمن)، جرد المخزن للمشاركين والمشرفين والأدمن.
@@ -133,7 +155,8 @@ $$ select exists (
     (s.kind in ('br','eq') and s.owner = auth.uid())
     or (s.kind = 'wh' and (
       s.owner = auth.uid() or public.my_role() in ('admin','super')
-      or s.parts is null or auth.uid() = any (s.parts)))
+      or (not s.grp and (s.parts is null or auth.uid() = any (s.parts)))
+      or (s.grp and public.has_asg(s.id))))
   )) $$;
 
 -- ---------- الإدخالات (كل إدخال صف لوحده عشان اتنين يسجلوا في نفس الوقت من غير ما حاجة تضيع) ----------
@@ -171,6 +194,35 @@ create table if not exists public.sheet_items (
 );
 create index if not exists sheet_items_sheet_upd on public.sheet_items (sheet_id, updated_at);
 
+-- مجموعة الصنف (الصنف = كود|مخزن): من أصناف الجرد، أو من الأصناف اللي الموظفين ضافوها
+create or replace function public.item_group(sid text, key text) returns text
+language sql stable security definer set search_path = public as
+$$ select coalesce(
+     (select i->>'g' from public.sheets s, jsonb_array_elements(s.data->'items') i
+       where s.id = sid and (i->>'c') || '|' || coalesce(i->>'w', '') = key limit 1),
+     (select si.item->>'g' from public.sheet_items si
+       where si.sheet_id = sid and (si.item->>'c') || '|' || coalesce(si.item->>'w', '') = key limit 1)) $$;
+
+-- يسجّل في المجموعة دي؟ صاحب الجرد والمشرف والأدمن في كله، والموظف في المجموعات اللي اتوزعتله بس
+create or replace function public.can_write_group(sid text, grp_name text) returns boolean
+language sql stable security definer set search_path = public as
+$$ select public.can_write_sheet(sid) and exists (
+  select 1 from public.sheets s where s.id = sid and (
+    not s.grp or s.owner = auth.uid() or public.my_role() in ('admin','super')
+    or exists (select 1 from public.assign a where a.sheet_id = sid and a.user_id = auth.uid() and a.active and a.g = grp_name))) $$;
+
+create or replace function public.can_write_item(sid text, key text) returns boolean
+language sql stable security definer set search_path = public as
+$$ select public.can_write_group(sid, public.item_group(sid, key)) $$;
+
+-- مين يوزّع: صاحب الجرد والمشرف والأدمن، في جرد مخزن بالتوزيع لسه ماتعمدش
+create or replace function public.can_assign(sid text) returns boolean
+language sql stable security definer set search_path = public as
+$$ select exists (
+  select 1 from public.sheets s
+  where s.id = sid and s.kind = 'wh' and s.grp and not s.deleted and s.approved_at is null and public.is_active()
+    and (s.owner = auth.uid() or public.my_role() in ('admin','super'))) $$;
+
 -- السجل: كل حركة صف (بيتضاف بس، مبيتعدّلش)
 create table if not exists public.history (
   id text primary key,
@@ -200,6 +252,13 @@ drop trigger if exists entries_touch on public.entries;
 create trigger entries_touch before insert or update on public.entries for each row execute function public.touch();
 drop trigger if exists notes_touch on public.notes;
 create trigger notes_touch before insert or update on public.notes for each row execute function public.touch();
+create or replace function public.assign_touch() returns trigger
+language plpgsql as $$ begin
+  if tg_op = 'UPDATE' then new.sheet_id := old.sheet_id; new.g := old.g; new.user_id := old.user_id; end if;
+  new.set_by := coalesce(auth.uid(), new.set_by); new.updated_at := now(); return new;
+end $$;
+drop trigger if exists assign_touch on public.assign;
+create trigger assign_touch before insert or update on public.assign for each row execute function public.assign_touch();
 drop trigger if exists sheet_items_touch on public.sheet_items;
 create trigger sheet_items_touch before insert or update on public.sheet_items for each row execute function public.touch();
 create or replace function public.history_stamp() returns trigger
@@ -212,6 +271,7 @@ create or replace function public.guard_sheet() returns trigger
 language plpgsql security definer set search_path = public as
 $$ begin
   if new.kind <> old.kind then raise exception 'kind cannot change'; end if;
+  new.grp := old.grp;
   if old.kind in ('br','eq') and new.owner <> old.owner then raise exception 'owner cannot change'; end if;
   new.created_at := old.created_at;
   -- الجرد اللي اتمسح يرجع بالأدمن بس (restore_sheet)؛ أي محاولة تانية بتتجاهل من غير ما توقف المزامنة
@@ -293,7 +353,8 @@ select s.id, s.kind, s.owner, p.name as owner_name, s.parts, s.deleted, s.n_item
        s.created_at, s.updated_at, s.closed_at, s.deleted_at, s.approved_at,
        (s.closed_at is not null and (
           exists (select 1 from public.entries e where e.sheet_id = s.id and e.updated_at > s.closed_at)
-          or exists (select 1 from public.notes n where n.sheet_id = s.id and n.updated_at > s.closed_at))) as edited_after_close
+          or exists (select 1 from public.notes n where n.sheet_id = s.id and n.updated_at > s.closed_at))) as edited_after_close,
+       s.grp
 from public.sheets s left join public.profiles p on p.id = s.owner;
 
 -- نشر نسخة جديدة من قايمة الأصناف (الأدمن بس، ولازم تكون أحدث من الموجودة)
@@ -358,7 +419,9 @@ create policy sheets_sel on public.sheets for select to authenticated
   using (public.is_active() and (
     owner = auth.uid()
     or public.my_role() = 'admin'
-    or (kind = 'wh' and (public.my_role() = 'super' or parts is null or auth.uid() = any (parts)))));
+    or (kind = 'wh' and (public.my_role() = 'super'
+        or (not grp and (parts is null or auth.uid() = any (parts)))
+        or (grp and public.has_asg(id))))));
 drop policy if exists sheets_ins on public.sheets;
 create policy sheets_ins on public.sheets for insert to authenticated
   with check (owner = auth.uid() and public.is_active() and (kind in ('br','eq') or public.my_role() in ('admin','super')));
@@ -371,28 +434,37 @@ drop policy if exists entries_sel on public.entries;
 create policy entries_sel on public.entries for select to authenticated using (public.can_read_sheet(sheet_id));
 drop policy if exists entries_ins on public.entries;
 create policy entries_ins on public.entries for insert to authenticated
-  with check (user_id = auth.uid() and public.can_write_sheet(sheet_id));
+  with check (user_id = auth.uid() and public.can_write_item(sheet_id, k));
 drop policy if exists entries_upd on public.entries;
 create policy entries_upd on public.entries for update to authenticated
-  using (public.can_write_sheet(sheet_id)) with check (public.can_write_sheet(sheet_id));
+  using (public.can_write_item(sheet_id, k)) with check (public.can_write_item(sheet_id, k));
 
 drop policy if exists notes_sel on public.notes;
 create policy notes_sel on public.notes for select to authenticated using (public.can_read_sheet(sheet_id));
 drop policy if exists notes_ins on public.notes;
 create policy notes_ins on public.notes for insert to authenticated
-  with check (user_id = auth.uid() and public.can_write_sheet(sheet_id));
+  with check (user_id = auth.uid() and public.can_write_item(sheet_id, k));
 drop policy if exists notes_upd on public.notes;
 create policy notes_upd on public.notes for update to authenticated
-  using (public.can_write_sheet(sheet_id)) with check (user_id = auth.uid() and public.can_write_sheet(sheet_id));
+  using (public.can_write_item(sheet_id, k)) with check (user_id = auth.uid() and public.can_write_item(sheet_id, k));
 
 drop policy if exists sheet_items_sel on public.sheet_items;
 create policy sheet_items_sel on public.sheet_items for select to authenticated using (public.can_read_sheet(sheet_id));
 drop policy if exists sheet_items_ins on public.sheet_items;
 create policy sheet_items_ins on public.sheet_items for insert to authenticated
-  with check (user_id = auth.uid() and public.can_write_sheet(sheet_id));
+  with check (user_id = auth.uid() and public.can_write_group(sheet_id, item->>'g'));
 drop policy if exists sheet_items_upd on public.sheet_items;
 create policy sheet_items_upd on public.sheet_items for update to authenticated
-  using (public.can_write_sheet(sheet_id)) with check (public.can_write_sheet(sheet_id));
+  using (public.can_write_group(sheet_id, item->>'g')) with check (public.can_write_group(sheet_id, item->>'g'));
+
+alter table public.assign enable row level security;
+drop policy if exists assign_sel on public.assign;
+create policy assign_sel on public.assign for select to authenticated using (public.can_read_sheet(sheet_id));
+drop policy if exists assign_ins on public.assign;
+create policy assign_ins on public.assign for insert to authenticated with check (public.can_assign(sheet_id));
+drop policy if exists assign_upd on public.assign;
+create policy assign_upd on public.assign for update to authenticated
+  using (public.can_assign(sheet_id)) with check (public.can_assign(sheet_id));
 
 drop policy if exists history_sel on public.history;
 create policy history_sel on public.history for select to authenticated
@@ -407,16 +479,17 @@ create policy catalog_sel on public.catalog for select to authenticated using (p
 grant usage on schema public to authenticated;
 grant select, update (name) on public.profiles to authenticated;
 grant select, insert, update, delete on public.allowed to authenticated;
-grant select, insert, update on public.sheets, public.entries, public.notes, public.sheet_items to authenticated;
+grant select, insert, update on public.sheets, public.entries, public.notes, public.sheet_items, public.assign to authenticated;
 grant select, insert on public.history to authenticated;
 grant select on public.catalog, public.sheet_list to authenticated;
 grant execute on function public.publish_catalog(int, jsonb, text), public.publish_list(text, int, jsonb, text), public.my_role(), public.is_active(),
   public.can_read_sheet(text), public.can_write_sheet(text), public.whoami(), public.members(),
-  public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) to authenticated;
+  public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text),
+  public.has_asg(text), public.item_group(text, text), public.can_write_group(text, text), public.can_write_item(text, text), public.can_assign(text) to authenticated;
 revoke execute on function public.publish_list(text, int, jsonb, text) from public, anon;
 revoke execute on function public.purge_old(), public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) from public, anon;
 grant execute on function public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) to authenticated;
-revoke all on public.allowed, public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog from anon;
+revoke all on public.allowed, public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog, public.assign from anon;
 
 -- ============================================================
 -- أول أدمن (غيّر الإيميل لإيميلك وشغّل السطر ده مرة):

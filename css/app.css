@@ -512,3 +512,13 @@ body.cloud:not(.canwh) #nk .upz{display:none}
 .ipn{margin:8px 0 0;padding-inline-start:20px;font-size:13px;color:var(--mute)}
 .ckr.ipg{display:flex;gap:8px}.ckr.ipg span{flex:1}.ckr.ipg em{font-style:normal;color:var(--mute)}
 #ipv .ckl{max-height:28vh}
+/* group assignment */
+#dgK{grid-template-columns:1fr 1fr;margin-top:8px}
+#dgN{margin:8px 0 0}#dgN.warn{background:var(--accBg)}
+.cr.dg.free{border-style:dashed}
+.dgw{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.chip{display:inline-block;padding:3px 10px;border-radius:12px;background:var(--accBg);color:light-dark(#7a3a0a,#ffd2ad);font-size:13px;font-weight:700}
+.dgf{font-size:13px;color:var(--mute)}
+.dgb{display:block;color:var(--mute);font-size:12px;margin-top:4px}
+.cr.dg .bt{margin-top:10px}
+.gpw{display:block;color:var(--mute);font-size:12px;margin-top:4px}
