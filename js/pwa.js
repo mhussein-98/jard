@@ -21,7 +21,9 @@
     setTimeout(apply, 1500);
   });
   /* رقم النسخة تحت في الإعدادات */
-  const showV = () => caches.keys().then(ks => { const k = ks.filter(x => /^jard-v\d+$/.test(x)).sort((a, b) => +b.slice(6) - +a.slice(6))[0]; const e = document.getElementById('ver'); if (e && k) e.textContent = 'نسخة التطبيق ' + k.slice(5); }).catch(() => {});
+  const num = k => k.replace(/^jard-v?/, '').split('.').map(Number);
+  const newer = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (y[i] || 0) - (x[i] || 0); if (d) return d; } return 0; };
+  const showV = () => caches.keys().then(ks => { const k = ks.filter(x => /^jard-v?\d+(\.\d+)*$/.test(x)).sort(newer)[0]; const e = document.getElementById('ver'); if (e && k) e.textContent = 'نسخة التطبيق ' + k.replace(/^jard-v?/, ''); }).catch(() => {});
   window.addEventListener('load', () => setTimeout(showV, 1500));
   navigator.serviceWorker.addEventListener('controllerchange', () => setTimeout(showV, 500));
 })();
