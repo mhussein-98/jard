@@ -125,7 +125,7 @@ function calc(src){
 }
 
 function setSync(c,txt){$('sdot').className='dot '+c;$('sdot').title=txt;$('sync').textContent=txt}
-function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
+function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),ms||2200)}
 function confirmBox(t,p,y){return new Promise(res=>{$('cfT').textContent=t;$('cfP').textContent=p;$('cfY').textContent=y||'تأكيد';$('cf').classList.add('on');$('cfY').onclick=()=>{$('cf').classList.remove('on');res(true)};$('cfN').onclick=()=>{$('cf').classList.remove('on');res(false)}})}
 
 function head(){
@@ -650,7 +650,9 @@ const myOpenBr=t=>Object.values(months).filter(m=>m.kind===t&&!m.closed&&canMana
 async function closeCount(id,ask=true){const m=months[id];if(!m)return false;
  if(m.closed)return toast('الجرد ده مقفول خلاص'),false;
  if(!canManage(m))return toast(roMsg()),false;
- if(CLOUD&&m.owner&&CL.pending()){toast(navigator.onLine?'استنى ثانية لحد ما الجرد كله يترفع وجرّب تاني':'لازم الجرد كله يترفع الأول — شغّل النت وجرّب تاني');kick();return false}
+ /* last entries still going up: wait a few seconds for them instead of refusing right away */
+ if(CLOUD&&m.owner&&CL.pending()&&navigator.onLine){kick();toast('بيرفع آخر حاجات…');for(let i=0;i<25&&CL.pending();i++)await new Promise(r=>setTimeout(r,300))}
+ if(CLOUD&&m.owner&&CL.pending()){toast(navigator.onLine?'لسه فيه حاجات بتترفع — جرّب تاني كمان شوية':'لازم الجرد كله يترفع الأول — شغّل النت وجرّب تاني');kick();return false}
  const left=uncounted(id);
  if(left.length){if((await ckAsk(id,left))!=='close')return false}
  else if(ask&&!(await confirmBox('تقفل '+lbl(id)+'؟',CLOUD&&m.owner?'هيروح للأدمن يراجعه. هتفضل تقدر تعدّل فيه وتصدّره اكسيل لحد ما الأدمن يعتمده، بس مش هتقدر تمسحه. بعد 60 يوم من اعتماده بيتمسح لوحده.':'هيفضل موجود تعدّل فيه وتصدّره اكسيل.','اقفل الجرد')))return false;
@@ -949,7 +951,10 @@ function qHist(e){if(!CLOUD||!ME()||!['counter','super','admin'].includes(ROLE()
  const sid=e.m&&months[e.m]?(onSrv(e.m)?e.m:false):null;if(sid===false)return;/* local-only count: goes up with it when it moves to the account */
  CL.enqueue({key:'h:'+e.id,table:'history',mode:'insert',row:{id:e.id,sheet_id:sid,user_id:ME(),ev:e,t:e.t}});kick()}
 let kt=null,netDown=false;
-function kick(){if(!CLOUD)return;qUI();clearTimeout(kt);kt=setTimeout(()=>{if(navigator.onLine&&CL.signedIn())CL.flush().then(()=>{netDown=false},e=>{if(e.net)netDown=true}).finally(qUI)},1200)}
+/* the server refused something (the group or location was taken away, or the count got approved meanwhile): say so instead of losing it quietly */
+function badNote(r){const n=r?.bad||0;if(!n)return;const L=CL.get('jard:qbad',[]).slice(-n);const e=L.filter(x=>x.op?.table==='entries').length;
+ toast((e?e+' إدخال':n+' تعديل')+' مااتقبلش من السيرفر — غالباً الجزء ده اتشال منك أو الجرد اتعمد. كلّم المشرف',7000)}
+function kick(){if(!CLOUD)return;qUI();clearTimeout(kt);kt=setTimeout(()=>{if(navigator.onLine&&CL.signedIn())CL.flush().then(r=>{netDown=false;badNote(r)},e=>{if(e.net)netDown=true}).finally(qUI)},1200)}
 function qUI(){if(!CLOUD)return;const n=CL.pendingEntries(),all=CL.pending(),x=n||all,w=n?'إدخال':'تعديل';
  $('qn').textContent=all?`· ${x} ${w} لسه مترفعش`:'';
 const off=!navigator.onLine||netDown;
@@ -1022,14 +1027,14 @@ function sync(){if(!CLOUD||!CL.signedIn()||!navigator.onLine){qUI();return Promi
  if(syncing)return syncing;
  syncing=(async()=>{try{
   setSync('wait','بيزامن…');
-  await CL.flush();netDown=false;
+  badNote(await CL.flush());netDown=false;
   const was=ROLE();await CL.loadProfile();ownApply();if(ROLE()!==was)roApply();
   if(!authGate())return;
   await pullCatalog();
   let ch=await pullSheets();
   for(const m of Object.values(months))if(shouldPull(m)&&await pullSheetData(m.id))ch=true;
   {const m0=months[cur];if(IND(m0)&&!m0.closed&&canWrite(m0)&&(m0.cv||1)<getCat(m0.kind).v){if(ch){subscribe();ch=false}syncSession()}}
-  await CL.flush();CL.put('jard:last',new Date().toISOString());
+  badNote(await CL.flush());CL.put('jard:last',new Date().toISOString());
   if(ch){if(cur&&months[cur]?.grp)roApply();if(!cur||!months[cur]){cur=latest();try{cur?ls?.setItem('jard:cur',cur):ls?.removeItem('jard:cur')}catch(e){}}head();filters();monthSel();subscribe();if(hOpen)hLocal()}
   migrateCheck();whNotice();
  }catch(e){if(e.net)netDown=true;else console.warn('sync',e)}finally{syncing=null;qUI()}})();
@@ -1158,7 +1163,7 @@ function distRender(){const m=months[cur];if(!m)return;const A=asgOf(cur),all=m.
    const lastCh=asgRows(cur).filter(x=>x.g===g).sort((a,b)=>String(b.t).localeCompare(String(a.t)))[0];
    return `<div class="cr dg${who.length?'':' free'}"><div class="arh"><b>${esc(g)}</b><span class="tag ${who.length?(p>=100?'t-done':'t-over'):'t-none'}">${who.length?(p>=100?W.dn:W.op):W.cl}</span></div>
     <small><span class="num">${l.length}</span> صنف${m.as?' · <span class="num">'+l.reduce((a,i)=>a+(+i.b||0),0)+'</span> أصل':''} · اتجرد <span class="num">${d}</span></small><div class="bar"><i style="width:${p}%"></i></div>
-    <div class="dgw">${who.length?who.map(x=>`<span class="chip">${esc(nmOf(x.u))}</span>`).join(''):'<span class="dgf">محدش عليها</span>'}</div>
+    <div class="dgw">${who.length?who.map(x=>`<span class="chip">${esc(nmOf(x.u))}</span>`).join(''):'<span class="dgf">'+W.free.replace('لسه ','')+'</span>'}</div>
     ${lastCh?`<small class="dgb">${lastCh.a||who.length?'وزّعها':'غيّرها'} ${esc(nmOf(lastCh.by))} · ${esc(whenTxt(lastCh.t))}</small>`:''}
     ${ro?'':`<button class="bt" data-dge="${esc(g)}" type="button">${who.length?'غيّر الموظفين':'وزّعها'}</button>`}</div>`}).join('')}
  else{const P=perPerson(cur);$('dgL').innerHTML=P.size?[...P].sort((a,b)=>nmOf(a[0]).localeCompare(nmOf(b[0]),'ar')).map(([u,o])=>{const p=o.n?Math.round(o.d/o.n*100):0;
@@ -1206,7 +1211,7 @@ function admRender(){const st=strangers().length;
   (list.length?list.map(r=>{const p=r.n_items?Math.round(r.n_done/r.n_items*100):0;const d=r.last_entry?new Date(r.last_entry):null;
    const when=d&&!isNaN(d)?(ymd(d)===ymd(new Date())?'النهارده ':ymd(d)+' ')+d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'لسه مفيش إدخالات';
    return `<div class="ar"><div class="arh"><b>${r.kind==='br'?'فرع '+esc(r.branch||''):r.kind==='eq'?'عدة فرع '+esc(r.branch||''):r.assets?'الأصول':'المخزن'}</b><span class="tags">${r.edited_after_close&&!r.approved_at?'<span class="tag t-edit">اتعدّل بعد القفل</span>':''}${r.approved_at?'<span class="tag t-appr">اتعمد ✓</span>':r.closed_at?'<span class="tag t-lock">مقفول · مستني اعتمادك</span>':`<span class="tag ${p>=100?'t-done':p?'t-over':'t-none'}">${p>=100?'خلص':p?'شغال':'لسه'}</span>`}</span></div>
-    <small>${r.kind==='wh'?'رفعه ':''}${esc(r.by||r.owner_name||'')}${r.kind==='wh'?' · '+(r.parts?r.parts.length+' مشارك':'كل الموظفين'):''} · آخر إدخال ${esc(when)}</small>${r.closed_at?`<small>اتقفل ${esc(ymd(new Date(r.closed_at)))}${r.approved_at?' · اتعمد '+esc(ymd(new Date(r.approved_at)))+' · هيتمسح لوحده بعد <b class="num">'+daysLeft(r.approved_at)+'</b> يوم':' · مستني اعتمادك، ومش هيتمسح لوحده'}</small>`:''}
+    <small>${r.kind==='wh'?'رفعه ':''}${esc(r.by||r.owner_name||'')}${r.kind==='wh'?' · '+(r.grp?(r.assets?'بالتوزيع على المواقع':'بالتوزيع على المجموعات'):r.parts?r.parts.length+' مشارك':'كل الموظفين'):''} · آخر إدخال ${esc(when)}</small>${r.closed_at?`<small>اتقفل ${esc(ymd(new Date(r.closed_at)))}${r.approved_at?' · اتعمد '+esc(ymd(new Date(r.approved_at)))+' · هيتمسح لوحده بعد <b class="num">'+daysLeft(r.approved_at)+'</b> يوم':' · مستني اعتمادك، ومش هيتمسح لوحده'}</small>`:''}
     <div class="bar"><i style="width:${p}%"></i></div><small>اتجرد <b class="num">${r.n_done}</b> من <span class="num">${r.n_items}</span></small>
     <div class="row2"><button class="bt" data-open="${esc(r.id)}">افتح</button><button class="bt" data-xls="${esc(r.id)}">صدّر اكسيل</button></div>${r.closed_at&&!r.approved_at?`<button class="bt pri" data-approve="${esc(r.id)}" type="button">اعتمد الجرد</button>`:''}${r.closed_at?`<button class="bt dng" data-purge="${esc(r.id)}" type="button">امسحه نهائي دلوقتي</button>`:''}</div>`}).join(''):'<div class="empty">مفيش جرد لسه</div>')}
 /* deleted counts: kept on the server 60 days as a backup, then gone for good */
