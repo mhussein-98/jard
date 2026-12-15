@@ -194,13 +194,14 @@ create table if not exists public.sheet_items (
 );
 create index if not exists sheet_items_sheet_upd on public.sheet_items (sheet_id, updated_at);
 
--- مجموعة الصنف (الصنف = كود|مخزن): من أصناف الجرد، أو من الأصناف اللي الموظفين ضافوها
+-- وحدة التوزيع للصنف (الصنف = كود|مخزن): المجموعة في جرد المخزن، والموقع (a) في جرد الأصول.
+-- من أصناف الجرد، أو من الأصناف اللي الموظفين ضافوها
 create or replace function public.item_group(sid text, key text) returns text
 language sql stable security definer set search_path = public as
 $$ select coalesce(
-     (select i->>'g' from public.sheets s, jsonb_array_elements(s.data->'items') i
+     (select coalesce(i->>'a', i->>'g') from public.sheets s, jsonb_array_elements(s.data->'items') i
        where s.id = sid and (i->>'c') || '|' || coalesce(i->>'w', '') = key limit 1),
-     (select si.item->>'g' from public.sheet_items si
+     (select coalesce(si.item->>'a', si.item->>'g') from public.sheet_items si
        where si.sheet_id = sid and (si.item->>'c') || '|' || coalesce(si.item->>'w', '') = key limit 1)) $$;
 
 -- يسجّل في المجموعة دي؟ صاحب الجرد والمشرف والأدمن في كله، والموظف في المجموعات اللي اتوزعتله بس
@@ -354,7 +355,8 @@ select s.id, s.kind, s.owner, p.name as owner_name, s.parts, s.deleted, s.n_item
        (s.closed_at is not null and (
           exists (select 1 from public.entries e where e.sheet_id = s.id and e.updated_at > s.closed_at)
           or exists (select 1 from public.notes n where n.sheet_id = s.id and n.updated_at > s.closed_at))) as edited_after_close,
-       s.grp
+       s.grp,
+       coalesce(s.data->>'as', '') = 'true' as assets
 from public.sheets s left join public.profiles p on p.id = s.owner;
 
 -- نشر نسخة جديدة من قايمة الأصناف (الأدمن بس، ولازم تكون أحدث من الموجودة)
@@ -452,10 +454,10 @@ drop policy if exists sheet_items_sel on public.sheet_items;
 create policy sheet_items_sel on public.sheet_items for select to authenticated using (public.can_read_sheet(sheet_id));
 drop policy if exists sheet_items_ins on public.sheet_items;
 create policy sheet_items_ins on public.sheet_items for insert to authenticated
-  with check (user_id = auth.uid() and public.can_write_group(sheet_id, item->>'g'));
+  with check (user_id = auth.uid() and public.can_write_group(sheet_id, coalesce(item->>'a', item->>'g')));
 drop policy if exists sheet_items_upd on public.sheet_items;
 create policy sheet_items_upd on public.sheet_items for update to authenticated
-  using (public.can_write_group(sheet_id, item->>'g')) with check (public.can_write_group(sheet_id, item->>'g'));
+  using (public.can_write_group(sheet_id, coalesce(item->>'a', item->>'g'))) with check (public.can_write_group(sheet_id, coalesce(item->>'a', item->>'g')));
 
 alter table public.assign enable row level security;
 drop policy if exists assign_sel on public.assign;

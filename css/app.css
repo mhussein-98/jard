@@ -502,7 +502,7 @@ main{padding-bottom:calc(var(--nav) + 40px + env(safe-area-inset-bottom))}
 #shO{margin:4px 2px 0;padding:8px 12px;border-radius:12px;background:var(--accBg);color:light-dark(#7a3a0a,#ffd2ad);font-size:14px}#shO b{font-weight:700}
 
 /* new count chooser: the warehouse upload is for admin and supervisor only */
-body.cloud:not(.canwh) #nk .upz{display:none}
+body.cloud:not(.canwh) #nk .upz,body.cloud:not(.canwh) #nkAs{display:none}
 #mgK{margin:0 0 10px}
 #mgK{grid-template-columns:1fr 1fr}
 
