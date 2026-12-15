@@ -102,7 +102,7 @@ create table if not exists public.sheets (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
--- قفل الجرد (مبيتسجّلش فيه تاني) والمسح (نسخة احتياطية): الاتنين بيفضلوا 60 يوم وبعدين بيتمسحوا لوحدهم
+-- قفل الجرد والمسح (نسخة احتياطية). اللي اتمسح بيفضل 60 يوم، والمعتمد بيفضل 60 يوم من يوم الاعتماد، وبعدين بيتمسحوا لوحدهم
 alter table public.sheets add column if not exists closed_at timestamptz;
 alter table public.sheets add column if not exists deleted_at timestamptz;
 -- اعتماد الأدمن: بعده الجرد بيتقفل خالص ومحدش يعدّل فيه
@@ -241,12 +241,13 @@ drop trigger if exists sheets_stamp on public.sheets;
 create trigger sheets_stamp before insert on public.sheets for each row execute function public.stamp_sheet();
 update public.sheets set deleted_at = updated_at where deleted and deleted_at is null;
 
--- اللي اتقفل أو اتمسح من أكتر من 60 يوم بيتمسح نهائي (مع إدخالاته). بيشتغل لوحده مع أي حفظ للجرد
+-- اللي اتمسح من أكتر من 60 يوم، أو اتعمد من أكتر من 60 يوم، بيتمسح نهائي (مع إدخالاته).
+-- المقفول اللي لسه ماتعمدش مبيتمسحش لوحده. بيشتغل لوحده مع أي حفظ للجرد
 create or replace function public.purge_old() returns void
 language sql security definer set search_path = public as
 $$ delete from public.sheets
    where (deleted and deleted_at < now() - interval '60 days')
-      or (closed_at < now() - interval '60 days') $$;
+      or (approved_at < now() - interval '60 days') $$;
 create or replace function public.purge_trg() returns trigger
 language plpgsql security definer set search_path = public as $$ begin perform public.purge_old(); return null; end $$;
 drop trigger if exists sheets_purge on public.sheets;

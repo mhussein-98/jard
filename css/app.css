@@ -497,3 +497,6 @@ main{padding-bottom:calc(var(--nav) + 40px + env(safe-area-inset-bottom))}
  .kps{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 .rg summary small{order:3}.rg summary::after{order:2}
+
+/* "سجّل عليه فلان" under the count */
+#shO{margin:4px 2px 0;padding:8px 12px;border-radius:12px;background:var(--accBg);color:light-dark(#7a3a0a,#ffd2ad);font-size:14px}#shO b{font-weight:700}
