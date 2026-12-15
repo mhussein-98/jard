@@ -119,6 +119,7 @@
  <h3>جرد جديد</h3>
  <p>اختار نوع الجرد.</p>
  <button class="tile big2" id="nkBr" type="button"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/></svg></span><span style="flex:1">جرد فرع<small>اختار الفرع وشهر الجرد</small></span></button>
+ <button class="tile big2" id="nkEq" type="button"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8a2 2 0 0 0 2 2v8M5 3v5M9 3v5"/><path d="M17 21V3c-2 1-3 4-3 7s1 4 3 4"/></svg></span><span style="flex:1">جرد عدة<small>الصيني والسيلفر والزجاج — اختار الفرع</small></span></button>
  <label class="upz big" for="file" role="button" tabindex="0"><span class="upi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><span class="upt"><b>جرد مخزن</b><small>ارفع كشف الرصيد (Stock Ledger)، وبعدها تختار مين يشتغل فيه</small></span><span class="upa">‹</span></label>
  <button class="bt" id="nkX">إلغاء</button>
 </div></div>
@@ -136,7 +137,7 @@
  <button class="bt" id="clX">إغلاق</button>
 </div></div>
 <div class="dlg drw" id="nb"><div>
- <h3>جرد فرع جديد</h3>
+ <h3 id="nbH">جرد فرع جديد</h3>
  <p id="nbP">هيتفتح جرد فيه أصناف الفروع متقسمة بالأقسام، وبتسجّل فيه الجرد الفعلي بس.</p>
  <label class="fl">الفرع<select class="sel" id="nbB"></select></label>
  <input class="srch" id="nbBo" placeholder="اكتب اسم الفرع" hidden style="margin-top:6px">
@@ -152,13 +153,14 @@
  <label class="fl">الكود (لو معروف)<input class="srch" id="aiC" inputmode="numeric" placeholder="اختياري"></label>
  <label class="fl">الوحدة<input class="srch" id="aiU" list="aiUl" placeholder="مثلاً Kilo أو كيس1ك"></label><datalist id="aiUl"></datalist>
  <label class="fl">القسم<select class="sel" id="aiG"></select></label>
- <label class="ck ownonly" id="aiCatL"><input type="checkbox" id="aiCat" checked> ضيفه كمان لقايمة أصناف الفروع (هتبقى نسخة جديدة)</label>
+ <label class="ck ownonly" id="aiCatL"><input type="checkbox" id="aiCat" checked> ضيفه كمان لقايمة <span id="aiCatT">أصناف الفروع</span> (هتبقى نسخة جديدة)</label>
  <button class="bt pri" id="aiGo" style="margin-top:16px">ضيف الصنف</button>
  <button class="bt" id="aiX">إلغاء</button>
 </div></div>
 <div class="hist" id="mg" role="dialog" aria-modal="true" aria-labelledby="mgT">
  <div class="hh"><h3 id="mgT">إدارة الأصناف</h3><span class="vb big" id="mgVV">V1</span><button class="x" id="mgX" aria-label="إغلاق">✕</button></div>
  <div class="hf">
+  <div class="seg" id="mgK" role="radiogroup" aria-label="القايمة"><button data-k="br" role="radio" type="button">أصناف الفروع</button><button data-k="eq" role="radio" type="button">أصناف العدة</button></div>
   <div class="mgi" id="mgI"></div>
   <div class="pubbox ownonly"><span id="mgPubS">—</span></div>
   <div class="ro" id="mgRo">قايمة الأصناف بيعدّلها الأدمن بس، وأي تعديل بيوصلك أوتوماتيك أول ما النت يكون شغال.</div>

@@ -88,7 +88,8 @@ create or replace function public.members() returns json
 language sql stable security definer set search_path = public as
 $$ select case when public.is_active() then coalesce(json_agg(json_build_object('id', p.id, 'name', p.name, 'role', a.role) order by p.name), '[]'::json) end
    from public.profiles p join public.allowed a on a.email = lower(p.email) $$;
--- ---------- الجرد (شيت لكل جرد فرع أو جرد مخزن شهري) ----------
+-- ---------- الجرد (شيت لكل جرد فرع أو جرد عدة أو جرد مخزن) ----------
+-- kind: br جرد فرع · eq جرد عدة (الاتنين جرد فردي لصاحبه) · wh جرد مخزن (جماعي)
 -- data: نفس شكل الجرد في التطبيق (الفرع، الشهر، الأصناف…)
 -- parts: المشاركين في جرد المخزن (null = كل الموظفين المسموحلهم)
 create table if not exists public.sheets (
@@ -107,6 +108,9 @@ alter table public.sheets add column if not exists closed_at timestamptz;
 alter table public.sheets add column if not exists deleted_at timestamptz;
 -- اعتماد الأدمن: بعده الجرد بيتقفل خالص ومحدش يعدّل فيه
 alter table public.sheets add column if not exists approved_at timestamptz;
+-- جرد العدة (eq) نوع جديد: الجداول القديمة كان الشرط فيها br و wh بس
+alter table public.sheets drop constraint if exists sheets_kind_check;
+alter table public.sheets add constraint sheets_kind_check check (kind in ('br','wh','eq'));
 
 -- مين يشوف الشيت: صاحبه، الأدمن، والمشاركين في جرد المخزن
 create or replace function public.can_read_sheet(sid text) returns boolean
@@ -119,14 +123,14 @@ $$ select exists (
     or (s.kind = 'wh' and (public.my_role() = 'super' or s.parts is null or auth.uid() = any (s.parts)))
   )) $$;
 
--- مين يسجّل فيه: جرد الفرع لصاحبه بس (ولا حتى الأدمن)، جرد المخزن للمشاركين والمشرفين والأدمن.
+-- مين يسجّل فيه: جرد الفرع والعدة لصاحبه بس (ولا حتى الأدمن)، جرد المخزن للمشاركين والمشرفين والأدمن.
 -- الجرد المقفول لسه بيتعدّل لحد ما الأدمن يعتمده
 create or replace function public.can_write_sheet(sid text) returns boolean
 language sql stable security definer set search_path = public as
 $$ select exists (
   select 1 from public.sheets s
   where s.id = sid and not s.deleted and s.approved_at is null and public.is_active() and (
-    (s.kind = 'br' and s.owner = auth.uid())
+    (s.kind in ('br','eq') and s.owner = auth.uid())
     or (s.kind = 'wh' and (
       s.owner = auth.uid() or public.my_role() in ('admin','super')
       or s.parts is null or auth.uid() = any (s.parts)))
@@ -178,7 +182,7 @@ create table if not exists public.history (
 );
 create index if not exists history_sheet_created on public.history (sheet_id, created_at);
 
--- قايمة أصناف الفروع بأرقام نسخها
+-- قوايم الأصناف بأرقام نسخها: branch أصناف الفروع · eq أصناف العدة
 create table if not exists public.catalog (
   id text primary key default 'branch',
   v int not null,
@@ -203,12 +207,12 @@ language plpgsql as $$ begin new.created_at := now(); return new; end $$;
 drop trigger if exists history_stamp on public.history;
 create trigger history_stamp before insert on public.history for each row execute function public.history_stamp();
 
--- صاحب جرد الفرع مبيتغيرش، وجرد المخزن مبيتحولش لفرع
+-- صاحب جرد الفرع أو العدة مبيتغيرش، ونوع الجرد مبيتغيرش
 create or replace function public.guard_sheet() returns trigger
 language plpgsql security definer set search_path = public as
 $$ begin
   if new.kind <> old.kind then raise exception 'kind cannot change'; end if;
-  if old.kind = 'br' and new.owner <> old.owner then raise exception 'owner cannot change'; end if;
+  if old.kind in ('br','eq') and new.owner <> old.owner then raise exception 'owner cannot change'; end if;
   new.created_at := old.created_at;
   -- الجرد اللي اتمسح يرجع بالأدمن بس (restore_sheet)؛ أي محاولة تانية بتتجاهل من غير ما توقف المزامنة
   if old.deleted and not new.deleted and coalesce(public.my_role(), '') <> 'admin' then new.deleted := true; end if;
@@ -305,6 +309,20 @@ begin
   return r;
 end $$;
 
+-- نشر نسخة جديدة من أي قايمة (أصناف الفروع أو العدة)
+create or replace function public.publish_list(p_id text, p_v int, p_items jsonb, p_by text) returns public.catalog
+language plpgsql security definer set search_path = public as
+$$ declare r public.catalog;
+begin
+  if coalesce(public.my_role(), '') <> 'admin' then raise exception 'only admin can publish the catalog'; end if;
+  if p_id not in ('branch','eq') then raise exception 'unknown list'; end if;
+  insert into public.catalog (id, v, items, at, by) values (p_id, p_v, p_items, now(), coalesce(p_by, ''))
+  on conflict (id) do update set v = excluded.v, items = excluded.items, at = excluded.at, by = excluded.by
+    where public.catalog.v < excluded.v;
+  select * into r from public.catalog where id = p_id;
+  return r;
+end $$;
+
 -- ---------- الصلاحيات (Row Level Security) ----------
 alter table public.allowed enable row level security;
 alter table public.profiles enable row level security;
@@ -343,7 +361,7 @@ create policy sheets_sel on public.sheets for select to authenticated
     or (kind = 'wh' and (public.my_role() = 'super' or parts is null or auth.uid() = any (parts)))));
 drop policy if exists sheets_ins on public.sheets;
 create policy sheets_ins on public.sheets for insert to authenticated
-  with check (owner = auth.uid() and public.is_active() and (kind = 'br' or public.my_role() in ('admin','super')));
+  with check (owner = auth.uid() and public.is_active() and (kind in ('br','eq') or public.my_role() in ('admin','super')));
 drop policy if exists sheets_upd on public.sheets;
 create policy sheets_upd on public.sheets for update to authenticated
   using (public.is_active() and (owner = auth.uid() or (kind = 'wh' and public.my_role() in ('admin','super'))))
@@ -392,9 +410,10 @@ grant select, insert, update, delete on public.allowed to authenticated;
 grant select, insert, update on public.sheets, public.entries, public.notes, public.sheet_items to authenticated;
 grant select, insert on public.history to authenticated;
 grant select on public.catalog, public.sheet_list to authenticated;
-grant execute on function public.publish_catalog(int, jsonb, text), public.my_role(), public.is_active(),
+grant execute on function public.publish_catalog(int, jsonb, text), public.publish_list(text, int, jsonb, text), public.my_role(), public.is_active(),
   public.can_read_sheet(text), public.can_write_sheet(text), public.whoami(), public.members(),
   public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) to authenticated;
+revoke execute on function public.publish_list(text, int, jsonb, text) from public, anon;
 revoke execute on function public.purge_old(), public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) from public, anon;
 grant execute on function public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) to authenticated;
 revoke all on public.allowed, public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog from anon;
