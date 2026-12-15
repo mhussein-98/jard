@@ -122,7 +122,7 @@ function head(){
  if(IND(m)){const d=new Date(m.month+'-01T00:00:00');$('ttl').textContent=(m.kind==='eq'?'جرد عدة فرع ':'جرد فرع ')+m.branch;$('sub').textContent=MON[d.getMonth()]+' '+d.getFullYear()+' · '+(m.by||'')+' · '+m.items.length+' صنف · أصناف V'+(m.cv||1)+stTxt(m);return}
  if(!m){$('expS').textContent='ابدأ جرد الأول عشان تصدّر';$('ttl').textContent='الجرد';$('sub').textContent='ابدأ جرد جديد من تحت';return}const d=new Date(m.date+'T00:00:00');
  $('ttl').textContent='جرد '+MON[d.getMonth()]+' '+d.getFullYear();
- $('sub').textContent=[...new Set(m.items.map(i=>i.w))].join(' / ')+' · رصيد '+d.getDate()+' '+MON[d.getMonth()]+' · '+m.items.length+' صنف'+stTxt(m);
+ $('sub').textContent=[...new Set(m.items.map(i=>i.w))].join(' / ')+' · رصيد '+d.getDate()+' '+MON[d.getMonth()]+' · '+m.items.length+' صنف'+(m.by?' · رفعه '+m.by:'')+stTxt(m);
 }
 const stTxt=m=>m.approved?' · اتعمد ✓':m.closed?' · مقفول':canWrite(m)?'':' · للمشاهدة بس';
 function filters(){
@@ -148,7 +148,7 @@ function renderList(){
  $('pDone').textContent=tot.cnt;$('pAll').textContent=all.length;$('pSt').textContent=!tot.cnt?'':isBr()?(tot.zero?`رصيد صفر ${tot.zero}`:''):`عجز ${tot.short} · زيادة ${tot.over} · مطابق ${tot.ok}`;
  tot.done=tot.cnt;
  $('pBar').style.width=(all.length?tot.done/all.length*100:0)+'%';
- if(!cur){$('list').innerHTML=`<div class="up"><b>ابدأ جرد جديد</b><p>دوس تحت وابدأ. لما تخلص اقفله من "التقارير" تحت، وبعدها تلاقيه في قائمة الجرود (دوس على العنوان فوق) تعدّل فيه أو تصدّره اكسيل.</p><button class="tile newbr big2" data-newbr="1"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/></svg></span><span style="flex:1">جرد جديد<small class="notwh">اختار الفرع وشهر الجرد</small><small class="whonly">جرد فرع، أو جرد مخزن من كشف الرصيد</small></span></button></div>`;return}
+ if(!cur){$('list').innerHTML=`<div class="up"><b>ابدأ جرد جديد</b><p>دوس تحت وابدأ. لما تخلص اقفله من "التقارير" تحت، وبعدها تلاقيه في قائمة الجرود (دوس على العنوان فوق) تعدّل فيه أو تصدّره اكسيل.</p><button class="tile newbr big2" data-newbr="1"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/></svg></span><span style="flex:1">جرد جديد<small class="notwh">جرد فرع أو جرد عدة</small><small class="whonly">جرد فرع، أو عدة، أو مخزن من كشف الرصيد</small></span></button></div>`;return}
  const pool=all.filter(i=>i.w===fWh&&(!fG||i.g===fG));
  const base=fQ.trim()?search(pool,fQ):pool;
  stChips(base);
@@ -204,7 +204,7 @@ function repRender(){if(!cur){$('repB').innerHTML=noCount('ابدأ جرد عش�
  let wh='';if(!isBr()){const c={short:0,over:0,ok:0};all.forEach(i=>{const s=status(i);if(s in c)c[s]++});wh=k(c.short,'عجز','neg')+k(c.over,'زيادة','pos')+k(c.ok,'مطابق')}
  const gs=[...new Set(all.map(i=>i.g))];
  $('repB').innerHTML=`<h2 class="vh">التقارير<small>${esc(lbl(cur))}</small></h2>
-  <div class="rpc"><div class="rph">${st}<span>${esc(IND(m)?(m.by||m.ownerName||''):'جرد المخزن')}${ld&&!isNaN(ld)?' · آخر إدخال '+(ymd(ld)===ymd(new Date())?'النهارده ':ymd(ld)+' ')+ld.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):''}</span></div>
+  <div class="rpc"><div class="rph">${st}<span>${esc(IND(m)?(m.by||m.ownerName||''):'رفعه '+(m.by||m.ownerName||'—'))}${ld&&!isNaN(ld)?' · آخر إدخال '+(ymd(ld)===ymd(new Date())?'النهارده ':ymd(ld)+' ')+ld.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):''}</span></div>
    <div class="rpp"><b class="num">${p}%</b><span>نسبة الإنجاز</span></div><div class="bar big"><i style="width:${p}%"></i></div></div>
   <div class="kps">${k(n,'إجمالي الأصناف')+k(done,'اتجردت','ok')+k(n-done,'فاضل')+k(zero,isBr()?'رصيد صفر':'بصفر')+wh}</div>`;
  $('repG').innerHTML=`<h4 class="vh4">حسب القسم</h4><div class="gps">${gs.map(g=>{const l=all.filter(i=>i.g===g),d=l.filter(hasC).length,q=l.length?Math.round(d/l.length*100):0;
@@ -260,11 +260,11 @@ async function writeCount(it,entries,ev){
  const k=key(it);const me=ME();
  entries.forEach(e=>{if(!e.id)e.id=newId();if(me&&!e.u)e.u=me});
  const total=Math.round(entries.reduce((a,e)=>a+e.v,0)*1e6)/1e6;
- const prevE=counts[k]?.entries||[];
+ const prevE=counts[k]?.entries||[];const pr=prevE.length?counts[k].total:null;
  counts[k]=entries.length?{entries,total}:undefined;if(!entries.length)delete counts[k];
  render();lsSave();
  qEntries(cur,k,prevE,entries);
- if(ev)logH({...ev,c:it.c,n:it.n,w:it.w,u:it.u,tot:total});
+ if(ev)logH({...ev,c:it.c,n:it.n,w:it.w,u:it.u,tot:total,...(pr!=null?{pr}:{})});
 }
 function lsSave(){try{ls?.setItem('jard:c:'+cur,JSON.stringify(counts))}catch(e){toast('التخزين على الجهاز مش متاح')}}
 function lsLoad(){try{counts=JSON.parse(ls?.getItem('jard:c:'+cur)||'{}')}catch(e){counts={}}try{notes=JSON.parse(ls?.getItem('jard:n:'+cur)||'{}')}catch(e){notes={}}}
@@ -281,7 +281,7 @@ function doneOf(id){const cc=id===cur?counts:(()=>{try{return JSON.parse(ls?.get
 function monthSel(){const n=Object.keys(months).length;$('clS').textContent=n?n+' جرد على الموبايل ده — افتح أو صدّر اكسيل':'لسه مفيش جرد';if($('cl').classList.contains('on'))clRender()}
 function clRow(m){const n=m.items.length,d=doneOf(m.id),p=n?Math.round(d/n*100):0;
  const tag=m.approved?'<span class="tag t-appr">اتعمد ✓</span>':m.closed?'<span class="tag t-lock">مقفول</span>':`<span class="tag ${p>=100?'t-done':p?'t-over':'t-none'}">${p>=100?'خلص':p?'شغال':'لسه'}</span>`;
- const by=IND(m)?(m.by||m.ownerName||''):'جرد المخزن';
+ const by=IND(m)?(m.by||m.ownerName||''):'رفعه '+(m.by||m.ownerName||'—')+(m.upAt?' '+ymd(new Date(m.upAt)):'');
  const when=m.closed?' · اتقفل '+ymd(new Date(m.closed)):'';
  return `<div class="cr${m.id===cur?' cur':''}"><div class="arh"><b>${IND(m)?'':'📦 '}${esc(lbl(m.id))}</b>${tag}</div>
   <small>${esc(by)}${esc(when)}${m.id===cur?' · مفتوح قدامك':''}${CLOUD&&!m.closed&&!canWrite(m)?' · للمشاهدة':''}</small>
@@ -301,20 +301,45 @@ function setMonth(k){cur=k;try{k?ls?.setItem('jard:cur',k):ls?.removeItem('jard:
  const m=months[k];if(IND(m)&&!m.closed&&canWrite(m)&&(m.cv||1)<getCat(m.kind).v)syncSession()}
 
 /* import ledger */
+/* Stock Ledger (ERPNext) → items with their latest balance, plus what was skipped and why (shown in the preview) */
 function parseLedger(rows){
- const H=rows[0].map(h=>String(h??'').trim().toLowerCase());
+ const H=(rows[0]||[]).map(h=>String(h??'').trim().toLowerCase());
  const col=n=>H.indexOf(n);
  const ci={d:col('date'),c:col('item'),n:col('item name'),g:col('item group'),w:col('warehouse'),u:col('stock uom'),b:col('balance qty')};
- if(ci.c<0||ci.b<0||ci.w<0)throw new Error('الأعمدة المطلوبة مش موجودة (Item, Warehouse, Balance Qty)');
+ const miss=[['Item',ci.c],['Warehouse',ci.w],['Balance Qty',ci.b],['Date',ci.d]].filter(x=>x[1]<0).map(x=>x[0]);
+ if(miss.length)throw new Error('الأعمدة دي مش موجودة في الملف: '+miss.join('، '));
  const s=x=>String(x??'').replace(/\s+/g,' ').trim();
- const last=new Map();let maxD='';
- for(const r of rows.slice(1)){const c=s(r[ci.c]);if(!c)continue;
-  let d=r[ci.d];d=d instanceof Date?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:s(d).slice(0,10);if(d>maxD)maxD=d;
-  const it={c,n:s(r[ci.n])||c,g:s(r[ci.g])||'بدون مجموعة',w:s(r[ci.w]),u:s(r[ci.u]),b:Math.round((+r[ci.b]||0)*1e4)/1e4};last.set(it.c+'|'+it.w,it)}
- if(!/^\d{4}-\d{2}-\d{2}$/.test(maxD))throw new Error('عمود التاريخ مش مفهوم');
- const items=[...last.values()].sort((a,b)=>a.g.localeCompare(b.g,'ar')||a.n.localeCompare(b.n,'ar'));
- return {id:maxD.slice(0,7),date:maxD,items};
+ const ymdOf=d=>d instanceof Date&&!isNaN(d)?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:(/^\d{4}-\d{2}-\d{2}/.test(s(d))?s(d).slice(0,10):'');
+ const last=new Map(),bad=[];let maxD='',read=0,noName=0,noGroup=0;
+ rows.slice(1).forEach((r,ix)=>{if(!r||!r.some(v=>s(v)))return;read++;const row=ix+2;
+  const c=s(r[ci.c]),w=s(r[ci.w]),raw=r[ci.b],d=ymdOf(r[ci.d]);
+  const why=!c?'من غير كود صنف':!w?'من غير مخزن':(raw===''||raw==null||isNaN(+raw))?'الرصيد مش رقم':!d?'التاريخ مش مفهوم':'';
+  if(why){bad.push({row,why,t:s(r[ci.n])||c});return}
+  if(d>maxD)maxD=d;
+  const it={c,n:s(r[ci.n])||c,g:s(r[ci.g])||'بدون مجموعة',w,u:ci.u<0?'':s(r[ci.u]),b:Math.round((+raw||0)*1e4)/1e4,_d:d};
+  const k=c+'|'+w,old=last.get(k);if(!old||d>=old._d)last.set(k,it)});
+ if(!last.size)throw new Error(read?'مفيش ولا سطر سليم في الملف — '+(bad[0]?.why||''):'الملف فاضي');
+ const items=[...last.values()].map(it=>{if(it.n===it.c)noName++;if(it.g==='بدون مجموعة')noGroup++;delete it._d;return it}).sort((a,b)=>a.g.localeCompare(b.g,'ar')||a.n.localeCompare(b.n,'ar'));
+ const gm=new Map();items.forEach(i=>gm.set(i.g,(gm.get(i.g)||0)+1));
+ return {id:maxD.slice(0,7),date:maxD,items,info:{read,used:read-bad.length,bad,merged:read-bad.length-items.length,noName,noGroup,groups:[...gm].sort((a,b)=>a[0].localeCompare(b[0],'ar')),whs:[...new Set(items.map(i=>i.w))]}};
 }
+/* preview before anything is saved: what goes in, what was skipped, and where it goes */
+function ipvAsk(m,fname,same){return new Promise(res=>{const I=m.info,d=new Date(m.date+'T00:00:00');
+ $('ipvP').textContent=fname+' · رصيد '+d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();
+ const k=(v,t,c)=>`<div class="kp${c?' '+c:''}"><b class="num">${v}</b><span>${t}</span></div>`;
+ $('ipvK').innerHTML=k(m.items.length,'صنف هيدخل','ok')+k(I.groups.length,'مجموعة')+k(I.whs.length,'مخزن')+k(I.bad.length,'سطر اترفض',I.bad.length?'neg':'');
+ $('ipvT').innerHTML=same?`⚠️ فيه جرد مخزن شغال للشهر ده (<b>${esc(lbl(same.id))}</b>). الرصيد الدفتري فيه هيتبدل باللي في الملف، <b>والكميات المسجّلة هتفضل زي ما هي</b>.`:'هيتعمل جرد مخزن جديد بالأصناف دي.';
+ $('ipvT').classList.toggle('warn',!!same);
+ const notes=[];if(I.merged>0)notes.push(`<span class="num">${I.merged}</span> سطر حركة قديمة لنفس الصنف — اتاخد آخر رصيد بس`);if(I.noName)notes.push(`<span class="num">${I.noName}</span> صنف من غير اسم — هيظهر بالكود`);if(I.noGroup)notes.push(`<span class="num">${I.noGroup}</span> صنف من غير مجموعة — هيتحط في "بدون مجموعة"`);
+ $('ipvN').innerHTML=notes.map(n=>'<li>'+n+'</li>').join('');$('ipvN').hidden=!notes.length;
+ $('ipvG').innerHTML=I.groups.map(([g,n])=>`<div class="ckr ipg"><span>${esc(g)}</span><em class="num">${n}</em></div>`).join('');
+ $('ipvBh').hidden=$('ipvB').hidden=!I.bad.length;
+ $('ipvB').innerHTML=I.bad.slice(0,50).map(b=>`<div class="ckr">سطر <span class="num">${b.row}</span> — ${esc(b.why)}${b.t?`<small>${esc(b.t)}</small>`:''}</div>`).join('')+(I.bad.length>50?`<div class="ckr"><small>و${I.bad.length-50} سطر كمان</small></div>`:'');
+ $('ipvGo').textContent=same?'اعتمد وحدّث الرصيد':'اعتمد الاستيراد';
+ let done=false;const fin=v=>{if(done)return;done=true;ob.disconnect();$('ipv').classList.remove('on');res(v)};
+ const ob=new MutationObserver(()=>{if(!$('ipv').classList.contains('on'))fin(false)});
+ $('ipvGo').onclick=()=>fin(true);$('ipvX').onclick=()=>fin(false);
+ $('ipv').classList.add('on');ob.observe($('ipv'),{attributes:true,attributeFilter:['class']})})}
 function upState(st,title,sub){document.querySelectorAll('.upz').forEach(z=>{z.classList.remove('busy','done','err');if(st)z.classList.add(st);z.querySelector('b').textContent=title;z.querySelector('small').textContent=sub})}
 const upReset=()=>upState('','جرد مخزن','ارفع كشف الرصيد (Stock Ledger)، وبعدها تختار مين يشتغل فيه');
 document.addEventListener('keydown',e=>{const z=e.target.closest?.('.upz');if(z&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('file').click()}});
@@ -324,18 +349,19 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
  upState('busy','جارٍ قراءة الملف…',f.name);await new Promise(r=>setTimeout(r,60));
  try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];
   const m=parseLedger(XLSX.utils.sheet_to_json(ws,{header:1,raw:true}));
-  upState('busy','لقيت '+m.items.length+' صنف…','شهر '+m.id+' · '+f.name);
+  upState('busy','لقيت '+m.items.length+' صنف…','شهر '+m.id+' · '+f.name);const info=m.info;delete m.info;
   /* a new warehouse count gets its own id (older ones keep the month as id), so a closed count never blocks a new one */
   const mo=m.id;const same=Object.values(months).find(x=>!x.kind&&String(x.date||x.id).slice(0,7)===mo&&!x.closed&&canManage(x));
-  if(same&&!(await confirmBox('فيه جرد مخزن شغال للشهر ده','هيتم استبدال الرصيد الدفتري في '+lbl(same.id)+' والجرد المسجّل هيفضل زي ما هو.','استبدل')))return upReset();
+  m.info=info;const go=await ipvAsk(m,f.name,same);delete m.info;if(!go){upReset();return toast('اتلغى — مفيش حاجة اتحفظت')}
+  m.by=meName();m.upAt=new Date().toISOString();
   m.id=same?same.id:'wh-'+newId();
   const wasThere=!!same;{const old=same;
    if(old){m.owner=old.owner;m.parts=old.parts;m.srv=old.srv;const ks=new Set(m.items.map(key));old.items.filter(i=>i.xi&&!ks.has(key(i))).forEach(i=>m.items.push(i))}
    else{if(CLOUD)m.owner=ME();m.parts=null}}
   months[m.id]=m;saveMonth(m.id);
-  logH({k:'up',x:String(m.items.length),mm:m.id});upState('done','✓ اتحمّل '+m.items.length+' صنف','شهر '+mo+' · '+f.name);if(navigator.vibrate)try{navigator.vibrate([20,40,20])}catch(_){}
+  logH({k:'up',x:String(m.items.length),bad:info.bad.length,mm:m.id});upState('done','✓ اتحمّل '+m.items.length+' صنف','شهر '+mo+' · '+f.name);if(navigator.vibrate)try{navigator.vibrate([20,40,20])}catch(_){}
   const isNew=!wasThere;await new Promise(r=>setTimeout(r,700));setMonth(m.id);setTab('inv');$('menu').classList.remove('on');$('nk').classList.remove('on');setTimeout(upReset,400);
-  await fx('open',lbl(m.id));toast('اتحمّل '+m.items.length+' صنف لشهر '+mo);
+  await fx('open',lbl(m.id));toast('اتقبل '+m.items.length+' صنف'+(info.bad.length?' · اترفض '+info.bad.length+' سطر':''));
   /* new warehouse count: pick who works in it right away */
   if(CLOUD&&isNew&&m.owner===ME())ppOpen();
  }catch(x){upState('err','الملف ده مش مقروء',x.message||'اتأكد إنه كشف Stock Ledger');setTimeout(upReset,3500)}};
@@ -414,18 +440,20 @@ function logH(ev){
  qHist(e);if(hOpen)hLocal();
 }
 const KT={add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',parts:'المشاركين'};
+/* "from 12 to 14" when the event knows the total before (older events only had the total after) */
+const prTo=e=>e.pr!=null?`من <b class="num">${fmt(+e.pr)}</b> لـ <b class="num">${fmt(+e.tot)}</b>`:`<b class="num">${fmt(+e.tot)}</b>`;
 function evText(e){
  const v=fmt(+e.v);
  switch(e.k){
-  case 'add':return `أضاف <b class="num">${esc(e.x&&e.x!==String(e.v)?e.x+' = ':'')}${v}</b> ← الإجمالي <b class="num">${fmt(+e.tot)}</b>`;
-  case 'del':return `حذف إدخال <b class="num">${esc(e.x||'')}${e.x&&e.x!==String(e.v)?' = '+v:''}</b> ← الإجمالي <b class="num">${fmt(+e.tot)}</b>`;
+  case 'add':return `أضاف <b class="num">${esc(e.x&&e.x!==String(e.v)?e.x+' = ':'')}${v}</b> ← الإجمالي ${prTo(e)}`;
+  case 'del':return `حذف إدخال <b class="num">${esc(e.x||'')}${e.x&&e.x!==String(e.v)?' = '+v:''}</b> ← الإجمالي ${prTo(e)}`;
   case 'clr':return `مسح جرد الصنف (كان <b class="num">${esc(e.x||'')}</b>)`;
   case 'wipe':return `مسح الكميات المسجّلة لـ <b class="num">${esc(e.x)}</b> صنف`;
-  case 'up':return `رفع كشف رصيد — <b>${esc(e.ml||e.m)}</b> — <b class="num">${esc(e.x)}</b> صنف`;
+  case 'up':return `رفع كشف رصيد — <b>${esc(e.ml||e.m)}</b> — <b class="num">${esc(e.x)}</b> صنف${+e.bad?` · اترفض <b class="num">${esc(e.bad)}</b> سطر`:''}`;
   case 'delsheet':return `مسح <b>${esc(e.ml||e.m)}</b> بالكامل (<b class="num">${esc(e.x)}</b> صنف)`;
   case 'close':return `قفل <b>${esc(e.ml||e.x||'')}</b>`;
   case 'approve':return `اعتمد <b>${esc(e.ml||e.x||'')}</b>`;
-  case 'zero':return `سجّل <b>رصيد صفر</b>`;
+  case 'zero':return `سجّل <b>رصيد صفر</b>${e.pr!=null?` (كان <b class="num">${fmt(+e.pr)}</b>)`:''}`;
   case 'note':return e.x?`ملاحظة: <b>${esc(e.x)}</b>`:'مسح الملاحظة';
   case 'additem':return `ضاف صنف جديد للقايمة${e.u?' — الوحدة '+esc(e.u):''}`;
   case 'newbr':return `بدأ <b>${esc(e.ml||'')}</b>`;
@@ -1053,7 +1081,7 @@ function admRender(){const st=strangers().length;
   (list.length?list.map(r=>{const p=r.n_items?Math.round(r.n_done/r.n_items*100):0;const d=r.last_entry?new Date(r.last_entry):null;
    const when=d&&!isNaN(d)?(ymd(d)===ymd(new Date())?'النهارده ':ymd(d)+' ')+d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'لسه مفيش إدخالات';
    return `<div class="ar"><div class="arh"><b>${r.kind==='br'?'فرع '+esc(r.branch||''):r.kind==='eq'?'عدة فرع '+esc(r.branch||''):'المخزن'}</b><span class="tags">${r.edited_after_close&&!r.approved_at?'<span class="tag t-edit">اتعدّل بعد القفل</span>':''}${r.approved_at?'<span class="tag t-appr">اتعمد ✓</span>':r.closed_at?'<span class="tag t-lock">مقفول · مستني اعتمادك</span>':`<span class="tag ${p>=100?'t-done':p?'t-over':'t-none'}">${p>=100?'خلص':p?'شغال':'لسه'}</span>`}</span></div>
-    <small>${esc(r.by||r.owner_name||'')}${r.kind==='wh'?' · '+(r.parts?r.parts.length+' مشارك':'كل الموظفين'):''} · آخر إدخال ${esc(when)}</small>${r.closed_at?`<small>اتقفل ${esc(ymd(new Date(r.closed_at)))}${r.approved_at?' · اتعمد '+esc(ymd(new Date(r.approved_at)))+' · هيتمسح لوحده بعد <b class="num">'+daysLeft(r.approved_at)+'</b> يوم':' · مستني اعتمادك، ومش هيتمسح لوحده'}</small>`:''}
+    <small>${r.kind==='wh'?'رفعه ':''}${esc(r.by||r.owner_name||'')}${r.kind==='wh'?' · '+(r.parts?r.parts.length+' مشارك':'كل الموظفين'):''} · آخر إدخال ${esc(when)}</small>${r.closed_at?`<small>اتقفل ${esc(ymd(new Date(r.closed_at)))}${r.approved_at?' · اتعمد '+esc(ymd(new Date(r.approved_at)))+' · هيتمسح لوحده بعد <b class="num">'+daysLeft(r.approved_at)+'</b> يوم':' · مستني اعتمادك، ومش هيتمسح لوحده'}</small>`:''}
     <div class="bar"><i style="width:${p}%"></i></div><small>اتجرد <b class="num">${r.n_done}</b> من <span class="num">${r.n_items}</span></small>
     <div class="row2"><button class="bt" data-open="${esc(r.id)}">افتح</button><button class="bt" data-xls="${esc(r.id)}">صدّر اكسيل</button></div>${r.closed_at&&!r.approved_at?`<button class="bt pri" data-approve="${esc(r.id)}" type="button">اعتمد الجرد</button>`:''}${r.closed_at?`<button class="bt dng" data-purge="${esc(r.id)}" type="button">امسحه نهائي دلوقتي</button>`:''}</div>`}).join(''):'<div class="empty">مفيش جرد لسه</div>')}
 /* deleted counts: kept on the server 60 days as a backup, then gone for good */
