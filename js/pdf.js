@@ -124,7 +124,8 @@ function title(m){const k=kindOf(m);const d=new Date(((k==='br'||k==='eq')?m.mon
 /* sections: groups (g), or locations (w) for assets */
 const secOf=m=>m.as?(i=>i.w||'بدون موقع'):(i=>i.g||'بدون قسم');
 /* o = {m, all: every item of the count, items: what to print, get: item -> {en, t} | null, names: notes ('@g|group' -> name),
-        part: one group / location / area printed on its own, tag: what the screen filter shows (no signatures then) } */
+        part: one group / location / area printed on its own, tag: what the screen filter shows (no signatures then),
+        label: added to the title only (what an employee's print code covers) } */
 function sheet(o){const m=o.m,k=kindOf(m),sec=secOf(m),wh=k==='wh',as=k==='as';
  const pos=new Map(o.all.map((it,i)=>[it,i]));const sOrd=[...new Set(o.all.map(sec))];
  const its=[...o.items].sort((a,b)=>sOrd.indexOf(sec(a))-sOrd.indexOf(sec(b))||(pos.get(a)??0)-(pos.get(b)??0));
@@ -137,7 +138,7 @@ function sheet(o){const m=o.m,k=kindOf(m),sec=secOf(m),wh=k==='wh',as=k==='as';
  const by=p=>({l:'مسئول '+p,name:wh?(o.names?.['@g|'+p]||''):''});
  const sign=o.tag?null:k==='br'||k==='eq'?(o.part?null:(k==='eq'?SIGN_EQ:SIGN_BR).map(l=>({l,name:''})))
   :[...(o.part?[o.part]:groups.map(G=>G.g)).map(by),{l:'المحاسب',name:''}];
- const now=new Date();const extra=o.part||o.tag||'';
+ const now=new Date();const extra=o.part||o.tag||o.label||'';
  return {title:title(m)+(extra?' — '+extra:''),tag:'',sub:(k==='br'||k==='eq')?'الموظف: '+(m.by||'—'):'تاريخ الجرد: '+(m.date?lr(m.date):'—'),info:'',
   cols:wh?COLS_WH:as?COLS_AS:COLS_BR,groups,sign,foot:'اتطبع '+lr(ymd(now)+' '+now.toTimeString().slice(0,5))}}
 

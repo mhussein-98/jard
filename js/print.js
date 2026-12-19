@@ -35,7 +35,7 @@ function load(p){const d=p.data||{};const m={...d,kind:p.kind==='br'||p.kind==='
  const items=(d.items||[]).map(i=>({...i,w:i.w??w}));
  for(const x of p.extra||[]){const it={...x,w:x.w??w};if(!items.some(i=>key(i)===key(it)))items.push(it)}
  const C={};for(const e of p.entries||[]){(C[e.k]=C[e.k]||[]).push(e)}
- return {m,k:JardPDF.kindOf(m),items,C,names:p.names||{},exp:p.expires_at?new Date(p.expires_at):null}}
+ return {m,k:JardPDF.kindOf(m),items,C,names:p.names||{},scope:p.scope||null,exp:p.expires_at?new Date(p.expires_at):null}}
 
 /* the parts you can print on their own */
 function parts(){const k=S.k;
@@ -48,14 +48,14 @@ function page(){const P=parts(),k=S.k,unit=k==='as'?'أصل':'صنف';
  const pt=k==='br'?['أو مكان واحد','من غير إمضاءات']:k==='wh'?['أو جروب واحد','وفي آخره إمضاء مسئول الجروب والمحاسب']:['أو موقع واحد','وفي آخره إمضاء مسئول الموقع والمحاسب'];
  const sub=k==='br'||k==='eq'?'الموظف: '+(S.m.by||'—'):'تاريخ الجرد: '+(S.m.date||'—');
  show(`<div class="hd"><img src="icons/icon.svg" alt=""><div><h1>${esc(JardPDF.title(S.m))}</h1><p class="sub">${esc(sub)}</p></div></div>
- <div class="card"><button class="bt pri" data-p="" type="button"><span>اطبع الجرد كله<small>${S.items.length} ${unit}، وخانات الإمضاء في الآخر</small></span><em>PDF</em></button></div>
- ${P.length?`<div class="card"><h2>${pt[0]}</h2><p class="muted">${pt[1]}</p><div class="grid">${P.map(([a,n])=>`<button class="bt" data-p="${esc(a)}" type="button"><span>${esc(a)}</span><em>${n} ${unit}</em></button>`).join('')}</div></div>`:''}
+ <div class="card"><button class="bt pri" data-p="" type="button"><span>${S.scope?'اطبع الكل':'اطبع الجرد كله'}<small>${S.scope?esc(S.scope.join('، '))+' · ':''}${S.items.length} ${unit}، وخانات الإمضاء في الآخر</small></span><em>PDF</em></button></div>
+ ${P.length>1?`<div class="card"><h2>${pt[0]}</h2><p class="muted">${pt[1]}</p><div class="grid">${P.map(([a,n])=>`<button class="bt" data-p="${esc(a)}" type="button"><span>${esc(a)}</span><em>${n} ${unit}</em></button>`).join('')}</div></div>`:''}
  <p class="ft">الملف بيتفتح في صفحة جديدة، اطبعه من هناك (Ctrl + P).${S.exp?' · الكود شغال لحد '+esc(S.exp.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})):''} · <a href="#" id="other">كود تاني</a></p>`);
  $('other').onclick=e=>{e.preventDefault();location.hash=''};
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go(b.dataset.p,b))}
 
 function data(part){
- return JardPDF.sheet({m:S.m,all:S.items,items:part?S.items.filter(i=>inPart(part,i)):S.items,names:S.names,part,
+ return JardPDF.sheet({m:S.m,all:S.items,items:part?S.items.filter(i=>inPart(part,i)):S.items,names:S.names,part,label:S.scope?S.scope.join('، '):'',
   get:it=>{const en=S.C[key(it)];if(!en||!en.length)return null;const t=en.reduce((s,e)=>s+(e.z?0:+e.v||0),0);return {en,t:Math.abs(t)<EPS?0:t}}})}
 
 async function go(part,b){

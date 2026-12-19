@@ -533,8 +533,9 @@ async function pdfGo(filtered){const m=months[cur];if(!m)return;$('pdfD').classL
 $('pdfB').onclick=()=>{const m=months[cur];if(!m)return toast('ابدأ جرد الأول');
  const fl=fltLabel();$('pdfFs').textContent=fl?fl+' · '+view.length+' صنف — من غير إمضاءات':'مفيش فلتر دلوقتي — اختار من شاشة الجرد الأول';$('pdfF').disabled=!fl;
  const n=itemsOf(cur).length;$('pdfAs').textContent=n+(m.as?' أصل':' صنف')+'، والفاضي ليه خانة تتكتب بالإيد، وخانات الإمضاء في الآخر'+(n<m.items.length?' (اللي متوزع عليك بس)':'');
- /* the code opens the whole count: for the warehouse and assets only the admin and supervisors make one */
- $('pdfL').hidden=!onSrv(cur)||!(IND(m)||canWh());$('pdfD').classList.add('on')};
+ /* everyone who has the count can make a code; in a count split by groups / locations an employee's code opens only what is
+    assigned to them (the server decides that), so with nothing assigned there's no button */
+ $('pdfL').hidden=!onSrv(cur)||(grpLimited(m)&&!myGroups(cur).size);$('pdfD').classList.add('on')};
 /* print code: opens this count on any computer (the branch, the warehouse office), no account, read only, one hour */
 $('pdfL').onclick=async()=>{const m=months[cur];if(!onSrv(cur))return;if(!navigator.onLine)return toast('محتاج نت عشان تعمل الرابط');
  const b=$('pdfL');b.disabled=true;
@@ -544,7 +545,7 @@ $('pdfL').onclick=async()=>{const m=months[cur];if(!onSrv(cur))return;if(!naviga
   const url=base+'#'+tk;const until=new Date(r.expires_at).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
   $('plT').textContent='شغال لحد '+until+' بس (ساعة من وقت ما اتعمل)، وبيفتح الجرد ده بس للطباعة.';
   $('pdfD').classList.remove('on');
-  $('plS').textContent=lbl(cur);
+  $('plS').textContent=lbl(cur)+(r.scope?.length?' — بيفتح: '+r.scope.join('، ')+' بس':'');
   $('plC').textContent=code;$('plU').textContent=base.replace(/^https?:\/\//,'').replace(/\/$/,'');
   $('plSh').onclick=async()=>{const txt=lbl(cur)+' — للطباعة. الكود: '+code+' (شغال لحد '+until+')';
    const mob=navigator.userAgentData?.mobile??/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
