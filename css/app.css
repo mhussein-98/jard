@@ -532,3 +532,8 @@ body.cloud:not(.canwh) #nk .upz,body.cloud:not(.canwh) #nkAs{display:none}
 .rspr span{font-size:14px;font-weight:700;overflow-wrap:anywhere}
 .rspr .srch{margin:0;height:42px}
 .rspr .srch:disabled{opacity:.7}
+
+/* mine / all switch (admin and supervisor in a count by groups) */
+.seg.mine{grid-template-columns:1fr 1fr;margin:8px 12px 0}
+body[data-tab="rep"] #mineK,body[data-tab="more"] #mineK{display:none}
+.seg.mine .num{opacity:.75;font-size:12px;margin-inline-start:4px}

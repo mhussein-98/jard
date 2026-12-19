@@ -53,6 +53,18 @@ const grpLimited=m=>!!m&&!!m.grp&&!isMgr(m);
 function itemsOf(id){const m=months[id];if(!m)return [];if(!grpLimited(m))return m.items;
  const c=itMemo[id];if(c&&c.list===m.items&&c.v===ASGV)return c.out;const g=myGroups(id);const out=m.items.filter(i=>g.has(unitOf(i)));itMemo[id]={list:m.items,v:ASGV,out};return out}
 const items=()=>itemsOf(cur);
+/* the admin or supervisor of a count by groups/locations: "الجرد" and "المراجعة" start with what they gave themselves, with a switch to see all.
+   Reports, the assignment screen, closing and export still use everything */
+let MINE=true;try{MINE=sessionStorage.getItem('jard:mine')!=='0'}catch(e){}
+const mineMode=m=>!!m&&!!m.grp&&CLOUD&&isMgr(m);
+function vItems(){const m=months[cur];if(!mineMode(m)||!MINE)return items();const g=myGroups(cur);return m.items.filter(i=>g.has(unitOf(i)))}
+function mineBar(){const m=months[cur],on=mineMode(m);$('mineK').hidden=!on;if(!on)return;const g=myGroups(cur);const n=m.items.filter(i=>g.has(unitOf(i))).length;
+ $('mineK').innerHTML=`<button type="button" role="radio" data-mine="1" aria-checked="${MINE}">اللي عليّا <span class="num">${n}</span></button><button type="button" role="radio" data-mine="0" aria-checked="${!MINE}">الكل <span class="num">${m.items.length}</span></button>`}
+const mineEmpty=()=>`<div class="up"><b>مفيش حاجة متوزعة عليك</b><p>انت بتشوف اللي متوزع عليك بس. وزّع على نفسك ${UW(months[cur]).one} أو أكتر عشان تجرده، أو اعرض الكل.</p><div class="row2"><button class="bt pri" data-mgo="dist" type="button">وزّع</button><button class="bt" data-mgo="all" type="button">اعرض الكل</button></div></div>`;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mine],[data-mgo]');if(!b)return;
+ if(b.dataset.mgo==='dist')return distOpen();
+ MINE=b.dataset.mgo==='all'?false:b.dataset.mine==='1';try{sessionStorage.setItem('jard:mine',MINE?'1':'0')}catch(e){}
+ fG='';fQ='';$('q').value='';filters();render();window.scrollTo({top:0})});
 /* br = branch count, eq = equipment count: both are one person's count of actual quantities only. wh (no kind on the phone) = warehouse */
 const IND=m=>!!m&&(m.kind==='br'||m.kind==='eq');
 const isBr=()=>IND(months[cur]);
@@ -140,7 +152,7 @@ function head(){
 }
 const stTxt=m=>m.approved?' · اتعمد ✓':m.closed?' · مقفول':canWrite(m)?'':' · للمشاهدة بس';
 function filters(){
- const all=items();
+ const all=vItems();
  const whs=[...new Set(all.map(i=>i.w))];
  if(!whs.includes(fWh))fWh=whs[0]||'';
  $('wh').innerHTML=whs.map(w=>`<option${w===fWh?' selected':''}>${esc(w)}</option>`).join('');
@@ -157,12 +169,13 @@ function stChips(base){
 }
 function render(){renderList();tabsRefresh()}
 function renderList(){
- const all=items();
+ const all=vItems();mineBar();
  const tot={done:0,ok:0,short:0,over:0,zero:0,cnt:0};all.forEach(i=>{const s=status(i);if(s!=='none'){tot.cnt++;if(s!=='done')tot[s]++}});
  $('pDone').textContent=tot.cnt;$('pAll').textContent=all.length;$('pSt').textContent=!tot.cnt?'':isBr()?(tot.zero?`رصيد صفر ${tot.zero}`:''):`عجز ${tot.short} · زيادة ${tot.over} · مطابق ${tot.ok}`;
  tot.done=tot.cnt;
  $('pBar').style.width=(all.length?tot.done/all.length*100:0)+'%';
  if(!cur){$('list').innerHTML=`<div class="up"><b>ابدأ جرد جديد</b><p>دوس تحت وابدأ. لما تخلص اقفله من "التقارير" تحت، وبعدها تلاقيه في قائمة الجرود (دوس على العنوان فوق) تعدّل فيه أو تصدّره اكسيل.</p><button class="tile newbr big2" data-newbr="1"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/></svg></span><span style="flex:1">جرد جديد<small class="notwh">جرد فرع أو جرد عدة</small><small class="whonly">جرد فرع، أو عدة، أو مخزن من كشف الرصيد</small></span></button></div>`;return}
+ if(cur&&mineMode(months[cur])&&MINE&&!all.length){$('list').innerHTML=mineEmpty();$('st').innerHTML='';return}
  const pool=all.filter(i=>i.w===fWh&&(!fG||i.g===fG));
  const mm=months[cur];const free=mm?.grp&&isMgr(mm)&&!mm.approved?[...new Set(mm.items.map(unitOf))].filter(g=>!asgOf(cur).has(g)).length:0;
  $('dgn').hidden=!free;if(free)$('dgnT').textContent=free+' '+UW(mm).one+' '+UW(mm).free+' — '+UW(mm).cl+' على الموظفين';
@@ -188,13 +201,13 @@ $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.datas
 const hasC=it=>!!counts[key(it)]?.entries?.length;
 const isZero=it=>hasC(it)&&Math.abs(counts[key(it)].total)<EPS;
 /* review groups, worked out from the live counts every time */
-function revGroups(){const all=items();const br=isBr();
+function revGroups(){const all=vItems();const br=isBr();
  return [
   {k:'none',t:'لسه متجردتش',d:'مفيش أي كمية متسجّلة عليها',l:all.filter(i=>!hasC(i))},
   {k:'zero',t:br?'رصيد صفر':'اتجردت بصفر',d:'اتسجّل عليها رصيد صفر',l:all.filter(isZero)},
   {k:'chk',t:br?'محتاجة مراجعة':'فيها فرق عن الرصيد',d:br?'الإجمالي طالع بالسالب':'عجز أو زيادة عن الرصيد الدفتري',l:br?all.filter(i=>hasC(i)&&counts[key(i)].total<-EPS):all.filter(i=>['short','over'].includes(status(i)))},
   {k:'note',t:'عليها ملاحظات',d:'',l:all.filter(i=>notes[key(i)])}]}
-function tabsRefresh(){const m=months[cur];const left=m&&!m.approved?items().filter(i=>!hasC(i)).length:0;
+function tabsRefresh(){const m=months[cur];const left=m&&!m.approved?vItems().filter(i=>!hasC(i)).length:0;
  $('revN').hidden=!left;$('revN').textContent=left>999?'999+':left;
  if(TAB==='rev')revRender();else if(TAB==='rep')repRender()}
 const noCount=w=>`<div class="up"><b>مفيش جرد مفتوح</b><p>${w}</p><button class="tile newbr big2" data-newbr="1" type="button" style="justify-content:center">+ جرد جديد</button></div>`;
@@ -204,6 +217,7 @@ function revRow(it,k){const c=counts[key(it)];const s=status(it);const nt=notes[
  const d=k==='chk'&&!isBr()?`<small class="${s==='short'?'neg':'pos'}">${s==='short'?'عجز':'زيادة'} <span class="num">${fmt(Math.abs(c.total-it.b))}</span></small>`:'';
  return `<button class="rv" data-rk="${esc(key(it))}" type="button"><span class="nm">${esc(it.n)}<span class="meta">${esc([codeTxt(it),it.u,it.g].filter(Boolean).join(' · '))}</span>${k==='note'&&nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}</span><span class="cv t-${s}">${v}${d}</span></button>`}
 function revRender(){if(!cur){$('revB').innerHTML=noCount('ابدأ جرد عشان تراجعه هنا');return}
+ if(mineMode(months[cur])&&MINE&&!vItems().length){$('revB').innerHTML=`<h2 class="vh">المراجعة<small>${esc(lbl(cur))}</small></h2>`+mineEmpty();return}
  const G=revGroups();if(revOpen==null)revOpen=new Set([G.find(g=>g.l.length)?.k||'none']);
  $('revB').innerHTML=`<h2 class="vh">المراجعة<small>${esc(lbl(cur))}</small></h2><div class="rsum">${G.map(g=>`<button class="rs${g.l.length?'':' z'}" data-rj="${g.k}" type="button"><b class="num">${g.l.length}</b><span>${g.t}</span></button>`).join('')}</div>`+
   G.map(g=>`<details class="rg" data-g="${g.k}"${revOpen.has(g.k)&&g.l.length?' open':''}><summary><b>${g.t}</b><em class="num">${g.l.length}</em>${g.d?`<small>${g.d}</small>`:''}</summary>${g.l.length?g.l.map(it=>revRow(it,g.k)).join(''):'<div class="empty">مفيش — تمام ✓</div>'}</details>`).join('')}
@@ -260,7 +274,7 @@ let srList=[];
 function srRender(){
  const q=$('sq').value;const box=$('sr');
  if(!q.trim()){box.className='sr';box.innerHTML='';srList=[];return}
- srList=search(items().filter(i=>i.w===fWh),q,8);
+ srList=search(vItems().filter(i=>i.w===fWh),q,8);
  box.className='sr on';
  box.innerHTML=srList.length?srList.map((it,i)=>{const s=status(it);return `<button data-r="${i}" class="${key(it)===openKey?'cur':''}"><span><b>${esc(it.n)}</b><small>${esc(codeTxt(it))} · ${esc(it.u)} · ${esc(it.g)}</small></span><span class="tag t-${s}">${SL[s]}</span></button>`}).join(''):'<div class="no">مفيش صنف بالاسم ده</div>';
  box.innerHTML+=`<button class="addit" data-add="sheet">+ ضيف "${esc(q.trim())}" كصنف جديد</button>`;
@@ -1054,7 +1068,7 @@ function sync(){if(!CLOUD||!CL.signedIn()||!navigator.onLine){qUI();return Promi
   for(const m of Object.values(months))if(shouldPull(m)&&await pullSheetData(m.id))ch=true;
   {const m0=months[cur];if(IND(m0)&&!m0.closed&&canWrite(m0)&&(m0.cv||1)<getCat(m0.kind).v){if(ch){subscribe();ch=false}syncSession()}}
   badNote(await CL.flush());CL.put('jard:last',new Date().toISOString());
-  if(ch){if(cur&&months[cur]?.grp)roApply();if(!cur||!months[cur]){cur=latest();try{cur?ls?.setItem('jard:cur',cur):ls?.removeItem('jard:cur')}catch(e){}}head();filters();monthSel();subscribe();if(hOpen)hLocal()}
+  if(ch){if(cur&&months[cur]?.grp){roApply();filters()}if(!cur||!months[cur]){cur=latest();try{cur?ls?.setItem('jard:cur',cur):ls?.removeItem('jard:cur')}catch(e){}}head();filters();monthSel();subscribe();if(hOpen)hLocal()}
   migrateCheck();whNotice();
  }catch(e){if(e.net)netDown=true;else console.warn('sync',e)}finally{syncing=null;qUI()}})();
  return syncing}
@@ -1200,7 +1214,7 @@ $('dgeGo').onclick=()=>{const m=months[cur];if(!m||!dgG)return;const g=dgG,me=ME
  for(const [u,a] of [...add.map(u=>[u,true]),...rm.map(u=>[u,false])]){const o=rows.find(x=>x.g===g&&x.u===u);const v={g,u,a,by:me,t:now};if(o)Object.assign(o,v);else rows.push(v);
   CL.enqueue({key:'a:'+cur+'|'+g+'|'+u,table:'assign',mode:'upsert',conflict:'sheet_id,g,user_id',row:{sheet_id:cur,g,user_id:u,active:a}})}
  asgSave(cur);kick();logH({k:'asg',x:g,add:add.map(nmOf),rm:rm.map(nmOf)});
- $('dge').classList.remove('on');distRender();render();toast(want.size?'اتوزع على '+want.size+' موظف':'ال'+UW(m).one+' بقى مقفول')};
+ $('dge').classList.remove('on');distRender();filters();render();toast(want.size?'اتوزع على '+want.size+' موظف':'ال'+UW(m).one+' بقى مقفول')};
 $('dgeX').onclick=()=>$('dge').classList.remove('on');
 $('dgL').onclick=e=>{const b=e.target.closest('[data-dge]');if(b)dgeOpen(b.dataset.dge)};
 $('dgK').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;dgTab=b.dataset.k;distRender()};
