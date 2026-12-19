@@ -529,7 +529,7 @@ function pdfData(m,filtered){const d=new Date(m.month+'-01T00:00:00');const mo=M
  const done=its.filter(hasC).length;const tag=filtered?(fltLabel()||'اللي متفلتر'):'';
  const now=new Date();
  return {title:(m.kind==='eq'?'جرد عدة فرع ':'جرد فرع ')+m.branch+' — '+mo+(tag?' — '+tag:''),tag:'',
-  sub:'الموظف: '+(m.by||'—')+'   ·   '+its.length+' صنف   ·   اتجرد '+done+'   ·   فاضل '+(its.length-done),
+  sub:'الموظف: '+(m.by||'—'),
   info:'',
   groups,sign:filtered?null:SIGN.map(([l,k])=>({l,name:m.kind==='br'&&k?(notes['@r|'+k]||''):''})),
   foot:'اتطبع '+ymd(now)+' '+now.toTimeString().slice(0,5)}}

@@ -3,13 +3,14 @@
 (function(){
 const PW=1654,PH=2339,M=96;            /* A4 at 200 dpi, margin ~12 mm */
 const FONT='"IBM Plex Sans Arabic", system-ui, sans-serif';
-const INK='#111',MUTE='#666',LINE='#bbb',SOFT='#f0f0f0';
+const INK='#111',MUTE='#666',LINE='#8c8c8c',SOFT='#f0f0f0';
 /* columns right to left: # · code · item · unit · what was entered · total */
 const COLS=[['م',64],['الكود',140],['الصنف',540],['الوحدة',220],['الجرد الفعلي',320],['الإجمالي',178]];
 const RH=60,GH=54,HH=58;
 
-function newPage(){const c=document.createElement('canvas');c.width=PW;c.height=PH;c.dir='rtl';const x=c.getContext('2d');
- x.fillStyle='#fff';x.fillRect(0,0,PW,PH);try{x.direction='rtl'}catch(e){}x.textBaseline='middle';return {c,x}}
+const SC=.75;   /* page image at 150 dpi: plenty for printed text, and a much smaller file */
+function newPage(){const c=document.createElement('canvas');c.width=Math.round(PW*SC);c.height=Math.round(PH*SC);c.dir='rtl';const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.scale(SC,SC);try{x.direction='rtl'}catch(e){}x.textBaseline='middle';return {c,x}}
 const f=(x,w,s)=>{x.font=`${w} ${s}px ${FONT}`};
 function fit(x,t,w){t=String(t??'');if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'}
 function wrap2(x,t,w){t=String(t??'');if(x.measureText(t).width<=w)return [t];const ws=t.split(' ');let a='';let i=0;
@@ -28,7 +29,7 @@ async function build(d){
  try{await Promise.all(['400','700'].map(w=>document.fonts.load(`${w} 30px "IBM Plex Sans Arabic"`,'جرد')))}catch(e){}
  const pages=[];let P,y;
  const colX=[];{let r=PW-M;for(const [,w] of COLS){colX.push([r,r-w]);r-=w}}
- const head=(x,y0)=>{x.fillStyle=SOFT;x.fillRect(M,y0,PW-2*M,HH);x.fillStyle=INK;f(x,700,25);
+ const head=(x,y0)=>{x.fillStyle=INK;f(x,700,25);
   COLS.forEach(([t],i)=>txt(x,t,(colX[i][0]+colX[i][1])/2,y0+HH/2,'center'));hline(x,y0+HH,INK,2);return y0+HH};
  const start=first=>{P=newPage();pages.push(P);const x=P.x;y=M;
   if(first){x.fillStyle=INK;f(x,700,46);txt(x,d.title,PW-M,y+28);y+=70;
@@ -41,7 +42,7 @@ async function build(d){
  start(true);let no=0;
  for(const G of d.groups){
   if(y+GH+RH>bottom)start(false);
-  {const x=P.x;x.fillStyle='#e2e2e2';x.fillRect(M,y,PW-2*M,GH);x.fillStyle=INK;f(x,700,27);txt(x,fit(x,G.g,PW-2*M-30),PW-M-16,y+GH/2);y+=GH}
+  {const x=P.x;x.fillStyle=INK;f(x,700,28);txt(x,fit(x,G.g,PW-2*M-30),PW-M-8,y+GH/2+4);hline(x,y+GH,INK,2);y+=GH}
   for(const r of G.rows){no++;const x=P.x;f(x,400,27);
    const nm=wrap2(x,r.n,COLS[2][1]-24);f(x,400,25);const ex=r.ex?wrapEx(x,r.ex,COLS[4][1]-24):[];f(x,400,27);const h=nm.length>1||ex.length>1?RH+30:RH;
    if(y+h>bottom){start(false)}
@@ -54,7 +55,7 @@ async function build(d){
    if(ex.length){X.fillStyle=INK;f(X,400,25);if(ex.length>1){ltr(X,ex[0],ex4,cy-15);ltr(X,ex[1],ex4,cy+15)}else ltr(X,ex[0],ex4,cy)}
    if(r.v!==''){X.fillStyle=INK;f(X,700,30);txt(X,r.v,tx,cy,'center')}
    /* row lines and column lines */
-   X.strokeStyle=LINE;X.lineWidth=1.2;X.beginPath();X.moveTo(M,y+h);X.lineTo(PW-M,y+h);
+   X.strokeStyle=LINE;X.lineWidth=2;X.beginPath();X.moveTo(M,y+h);X.lineTo(PW-M,y+h);
    for(const [r0] of colX.slice(1)){X.moveTo(r0,y);X.lineTo(r0,y+h)}X.stroke();
    y+=h}}
  /* signatures at the very end */
@@ -64,7 +65,7 @@ async function build(d){
   const x=P.x;y+=50;x.fillStyle=INK;f(x,700,32);txt(x,'الإمضاءات',PW-M,y);y+=40;
   d.sign.forEach((s,i)=>{const col=i%3,row=Math.floor(i/3);const r=PW-M-col*(bw+30),t=y+row*(bh+30);
    x.strokeStyle=INK;x.lineWidth=2;x.strokeRect(r-bw,t,bw,bh);
-   x.fillStyle=SOFT;x.fillRect(r-bw+2,t+2,bw-4,56);x.fillStyle=INK;f(x,700,27);txt(x,s.l,r-bw/2,t+30,'center');
+   x.fillStyle=INK;f(x,700,27);txt(x,s.l,r-bw/2,t+30,'center');x.lineWidth=1.5;x.beginPath();x.moveTo(r-bw,t+58);x.lineTo(r,t+58);x.stroke();
    f(x,400,23);x.fillStyle=MUTE;txt(x,'الاسم:',r-18,t+100);
    if(s.name){x.fillStyle=INK;f(x,700,24);txt(x,fit(x,s.name,bw-130),r-110,t+100)}
    else{x.strokeStyle=LINE;x.lineWidth=1.5;x.beginPath();x.moveTo(r-110,t+114);x.lineTo(r-bw+24,t+114);x.stroke()}
@@ -80,10 +81,12 @@ async function build(d){
 const enc=new TextEncoder();
 async function deflate(u8){const s=new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'));return new Uint8Array(await new Response(s).arrayBuffer())}
 async function pageImage(c){
- if(typeof CompressionStream==='function'){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;const g=new Uint8Array(c.width*c.height);
-  for(let i=0,j=0;j<g.length;i+=4,j++)g[j]=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000|0;
-  return {dict:`/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode`,data:await deflate(g)}}
- const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));return {dict:`/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`,data:new Uint8Array(await b.arrayBuffer())}}
+ if(typeof CompressionStream==='function'){const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data;
+  /* few gray levels packed in a byte: text stays smooth enough to print, and the file is small */
+  const B=2,L=(1<<B)-1,per=8/B,rb=Math.ceil(W/per);const g=new Uint8Array(rb*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;const v=Math.round((d[i]*299+d[i+1]*587+d[i+2]*114)/1000/255*L);g[y*rb+Math.floor(x/per)]|=v<<(8-B*(x%per+1))}
+  return {dict:`/ColorSpace /DeviceGray /BitsPerComponent ${B} /Filter /FlateDecode`,data:await deflate(g)}}
+ const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));return {dict:`/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`,data:new Uint8Array(await b.arrayBuffer())}}
 async function toPdf(canvases,title){
  const parts=[];let len=0;const off=[];const push=x=>{const u=typeof x==='string'?enc.encode(x):x;parts.push(u);len+=u.length};
  const obj=(n,body)=>{off[n]=len;push(`${n} 0 obj\n`);for(const b of body)push(b);push(`\nendobj\n`)};
