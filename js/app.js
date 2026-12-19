@@ -511,6 +511,34 @@ function saveFile(name,blob){
  try{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';a.style.display='none';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return true}
  catch(e){return false}}
+/* PDF for printing / sending (branch and equipment counts): the whole count with signatures, or what is filtered on screen */
+const SIGN=[['شيف المطبخ','k'],['شيف الشواية','g'],['مسئول التيك اوي','t'],['مسئول الصالة','h'],['المحاسب','']];
+function fltLabel(){const p=[];if(hasAreas()&&fA)p.push(fA==='-'?'من غير تصنيف':fA);if(fG)p.push(fG);
+ const st={none:'لم يُجرد',done:'اتجرد',zero:'رصيد صفر',short:'عجز',over:'زيادة',ok:'مطابق'}[fS];if(st)p.push(st);if(fQ.trim())p.push('بحث: '+fQ.trim());return p.join(' · ')}
+function pdfData(m,filtered){const d=new Date(m.month+'-01T00:00:00');const mo=MON[d.getMonth()]+' '+d.getFullYear();
+ let its=filtered?[...view]:[...m.items];const gOrd=[...new Set(m.items.map(i=>i.g))];its.sort((a,b)=>gOrd.indexOf(a.g)-gOrd.indexOf(b.g)||(a.o||0)-(b.o||0));
+ const groups=[];for(const it of its){let G=groups[groups.length-1];if(!G||G.g!==(it.g||'بدون قسم')){G={g:it.g||'بدون قسم',rows:[]};groups.push(G)}
+  const c=counts[key(it)];const has=c?.entries?.length;const zero=has&&Math.abs(c.total)<EPS;
+  G.rows.push({c:String(it.c).startsWith('x-')?'':it.c,n:it.n,u:it.u||'',v:has?fmt(c.total).replace('\u200E',''):'',ex:has&&c.entries.length>1?exprOf(c.entries):'',note:[zero?'رصيد صفر':'',notes[key(it)]||''].filter(Boolean).join(' — ')})}
+ const done=its.filter(hasC).length;const tag=filtered?(fltLabel()||'اللي متفلتر'):'';
+ const now=new Date();
+ return {title:(m.kind==='eq'?'جرد عدة فرع ':'جرد فرع ')+m.branch+' — '+mo+(tag?' — '+tag:''),tag:'',
+  sub:'الموظف: '+(m.by||'—')+'   ·   '+its.length+' صنف   ·   اتجرد '+done+'   ·   فاضل '+(its.length-done),
+  info:'',
+  groups,sign:filtered?null:SIGN.map(([l,k])=>({l,name:m.kind==='br'&&k?(notes['@r|'+k]||''):''})),
+  foot:'اتطبع '+ymd(now)+' '+now.toTimeString().slice(0,5)}}
+async function pdfGo(filtered){const m=months[cur];if(!IND(m))return;$('pdfD').classList.remove('on');
+ if(filtered&&!view.length)return toast('مفيش أصناف بالفلتر ده');
+ const name=(fname().replace(/\.xlsx$/,'')+(filtered?'_'+(fltLabel()||'مفلتر'):'')).replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,'_')+'.pdf';
+ toast('بيجهّز الـ PDF…',8000);
+ try{const blob=await JardPDF.make(pdfData(m,filtered));const file=new File([blob],name,{type:'application/pdf'});
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:name});toast('✓ جاهز');return}catch(e){if(e?.name==='AbortError')return}}
+  if(saveFile(name,blob))toast('✓ اتنزّل: '+name);else toast('التنزيل مش متاح هنا')}
+ catch(e){console.error(e);toast('معرفتش أعمل الـ PDF — جرّب تاني')}}
+$('pdfB').onclick=()=>{const m=months[cur];if(!IND(m))return toast('ابدأ جرد الأول');
+ const fl=fltLabel();$('pdfFs').textContent=fl?fl+' · '+view.length+' صنف — من غير إمضاءات':'مفيش فلتر دلوقتي — اختار من شاشة الجرد الأول';$('pdfF').disabled=!fl;
+ $('pdfAs').textContent=m.items.length+' صنف، والفاضي ليه خانة تتكتب بالإيد، وخانات الإمضاء في الآخر';$('pdfD').classList.add('on')};
+$('pdfA').onclick=()=>pdfGo(false);$('pdfF').onclick=()=>pdfGo(true);$('pdfX').onclick=()=>$('pdfD').classList.remove('on');
 const expUI=(st,a,b)=>{const x=$('exp');x.classList.remove('busy','done');if(st)x.classList.add(st);$('expT').textContent=a;$('expS').textContent=b};
 $('exp').onclick=async()=>{if(!months[cur])return toast('ابدأ جرد الأول، وبعدين صدّر');expUI('busy','بيجهّز الملف…',fname());await new Promise(r=>setTimeout(r,80));
  try{const r=await expRun();if(r==='copy')return;expUI('done','✓ جاهز',fname());await new Promise(r=>setTimeout(r,700))}finally{setTimeout(()=>expUI('','تصدير اكسيل',isBr()?'بنفس شكل شيت الفرع':'الجرد والفروق كلها'),300)}};
@@ -975,7 +1003,7 @@ function ownApply(){isOwnerF=isAdmin();const b=document.body.classList;b.toggle(
  b.toggle('cloud',CLOUD);b.toggle('canwh',!CLOUD||canWh());b.toggle('isadm',CLOUD&&isAdmin());acInfo()}
 const roMsg=()=>{const m=months[cur];if(!m)return 'ابدأ جرد الأول';if(m.approved)return 'الجرد ده اتعمد — للمشاهدة والتصدير بس';if(IND(m))return 'ده جرد '+(m.by||m.ownerName||'موظف تاني')+' — للمشاهدة بس';return 'انت مش من المشاركين في جرد المخزن ده'};
 function roApply(){const m=months[cur];const ro=!!m&&!canWrite(m);document.body.classList.toggle('ro',ro);document.body.classList.toggle('canman',!!m&&canManage(m));
- $('roNote').textContent=ro?roMsg():'';$('closeB').hidden=!(m&&!m.closed&&canManage(m));$('exp').hidden=!(m&&(m.closed||isAdmin()));
+ $('roNote').textContent=ro?roMsg():'';$('closeB').hidden=!(m&&!m.closed&&canManage(m));$('exp').hidden=!(m&&(m.closed||isAdmin()));$('pdfB').hidden=!IND(m);
  $('delSheet').hidden=!m||(CLOUD&&m.closed&&canManage(m)&&!isAdmin());$('ppB').hidden=!(CLOUD&&m&&!IND(m)&&m.owner&&canManage(m));
  if(m&&!IND(m)){$('ppBt').textContent=m.grp?'توزيع '+UW(m).many:'المشاركين في جرد المخزن';$('ppBs').textContent=m.grp?'مين يجرد كل '+UW(m).one:'مين يقدر يشوف الجرد ده ويسجّل فيه'}}
 const ROLES={pending:'مش مفعّل',counter:'موظف',super:'مشرف',admin:'أدمن'};
