@@ -1,11 +1,13 @@
-/* PDF for printing a branch / equipment count, drawn page by page on a canvas (so Arabic shapes right)
-   and wrapped in a small PDF of page images. No outside library. */
+/* PDF for printing a count (branch, equipment, warehouse, assets), drawn page by page on a canvas (so Arabic shapes right)
+   and wrapped in a small PDF of page images. No outside library. Used by the app and by the print page (print.html). */
 (function(){
 const PW=1654,PH=2339,M=96;            /* A4 at 200 dpi, margin ~12 mm */
 const FONT='"IBM Plex Sans Arabic", system-ui, sans-serif';
 const INK='#111',MUTE='#666',LINE='#8c8c8c',SOFT='#f0f0f0';
-/* columns right to left: # · code · item · unit · what was entered · total */
-const COLS=[['م',64],['الكود',140],['الصنف',540],['الوحدة',220],['الجرد الفعلي',320],['الإجمالي',178]];
+/* columns right to left: [title, width, what goes in it]; each set adds up to the page width between the margins (1462) */
+const COLS_BR=[['م',64,'no'],['الكود',140,'c'],['الصنف',540,'n'],['الوحدة',220,'u'],['الجرد الفعلي',320,'ex'],['الإجمالي',178,'v']];
+const COLS_WH=[['م',64,'no'],['الكود',130,'c'],['الصنف',380,'n'],['الوحدة',150,'u'],['الرصيد الدفتري',190,'b'],['الجرد الفعلي',268,'ex'],['الإجمالي',140,'v'],['الفرق',140,'d']];
+const COLS_AS=[['م',64,'no'],['اسم الأصل',460,'n'],['الفئة',210,'u'],['العدد الدفتري',190,'b'],['الجرد الفعلي',268,'ex'],['الإجمالي',135,'v'],['الفرق',135,'d']];
 const RH=60,GH=54,HH=58;
 
 const SC=.75;   /* page image at 150 dpi: plenty for printed text, and a much smaller file */
@@ -24,13 +26,14 @@ function ltr(x,t,c,y){const d=x.direction;try{x.direction='ltr'}catch(e){}x.text
 function txt(x,t,r,y,al){x.textAlign=al||'right';x.fillText(t,r,y)}
 function hline(x,y,c,w){x.strokeStyle=c||LINE;x.lineWidth=w||1.5;x.beginPath();x.moveTo(M,y);x.lineTo(PW-M,y);x.stroke()}
 
-/* d = {title, sub, info, groups:[{g, rows:[{c,n,u,v,ex,note}]}], sign:[{l,name}] | null, foot} */
+/* d = {title, sub, info, cols, groups:[{g, rows:[{c,n,u,b,ex,v,d}]}], sign:[{l,name}] | null, foot} */
 async function build(d){
  try{await Promise.all(['400','700'].map(w=>document.fonts.load(`${w} 30px "IBM Plex Sans Arabic"`,'جرد')))}catch(e){}
  const pages=[];let P,y;
- const colX=[];{let r=PW-M;for(const [,w] of COLS){colX.push([r,r-w]);r-=w}}
+ const COLS=d.cols||COLS_BR;const colX=[];{let r=PW-M;for(const [,w] of COLS){colX.push([r,r-w]);r-=w}}
+ const ci=k=>COLS.findIndex(c=>c[2]===k),iN=ci('n'),iE=ci('ex');const mid=i=>(colX[i][0]+colX[i][1])/2;
  const head=(x,y0)=>{x.fillStyle=INK;f(x,700,25);
-  COLS.forEach(([t],i)=>txt(x,t,(colX[i][0]+colX[i][1])/2,y0+HH/2,'center'));hline(x,y0+HH,INK,2);return y0+HH};
+  COLS.forEach(([t,w],i)=>txt(x,fit(x,t,w-10),mid(i),y0+HH/2,'center'));hline(x,y0+HH,INK,2);return y0+HH};
  const start=first=>{P=newPage();pages.push(P);const x=P.x;y=M;
   if(first){x.fillStyle=INK;f(x,700,46);txt(x,d.title,PW-M,y+28);y+=70;
    f(x,400,28);x.fillStyle=MUTE;txt(x,d.sub,PW-M,y+16);y+=46;
@@ -44,16 +47,17 @@ async function build(d){
   if(y+GH+RH>bottom)start(false);
   {const x=P.x;x.fillStyle=INK;f(x,700,28);txt(x,fit(x,G.g,PW-2*M-30),PW-M-8,y+GH/2+4);hline(x,y+GH,INK,2);y+=GH}
   for(const r of G.rows){no++;const x=P.x;f(x,400,27);
-   const nm=wrap2(x,r.n,COLS[2][1]-24);f(x,400,25);const ex=r.ex?wrapEx(x,r.ex,COLS[4][1]-24):[];f(x,400,27);const h=nm.length>1||ex.length>1?RH+30:RH;
+   const nm=wrap2(x,r.n,COLS[iN][1]-24);f(x,400,25);const ex=r.ex?wrapEx(x,r.ex,COLS[iE][1]-24):[];f(x,400,27);const h=nm.length>1||ex.length>1?RH+30:RH;
    if(y+h>bottom){start(false)}
    const X=P.x;const cy=y+h/2;
-   X.fillStyle=INK;f(X,400,24);X.fillStyle=MUTE;txt(X,String(no),(colX[0][0]+colX[0][1])/2,cy,'center');
-   X.fillStyle=INK;f(X,400,25);txt(X,fit(X,r.c,COLS[1][1]-16),(colX[1][0]+colX[1][1])/2,cy,'center');
-   f(X,400,27);if(nm.length>1){txt(X,nm[0],colX[2][0]-12,cy-17);txt(X,nm[1],colX[2][0]-12,cy+17)}else txt(X,nm[0],colX[2][0]-12,cy);
-   f(X,400,23);X.fillStyle=MUTE;txt(X,fit(X,r.u,COLS[3][1]-20),colX[3][0]-10,cy);
-   const ex4=(colX[4][0]+colX[4][1])/2,tx=(colX[5][0]+colX[5][1])/2;
-   if(ex.length){X.fillStyle=INK;f(X,400,25);if(ex.length>1){ltr(X,ex[0],ex4,cy-15);ltr(X,ex[1],ex4,cy+15)}else ltr(X,ex[0],ex4,cy)}
-   if(r.v!==''){X.fillStyle=INK;f(X,700,30);txt(X,r.v,tx,cy,'center')}
+   COLS.forEach(([,w,k],i)=>{const v=k==='no'?String(no):r[k];if(v==null||v==='')return;
+    if(k==='no'){f(X,400,24);X.fillStyle=MUTE;txt(X,v,mid(i),cy,'center')}
+    else if(k==='c'){f(X,400,25);X.fillStyle=INK;txt(X,fit(X,v,w-16),mid(i),cy,'center')}
+    else if(k==='n'){f(X,400,27);X.fillStyle=INK;if(nm.length>1){txt(X,nm[0],colX[i][0]-12,cy-17);txt(X,nm[1],colX[i][0]-12,cy+17)}else txt(X,nm[0],colX[i][0]-12,cy)}
+    else if(k==='u'){f(X,400,23);X.fillStyle=MUTE;txt(X,fit(X,v,w-20),colX[i][0]-10,cy)}
+    else if(k==='ex'){f(X,400,25);X.fillStyle=INK;if(ex.length>1){ltr(X,ex[0],mid(i),cy-15);ltr(X,ex[1],mid(i),cy+15)}else ltr(X,ex[0],mid(i),cy)}
+    /* numbers drawn left to right so a minus stays in front */
+    else{f(X,k==='b'?400:700,k==='v'?30:27);X.fillStyle=INK;ltr(X,String(v),mid(i),cy)}});
    /* row lines and column lines */
    X.strokeStyle=LINE;X.lineWidth=2;X.beginPath();X.moveTo(M,y+h);X.lineTo(PW-M,y+h);
    for(const [r0] of colX.slice(1)){X.moveTo(r0,y);X.lineTo(r0,y+h)}X.stroke();
@@ -65,7 +69,7 @@ async function build(d){
   const x=P.x;y+=50;x.fillStyle=INK;f(x,700,32);txt(x,'الإمضاءات',PW-M,y);y+=40;
   d.sign.forEach((s,i)=>{const col=i%3,row=Math.floor(i/3);const r=PW-M-col*(bw+30),t=y+row*(bh+30);
    x.strokeStyle=INK;x.lineWidth=2;x.strokeRect(r-bw,t,bw,bh);
-   x.fillStyle=INK;f(x,700,27);txt(x,s.l,r-bw/2,t+30,'center');x.lineWidth=1.5;x.beginPath();x.moveTo(r-bw,t+58);x.lineTo(r,t+58);x.stroke();
+   x.fillStyle=INK;f(x,700,27);txt(x,fit(x,s.l,bw-24),r-bw/2,t+30,'center');x.lineWidth=1.5;x.beginPath();x.moveTo(r-bw,t+58);x.lineTo(r,t+58);x.stroke();
    f(x,400,23);x.fillStyle=MUTE;txt(x,'الاسم:',r-18,t+100);
    if(s.name){x.fillStyle=INK;f(x,700,24);txt(x,fit(x,s.name,bw-130),r-110,t+100)}
    else{x.strokeStyle=LINE;x.lineWidth=1.5;x.beginPath();x.moveTo(r-110,t+114);x.lineTo(r-bw+24,t+114);x.stroke()}
@@ -104,5 +108,37 @@ async function toPdf(canvases,title){
  push(`trailer\n<< /Size ${n+1} /Root 1 0 R /Info ${n} 0 R >>\nstartxref\n${xref}\n%%EOF`);
  return new Blob(parts,{type:'application/pdf'})}
 
-window.JardPDF={make:async d=>toPdf(await build(d),d.title),pages:build};
+/* --- what goes in the PDF, the same in the app and on the print page --- */
+const MON=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const EPS=1e-9;
+const num=n=>{const r=Math.round(n*1000)/1000;return (Math.abs(r)<EPS?0:r).toLocaleString('en-US',{maximumFractionDigits:3})};
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function expr(en){const many=en.length>1;return en.map(e=>{let p=e.z?'0':String(e.e||e.v).replace(/\*/g,'×').replace(/\//g,'÷');if(many&&/[×÷+\-]/.test(p.replace(/^-/,'')))p='('+p+')';return p}).reduce((a,p,i)=>i===0?p:a+(p.startsWith('-')?p:'+'+p),'')}
+const lr=t=>'\u202A'+t+'\u202C';
+const kindOf=m=>m.as?'as':m.kind==='eq'?'eq':m.kind==='br'?'br':'wh';
+/* branch: the chefs sign; warehouse: whoever is responsible for each group; assets: for each location. The accountant always */
+const SIGN_BR=['شيف المطبخ','شيف الشواية','مسئول التيك اوي','مسئول الصالة','المحاسب'];
+function title(m){const k=kindOf(m);const d=new Date(((k==='br'||k==='eq')?m.month+'-01':m.date)+'T00:00:00');const mo=isNaN(d)?'':MON[d.getMonth()]+' '+d.getFullYear();
+ return k==='br'?'جرد فرع '+(m.branch||'')+' — '+mo:k==='eq'?'جرد عدة فرع '+(m.branch||'')+' — '+mo:k==='as'?'جرد الأصول — '+mo:'جرد المخزن — '+mo}
+/* sections: groups (g), or locations (w) for assets */
+const secOf=m=>m.as?(i=>i.w||'بدون موقع'):(i=>i.g||'بدون قسم');
+/* o = {m, all: every item of the count, items: what to print, get: item -> {en, t} | null, names: notes ('@g|group' -> name),
+        part: one group / location / area printed on its own, tag: what the screen filter shows (no signatures then) } */
+function sheet(o){const m=o.m,k=kindOf(m),sec=secOf(m),wh=k==='wh',as=k==='as';
+ const pos=new Map(o.all.map((it,i)=>[it,i]));const sOrd=[...new Set(o.all.map(sec))];
+ const its=[...o.items].sort((a,b)=>sOrd.indexOf(sec(a))-sOrd.indexOf(sec(b))||(pos.get(a)??0)-(pos.get(b)??0));
+ const manyW=wh&&new Set(o.all.map(i=>i.w)).size>1;
+ const groups=[];for(const it of its){const g=sec(it);let G=groups[groups.length-1];if(!G||G.g!==g){G={g,rows:[]};groups.push(G)}
+  const c=o.get(it),has=!!(c&&c.en&&c.en.length),t=has?c.t:0;
+  const row={c:String(it.c||'').startsWith('x-')||as?'':it.c,n:it.n+(manyW&&it.w?' · '+it.w:''),u:as?(it.g||''):(it.u||''),ex:has?expr(c.en):'',v:has?num(t):''};
+  if(wh||as){row.b=num(+it.b||0);const d=has?t-(+it.b||0):null;row.d=d==null?'':Math.abs(d)<EPS?'0':(d>0?'+':'')+num(d)}
+  G.rows.push(row)}
+ const by=p=>({l:'مسئول '+p,name:wh?(o.names?.['@g|'+p]||''):''});
+ const sign=o.tag?null:k==='br'||k==='eq'?(o.part?null:SIGN_BR.map(l=>({l,name:''})))
+  :[...(o.part?[o.part]:groups.map(G=>G.g)).map(by),{l:'المحاسب',name:''}];
+ const now=new Date();const extra=o.part||o.tag||'';
+ return {title:title(m)+(extra?' — '+extra:''),tag:'',sub:(k==='br'||k==='eq')?'الموظف: '+(m.by||'—'):'تاريخ الجرد: '+(m.date?lr(m.date):'—'),info:'',
+  cols:wh?COLS_WH:as?COLS_AS:COLS_BR,groups,sign,foot:'اتطبع '+lr(ymd(now)+' '+now.toTimeString().slice(0,5))}}
+
+window.JardPDF={make:async d=>toPdf(await build(d),d.title),pages:build,sheet,title,kindOf,secOf,expr};
 })();

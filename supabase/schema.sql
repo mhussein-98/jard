@@ -494,7 +494,8 @@ revoke execute on function public.purge_old(), public.restore_sheet(text), publi
 grant execute on function public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) to authenticated;
 revoke all on public.allowed, public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog, public.assign from anon;
 
--- ---------- رابط الطباعة: جرد فرع أو عدة يتفتح على كمبيوتر الفرع من غير حساب ----------
+-- ---------- كود الطباعة: الجرد يتفتح على أي كمبيوتر (الفرع، مكتب المخزن) من غير حساب ----------
+-- جرد الفرع والعدة: صاحبه أو الأدمن. جرد المخزن والأصول: الأدمن أو المشرف بس، لأن الكود بيفتح الجرد كله (كل الجروبات).
 -- اللي يقدر يشوف الجرد بيعمل كود سري (8 حروف تتكتب بالإيد، زي K7PM-3XQA) بيعيش ساعة واحدة من وقت ما اتعمل.
 -- 32 حرف ممكن في كل خانة = أكتر من تريليون احتمال، فتخمين كود شغال من بين الكام كود اللي شغالين مش عملي. الرابط بيقرا الجرد بس (الأصناف والإدخالات وأسماء المسئولين)، ومش بيعدّل حاجة.
 create table if not exists public.print_links (
@@ -513,8 +514,9 @@ $$ declare t text; x timestamptz; b bytea; i int;
   abc constant text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 begin
   if not public.can_read_sheet(sid) then raise exception 'not allowed'; end if;
-  if not exists (select 1 from public.sheets where id = sid and kind in ('br','eq') and not deleted) then
-    raise exception 'print links are for branch and equipment counts';
+  if not exists (select 1 from public.sheets s where s.id = sid and not s.deleted
+      and (s.kind in ('br','eq') or public.my_role() in ('admin','super'))) then
+    raise exception 'print codes for the warehouse and assets are made by the admin or a supervisor';
   end if;
   delete from public.print_links where expires_at < now();
   select l.token, l.expires_at into t, x from public.print_links l
@@ -539,7 +541,7 @@ $$ select json_build_object(
     'extra', coalesce((select json_agg(si.item order by si.updated_at) from public.sheet_items si where si.sheet_id = s.id), '[]'::json),
     'entries', coalesce((select json_agg(json_build_object('k', e.k, 'e', e.e, 'v', e.v, 'z', e.z) order by e.t, e.id)
                          from public.entries e where e.sheet_id = s.id and not e.deleted), '[]'::json),
-    'names', coalesce((select json_object_agg(n.k, n.txt) from public.notes n where n.sheet_id = s.id and n.k like '@r|%'), '{}'::json))
+    'names', coalesce((select json_object_agg(n.k, n.txt) from public.notes n where n.sheet_id = s.id and n.k like '@g|%'), '{}'::json))
   from public.print_links l join public.sheets s on s.id = l.sheet_id
   where l.token = upper(regexp_replace(coalesce(tok, ''), '[^A-Za-z0-9]', '', 'g')) and l.expires_at > now() and not s.deleted $$;
 

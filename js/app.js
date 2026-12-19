@@ -320,10 +320,9 @@ function lsSave(){try{ls?.setItem('jard:c:'+cur,JSON.stringify(counts))}catch(e)
 function lsLoad(){try{counts=JSON.parse(ls?.getItem('jard:c:'+cur)||'{}')}catch(e){counts={}}try{notes=JSON.parse(ls?.getItem('jard:n:'+cur)||'{}')}catch(e){notes={}}}
 function saveNote(it,txt){if(!canWrite())return toast(roMsg());const k=key(it);txt=String(txt||'').trim();if((notes[k]||'')===txt)return;if(txt)notes[k]=txt;else delete notes[k];try{ls?.setItem('jard:n:'+cur,JSON.stringify(notes))}catch(e){toast('التخزين على الجهاز مش متاح')}qNote(cur,k,txt);logH({k:'note',x:txt,c:it.c,n:it.n,w:it.w});render();toast(txt?'اتحفظت الملاحظة':'اتمسحت الملاحظة')}
 
-/* names of the people responsible: branch (kitchen, grill, take away, hall), equipment (one), warehouse (one per group); none for assets.
-   Kept as notes under '@r|x' or '@g|group' keys: the server checks '@g|' against the group's own permission */
-const RESP_BR=[['k','مسئول المطبخ'],['g','مسئول الشواية'],['t','مسئول التيك اوي'],['h','مسئول الصالة']],RESP_EQ=[['i','مسئول الجرد']];
-function respList(m,mine){if(!m||m.as)return [];if(IND(m))return (m.kind==='eq'?RESP_EQ:RESP_BR).map(([c,l])=>({k:'@r|'+c,l}));
+/* names of the people responsible: warehouse only (one per group), kept as notes under '@g|group' (the server checks it against the group's
+   own permission). Branch and equipment counts don't ask for names any more: they sign the printed count. Names written before stay saved. */
+function respList(m,mine){if(!m||m.as||IND(m))return [];
  const gs=[...new Set((mine?itemsOf(m.id):m.items).map(i=>i.g))];return gs.map(g=>({k:'@g|'+g,l:g}))}
 const notesOf=id=>id===cur?notes:(()=>{try{return JSON.parse(ls?.getItem('jard:n:'+id)||'{}')}catch(e){return {}}})();
 function saveResp(k,l,txt){if(!canWrite())return toast(roMsg());txt=String(txt||'').replace(/\s+/g,' ').trim();if((notes[k]||'')===txt)return;
@@ -515,23 +514,13 @@ function saveFile(name,blob){
  try{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';a.style.display='none';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return true}
  catch(e){return false}}
-/* PDF for printing / sending (branch and equipment counts): the whole count with signatures, or what is filtered on screen */
-const SIGN=[['شيف المطبخ','k'],['شيف الشواية','g'],['مسئول التيك اوي','t'],['مسئول الصالة','h'],['المحاسب','']];
+/* PDF for printing / sending: the whole count with signatures, or what is filtered on screen (no signatures). Built by JardPDF.sheet */
 function fltLabel(){const p=[];if(hasAreas()&&fA)p.push(fA==='-'?'من غير تصنيف':fA);if(fG)p.push(fG);
  const st={none:'لم يُجرد',done:'اتجرد',zero:'رصيد صفر',short:'عجز',over:'زيادة',ok:'مطابق'}[fS];if(st)p.push(st);if(fQ.trim())p.push('بحث: '+fQ.trim());return p.join(' · ')}
-function pdfData(m,filtered){const d=new Date(m.month+'-01T00:00:00');const mo=MON[d.getMonth()]+' '+d.getFullYear();
- let its=filtered?[...view]:[...m.items];const gOrd=[...new Set(m.items.map(i=>i.g))];its.sort((a,b)=>gOrd.indexOf(a.g)-gOrd.indexOf(b.g)||(a.o||0)-(b.o||0));
- const groups=[];for(const it of its){let G=groups[groups.length-1];if(!G||G.g!==(it.g||'بدون قسم')){G={g:it.g||'بدون قسم',rows:[]};groups.push(G)}
-  const c=counts[key(it)];const has=c?.entries?.length;const zero=has&&Math.abs(c.total)<EPS;
-  G.rows.push({c:String(it.c).startsWith('x-')?'':it.c,n:it.n,u:it.u||'',v:has?fmt(c.total).replace('\u200E',''):'',ex:has?exprOf(c.entries):'',note:[zero?'رصيد صفر':'',notes[key(it)]||''].filter(Boolean).join(' — ')})}
- const done=its.filter(hasC).length;const tag=filtered?(fltLabel()||'اللي متفلتر'):'';
- const now=new Date();
- return {title:(m.kind==='eq'?'جرد عدة فرع ':'جرد فرع ')+m.branch+' — '+mo+(tag?' — '+tag:''),tag:'',
-  sub:'الموظف: '+(m.by||'—'),
-  info:'',
-  groups,sign:filtered?null:SIGN.map(([l,k])=>({l,name:m.kind==='br'&&k?(notes['@r|'+k]||''):''})),
-  foot:'اتطبع '+ymd(now)+' '+now.toTimeString().slice(0,5)}}
-async function pdfGo(filtered){const m=months[cur];if(!IND(m))return;$('pdfD').classList.remove('on');
+function pdfData(m,filtered){
+ return JardPDF.sheet({m,all:m.items,items:filtered?view:itemsOf(cur),names:notes,tag:filtered?(fltLabel()||'اللي متفلتر'):'',
+  get:it=>{const c=counts[key(it)];return c?.entries?.length?{en:c.entries,t:c.total}:null}})}
+async function pdfGo(filtered){const m=months[cur];if(!m)return;$('pdfD').classList.remove('on');
  if(filtered&&!view.length)return toast('مفيش أصناف بالفلتر ده');
  const name=(fname().replace(/\.xlsx$/,'')+(filtered?'_'+(fltLabel()||'مفلتر'):'')).replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,'_')+'.pdf';
  toast('بيجهّز الـ PDF…',8000);
@@ -541,10 +530,12 @@ async function pdfGo(filtered){const m=months[cur];if(!IND(m))return;$('pdfD').c
   if(mob&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:name});toast('✓ جاهز');return}catch(e){if(e?.name==='AbortError')return}}
   if(saveFile(name,blob))toast('✓ اتنزّل: '+name);else toast('التنزيل مش متاح هنا')}
  catch(e){console.error(e);toast('معرفتش أعمل الـ PDF — جرّب تاني')}}
-$('pdfB').onclick=()=>{const m=months[cur];if(!IND(m))return toast('ابدأ جرد الأول');
+$('pdfB').onclick=()=>{const m=months[cur];if(!m)return toast('ابدأ جرد الأول');
  const fl=fltLabel();$('pdfFs').textContent=fl?fl+' · '+view.length+' صنف — من غير إمضاءات':'مفيش فلتر دلوقتي — اختار من شاشة الجرد الأول';$('pdfF').disabled=!fl;
- $('pdfAs').textContent=m.items.length+' صنف، والفاضي ليه خانة تتكتب بالإيد، وخانات الإمضاء في الآخر';$('pdfL').hidden=!onSrv(cur);$('pdfD').classList.add('on')};
-/* print link: a secret link to this count that opens on the branch computer, no account, read only, one hour */
+ const n=itemsOf(cur).length;$('pdfAs').textContent=n+(m.as?' أصل':' صنف')+'، والفاضي ليه خانة تتكتب بالإيد، وخانات الإمضاء في الآخر'+(n<m.items.length?' (اللي متوزع عليك بس)':'');
+ /* the code opens the whole count: for the warehouse and assets only the admin and supervisors make one */
+ $('pdfL').hidden=!onSrv(cur)||!(IND(m)||canWh());$('pdfD').classList.add('on')};
+/* print code: opens this count on any computer (the branch, the warehouse office), no account, read only, one hour */
 $('pdfL').onclick=async()=>{const m=months[cur];if(!onSrv(cur))return;if(!navigator.onLine)return toast('محتاج نت عشان تعمل الرابط');
  const b=$('pdfL');b.disabled=true;
  try{if(CL.pending&&CL.pending()){await CL.flush().catch(()=>{})}
@@ -555,7 +546,7 @@ $('pdfL').onclick=async()=>{const m=months[cur];if(!onSrv(cur))return;if(!naviga
   $('pdfD').classList.remove('on');
   $('plS').textContent=lbl(cur);
   $('plC').textContent=code;$('plU').textContent=base.replace(/^https?:\/\//,'').replace(/\/$/,'');
-  $('plSh').onclick=async()=>{const txt=(m.kind==='eq'?'جرد عدة فرع ':'جرد فرع ')+m.branch+' — للطباعة. الكود: '+code+' (شغال لحد '+until+')';
+  $('plSh').onclick=async()=>{const txt=lbl(cur)+' — للطباعة. الكود: '+code+' (شغال لحد '+until+')';
    const mob=navigator.userAgentData?.mobile??/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
    if(mob&&navigator.share){try{await navigator.share({title:txt,text:txt,url});return}catch(e){if(e?.name==='AbortError')return}}
    try{await navigator.clipboard.writeText(txt+'\n'+url);toast('اتنسخ — الصقه في واتساب الفرع',5000)}catch(e){toast('انسخ الكود من فوق')}};
@@ -1028,7 +1019,7 @@ function ownApply(){isOwnerF=isAdmin();const b=document.body.classList;b.toggle(
  b.toggle('cloud',CLOUD);b.toggle('canwh',!CLOUD||canWh());b.toggle('isadm',CLOUD&&isAdmin());acInfo()}
 const roMsg=()=>{const m=months[cur];if(!m)return 'ابدأ جرد الأول';if(m.approved)return 'الجرد ده اتعمد — للمشاهدة والتصدير بس';if(IND(m))return 'ده جرد '+(m.by||m.ownerName||'موظف تاني')+' — للمشاهدة بس';return 'انت مش من المشاركين في جرد المخزن ده'};
 function roApply(){const m=months[cur];const ro=!!m&&!canWrite(m);document.body.classList.toggle('ro',ro);document.body.classList.toggle('canman',!!m&&canManage(m));
- $('roNote').textContent=ro?roMsg():'';$('closeB').hidden=!(m&&!m.closed&&canManage(m));$('exp').hidden=!(m&&(m.closed||isAdmin()));$('pdfB').hidden=!IND(m);
+ $('roNote').textContent=ro?roMsg():'';$('closeB').hidden=!(m&&!m.closed&&canManage(m));$('exp').hidden=!(m&&(m.closed||isAdmin()));$('pdfB').hidden=!m;
  $('delSheet').hidden=!m||(CLOUD&&m.closed&&canManage(m)&&!isAdmin());$('ppB').hidden=!(CLOUD&&m&&!IND(m)&&m.owner&&canManage(m));
  if(m&&!IND(m)){$('ppBt').textContent=m.grp?'توزيع '+UW(m).many:'المشاركين في جرد المخزن';$('ppBs').textContent=m.grp?'مين يجرد كل '+UW(m).one:'مين يقدر يشوف الجرد ده ويسجّل فيه'}}
 const ROLES={pending:'مش مفعّل',counter:'موظف',super:'مشرف',admin:'أدمن'};
