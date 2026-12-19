@@ -521,7 +521,9 @@ body.cloud:not(.canwh) #nk .upz,body.cloud:not(.canwh) #nkAs{display:none}
 .chip{display:inline-block;padding:3px 10px;border-radius:12px;background:var(--accBg);color:light-dark(#7a3a0a,#ffd2ad);font-size:13px;font-weight:700}
 .dgf{font-size:13px;color:var(--mute)}
 .dgb{display:block;color:var(--mute);font-size:12px;margin-top:4px}
-.cr.dg .bt{margin-top:10px}
+.cr.dg .bt{display:block;width:100%;height:44px;margin-top:10px;border:1.5px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);font-weight:700;font-size:15px;text-align:center;transition:transform .12s}
+.cr.dg .bt:active{transform:scale(.97)}
+.cr.dg.free .bt{background:var(--ink);color:var(--bg)}
 .gpw{display:block;color:var(--mute);font-size:12px;margin-top:4px}
 
 /* names of the people responsible (reports) */

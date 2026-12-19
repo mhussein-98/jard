@@ -408,8 +408,9 @@ function ipvAsk(m,fname,same){return new Promise(res=>{const I=m.info,d=new Date
  const ob=new MutationObserver(()=>{if(!$('ipv').classList.contains('on'))fin(false)});
  $('ipvGo').onclick=()=>fin(true);$('ipvX').onclick=()=>fin(false);
  $('ipv').classList.add('on');ob.observe($('ipv'),{attributes:true,attributeFilter:['class']})})}
-function upState(st,title,sub){document.querySelectorAll('.upz').forEach(z=>{z.classList.remove('busy','done','err');if(st)z.classList.add(st);z.querySelector('b').textContent=title;z.querySelector('small').textContent=sub})}
-const upReset=()=>upState('','جرد مخزن','ارفع كشف الرصيد (Stock Ledger)، وبعدها تختار مين يشتغل فيه');
+/* the loading state shows on the tile that was used: warehouse (label) or assets */
+function upState(st,title,sub,which){const as=(which||upKind)==='as';[as?$('nkAs'):document.querySelector('label.upz')].forEach(z=>{if(!z)return;z.classList.remove('busy','done','err');if(st)z.classList.add(st);z.querySelector('b').textContent=title;z.querySelector('small').textContent=sub})}
+const upReset=()=>{upState('','جرد مخزن','ارفع كشف الرصيد (Stock Ledger)، وبعدها تختار مين يشتغل فيه','wh');upState('','جرد أصول','ارفع سجل الأصول (Fixed Asset Register)، وبعدها توزّع المواقع','as')};
 document.addEventListener('keydown',e=>{const z=e.target.closest?.('.upz');if(z&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('file').click()}});
 let upKind='';
 $('nkAs').onclick=()=>{if(CLOUD&&!canWh())return toast('رفع سجل الأصول للأدمن والمشرف بس');upKind='as';$('file').click()};
@@ -433,12 +434,12 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
    if(old){m.owner=old.owner;m.parts=old.parts;m.srv=old.srv;if(old.grp)m.grp=true;const ks=new Set(m.items.map(key));old.items.filter(i=>i.xi&&!ks.has(key(i))).forEach(i=>m.items.push(i))}
    else{if(CLOUD){m.owner=ME();m.grp=true}m.parts=null}}
   months[m.id]=m;saveMonth(m.id);
-  logH({k:'up',x:String(m.as?info.assets+' أصل في '+m.items.length+' سطر':m.items.length),bad:info.bad.length,mm:m.id});upState('done','✓ اتحمّل '+m.items.length+' صنف','شهر '+mo+' · '+f.name);if(navigator.vibrate)try{navigator.vibrate([20,40,20])}catch(_){}
+  logH({k:'up',x:String(m.as?info.assets+' أصل في '+m.items.length+' سطر':m.items.length),bad:info.bad.length,mm:m.id});upState('done','✓ اتحمّل '+(m.as?info.assets+' أصل':m.items.length+' صنف'),'شهر '+mo+' · '+f.name);if(navigator.vibrate)try{navigator.vibrate([20,40,20])}catch(_){}
   const isNew=!wasThere;await new Promise(r=>setTimeout(r,700));setMonth(m.id);setTab('inv');$('menu').classList.remove('on');$('nk').classList.remove('on');setTimeout(upReset,400);
   await fx('open',lbl(m.id));toast('اتقبل '+(m.as?info.assets+' أصل':m.items.length+' صنف')+(info.bad.length?' · اترفض '+info.bad.length+' سطر':''));
   /* new warehouse count: pick who works in it right away */
   if(CLOUD&&isNew&&m.owner===ME())(m.grp?distOpen:ppOpen)();
- }catch(x){upState('err','الملف ده مش مقروء',x.message||'اتأكد إنه كشف Stock Ledger');if(upKind==='as')toast(x.message||'الملف ده مش مقروء');setTimeout(upReset,3500)}finally{upKind=''}};
+ }catch(x){upState('err','الملف ده مش مقروء',x.message||'اتأكد إنه كشف Stock Ledger');setTimeout(upReset,3500)}finally{upKind=''}};
 
 /* export */
 function brSheet(m){
