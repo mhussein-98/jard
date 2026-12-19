@@ -4,8 +4,8 @@
 const PW=1654,PH=2339,M=96;            /* A4 at 200 dpi, margin ~12 mm */
 const FONT='"IBM Plex Sans Arabic", system-ui, sans-serif';
 const INK='#111',MUTE='#666',LINE='#bbb',SOFT='#f0f0f0';
-/* columns right to left: # · code · item · unit · count · notes */
-const COLS=[['م',64],['الكود',140],['الصنف',560],['الوحدة',230],['الجرد الفعلي',220],['ملاحظات',248]];
+/* columns right to left: # · code · item · unit · what was entered · total */
+const COLS=[['م',64],['الكود',140],['الصنف',540],['الوحدة',220],['الجرد الفعلي',320],['الإجمالي',178]];
 const RH=60,GH=54,HH=58;
 
 function newPage(){const c=document.createElement('canvas');c.width=PW;c.height=PH;c.dir='rtl';const x=c.getContext('2d');
@@ -15,6 +15,11 @@ function fit(x,t,w){t=String(t??'');if(x.measureText(t).width<=w)return t;while(
 function wrap2(x,t,w){t=String(t??'');if(x.measureText(t).width<=w)return [t];const ws=t.split(' ');let a='';let i=0;
  for(;i<ws.length;i++){const n=a?a+' '+ws[i]:ws[i];if(x.measureText(n).width>w)break;a=n}
  if(!a)return [fit(x,t,w)];return [a,fit(x,ws.slice(i).join(' '),w)]}
+/* the entries (math) read left to right, split at "+" over two lines when long */
+function wrapEx(x,t,w){t=String(t??'');if(x.measureText(t).width<=w)return [t];const p=t.split(/(?=\+)/);let a='';let i=0;
+ for(;i<p.length;i++){if(x.measureText(a+p[i]).width>w)break;a+=p[i]}
+ if(!a)return [fit(x,t,w)];return [a,fit(x,p.slice(i).join(''),w)]}
+function ltr(x,t,c,y){const d=x.direction;try{x.direction='ltr'}catch(e){}x.textAlign='center';x.fillText('\u202A'+t+'\u202C',c,y);try{x.direction=d}catch(e){}}
 function txt(x,t,r,y,al){x.textAlign=al||'right';x.fillText(t,r,y)}
 function hline(x,y,c,w){x.strokeStyle=c||LINE;x.lineWidth=w||1.5;x.beginPath();x.moveTo(M,y);x.lineTo(PW-M,y);x.stroke()}
 
@@ -38,17 +43,16 @@ async function build(d){
   if(y+GH+RH>bottom)start(false);
   {const x=P.x;x.fillStyle='#e2e2e2';x.fillRect(M,y,PW-2*M,GH);x.fillStyle=INK;f(x,700,27);txt(x,fit(x,G.g,PW-2*M-30),PW-M-16,y+GH/2);y+=GH}
   for(const r of G.rows){no++;const x=P.x;f(x,400,27);
-   const nm=wrap2(x,r.n,COLS[2][1]-24);const ex=r.ex&&r.ex!==r.v?r.ex:'';const h=Math.max(RH,nm.length>1||ex?RH+30:RH);
+   const nm=wrap2(x,r.n,COLS[2][1]-24);f(x,400,25);const ex=r.ex?wrapEx(x,r.ex,COLS[4][1]-24):[];f(x,400,27);const h=nm.length>1||ex.length>1?RH+30:RH;
    if(y+h>bottom){start(false)}
    const X=P.x;const cy=y+h/2;
    X.fillStyle=INK;f(X,400,24);X.fillStyle=MUTE;txt(X,String(no),(colX[0][0]+colX[0][1])/2,cy,'center');
    X.fillStyle=INK;f(X,400,25);txt(X,fit(X,r.c,COLS[1][1]-16),(colX[1][0]+colX[1][1])/2,cy,'center');
    f(X,400,27);if(nm.length>1){txt(X,nm[0],colX[2][0]-12,cy-17);txt(X,nm[1],colX[2][0]-12,cy+17)}else txt(X,nm[0],colX[2][0]-12,cy);
    f(X,400,23);X.fillStyle=MUTE;txt(X,fit(X,r.u,COLS[3][1]-20),colX[3][0]-10,cy);
-   const qx=(colX[4][0]+colX[4][1])/2;
-   if(r.v!==''){X.fillStyle=INK;f(X,700,30);if(ex){txt(X,r.v,qx,cy-14,'center');f(X,400,19);X.fillStyle=MUTE;txt(X,fit(X,ex,COLS[4][1]-14),qx,cy+20,'center')}else txt(X,r.v,qx,cy,'center')}
-   else{X.strokeStyle='#999';X.lineWidth=1.5;X.strokeRect(colX[4][1]+20,y+10,COLS[4][1]-40,h-20)}
-   if(r.note){X.fillStyle=INK;f(X,400,21);const nl=wrap2(X,r.note,COLS[5][1]-18);if(nl.length>1){txt(X,nl[0],colX[5][0]-8,cy-14);txt(X,nl[1],colX[5][0]-8,cy+14)}else txt(X,nl[0],colX[5][0]-8,cy)}
+   const ex4=(colX[4][0]+colX[4][1])/2,tx=(colX[5][0]+colX[5][1])/2;
+   if(ex.length){X.fillStyle=INK;f(X,400,25);if(ex.length>1){ltr(X,ex[0],ex4,cy-15);ltr(X,ex[1],ex4,cy+15)}else ltr(X,ex[0],ex4,cy)}
+   if(r.v!==''){X.fillStyle=INK;f(X,700,30);txt(X,r.v,tx,cy,'center')}
    /* row lines and column lines */
    X.strokeStyle=LINE;X.lineWidth=1.2;X.beginPath();X.moveTo(M,y+h);X.lineTo(PW-M,y+h);
    for(const [r0] of colX.slice(1)){X.moveTo(r0,y);X.lineTo(r0,y+h)}X.stroke();

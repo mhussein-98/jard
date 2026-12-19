@@ -174,6 +174,12 @@ function arChips(inWh){const on=hasAreas();$('ar').hidden=!on;if(!on)return;
  const c={'':inWh.length,'-':0};AREAS.forEach(a=>c[a]=0);inWh.forEach(i=>{const z=areasOf(i);if(!z.length)c['-']++;z.forEach(a=>c[a]++)});
  if(fA&&!c[fA])fA='';
  $('ar').innerHTML=[['','كل الأماكن'],...AREAS.map(a=>[a,a]),...(c['-']?[['-','من غير تصنيف']]:[])].map(([v,t])=>`<button class="chip" data-a="${esc(v)}" aria-pressed="${v===fA}">${esc(t)}<em class="num">${c[v]}</em></button>`).join('')}
+function fixFresh(items){const isF=i=>i.k==='f'||i.g==='21 - لحوم فريش';
+ const rest=items.filter(i=>!isF(i)),fr=items.filter(isF),used=new Set();const o0=Math.max(0,...rest.map(i=>i.o||0));
+ const pick=d=>{const ex=fr.find(i=>!used.has(i)&&i.id===d.id)||fr.find(i=>!used.has(i)&&String(i.c)===d.c);if(ex)used.add(ex);return ex};
+ const want=FRESH.map((d,j)=>{const ex=pick(d);const it={id:ex?.id||d.id,c:d.c,n:d.n,g:d.g,u:d.u,o:o0+1+j,k:'f'};if(Array.isArray(ex?.p))it.p=ex.p;return it});
+ const sig=a=>JSON.stringify(a.map(i=>[i.id,i.c,i.n,i.g,i.u,i.o,i.k||'']));
+ const out=rest.concat(want);return sig(out)===sig(items)?null:out}
 function stChips(base){
  const c={all:base.length,none:0,ok:0,short:0,over:0,done:0,zero:0};base.forEach(i=>c[status(i)]++);
  if(isBr()&&!['all','none','done','zero'].includes(fS))fS='all';if(!isBr()&&['done','zero'].includes(fS))fS='all';
@@ -519,7 +525,7 @@ function pdfData(m,filtered){const d=new Date(m.month+'-01T00:00:00');const mo=M
  let its=filtered?[...view]:[...m.items];const gOrd=[...new Set(m.items.map(i=>i.g))];its.sort((a,b)=>gOrd.indexOf(a.g)-gOrd.indexOf(b.g)||(a.o||0)-(b.o||0));
  const groups=[];for(const it of its){let G=groups[groups.length-1];if(!G||G.g!==(it.g||'بدون قسم')){G={g:it.g||'بدون قسم',rows:[]};groups.push(G)}
   const c=counts[key(it)];const has=c?.entries?.length;const zero=has&&Math.abs(c.total)<EPS;
-  G.rows.push({c:String(it.c).startsWith('x-')?'':it.c,n:it.n,u:it.u||'',v:has?fmt(c.total).replace('\u200E',''):'',ex:has&&c.entries.length>1?exprOf(c.entries):'',note:[zero?'رصيد صفر':'',notes[key(it)]||''].filter(Boolean).join(' — ')})}
+  G.rows.push({c:String(it.c).startsWith('x-')?'':it.c,n:it.n,u:it.u||'',v:has?fmt(c.total).replace('\u200E',''):'',ex:has?exprOf(c.entries):'',note:[zero?'رصيد صفر':'',notes[key(it)]||''].filter(Boolean).join(' — ')})}
  const done=its.filter(hasC).length;const tag=filtered?(fltLabel()||'اللي متفلتر'):'';
  const now=new Date();
  return {title:(m.kind==='eq'?'جرد عدة فرع ':'جرد فرع ')+m.branch+' — '+mo+(tag?' — '+tag:''),tag:'',
@@ -832,7 +838,7 @@ function saveDraft(t,desc){t=catT(t);const d=editCat(t);d.ch.push(desc);try{ls?.
 function dropDraft(t){t=catT(t);DRAFT[t]=null;try{ls?.removeItem(catLS(t)+':draft')}catch(e){}}
 const catQK=t=>catT(t)==='eq'?'cat:eq':'cat';
 const catPend=t=>{const p=CL?.pendingKeys?.('catalog');return !!p&&p.has(catQK(t))};
-function normCat(c){return {v:Math.max(1,+c.v||1),at:c.at||null,by:c.by||'',items:(c.items||[]).map((i,ix)=>{const x={id:String(i.id||('i'+(i.o??ix+1))),c:String(i.c??''),n:String(i.n??''),g:String(i.g??''),u:String(i.u??''),o:+(i.o??ix+1)};if(Array.isArray(i.p))x.p=i.p.map(p=>({l:String(p.l),f:+p.f})).filter(p=>p.f>0);if(i.k)x.k=String(i.k);return x}).filter(i=>i.n)}}
+function normCat(c){return {v:Math.max(1,+c.v||1),at:c.at||null,by:c.by||'',items:(c.items||[]).map((i,ix)=>{const x={id:String(i.id||('i'+(i.o??ix+1))),c:String(i.c??''),n:String(i.n??''),g:String(i.g??''),u:String(i.u??''),o:+(i.o??ix+1)};if(Array.isArray(i.p))x.p=i.p.map(p=>({l:String(p.l),f:+p.f})).filter(p=>p.f>0);if(i.k)x.k=String(i.k);else if(x.g==='21 - لحوم فريش')x.k='f';return x}).filter(i=>i.n)}}
 function getCat(t){t=catT(t);if(CATS[t])return CATS[t];let c=null;try{c=JSON.parse(ls?.getItem(catLS(t))||'null')}catch(e){}
  if(c&&Array.isArray(c.items))c.items.forEach(i=>{if(i.n==='مميار مجهز')i.n='ممبار مجهز'});
  CATS[t]=c&&Array.isArray(c.items)?normCat(c):{v:1,at:null,by:'',items:(t==='eq'?EQ_TPL.map(i=>({...i,id:'e'+i.o})):BR_TPL.map(i=>({...i,id:'i'+i.o})).concat(FRESH.map(i=>({...i}))))};return CATS[t]}
@@ -845,11 +851,11 @@ function saveCat(desc,noSync,t){t=catT(t||mgT);const C=getCat(t);C.v++;C.at=new 
 /* apply the catalog to the open branch count, keeping anything already counted */
 function syncSession(){const m=months[cur];if(!IND(m)||m.closed||!canWrite(m))return;const C=getCat(m.kind);
  m.items.forEach(i=>{if(!i.id)i.id='i'+i.o});
- const byId=new Map(m.items.map(i=>[i.id,i]));const out=[];let moved=0;
+ const byId=new Map(m.items.map(i=>[i.id,i]));const out=[];let moved=0;const taken=new Set(C.items.map(ci=>key({...ci,w:m.branch})));
  for(const ci of C.items){const old=byId.get(ci.id);const ni={...ci,w:m.branch};
-  if(old){const ok=key(old),nk=key(ni);if(ok!==nk){if(counts[ok]){counts[nk]=counts[ok];delete counts[ok];moved++;qEntries(cur,nk,[],counts[nk].entries)}if(notes[ok]){notes[nk]=notes[ok];delete notes[ok];qNote(cur,ok,'');qNote(cur,nk,notes[nk])}}byId.delete(ci.id)}
+  if(old){const ok=key(old),nk=key(ni);if(ok!==nk&&!taken.has(ok)){if(counts[ok]){counts[nk]=counts[ok];delete counts[ok];moved++;qEntries(cur,nk,[],counts[nk].entries)}if(notes[ok]){notes[nk]=notes[ok];delete notes[ok];qNote(cur,ok,'');qNote(cur,nk,notes[nk])}}byId.delete(ci.id)}
   out.push(ni)}
- for(const old of byId.values()){if(old.local||counts[key(old)]?.entries?.length){let at=-1;out.forEach((x,i)=>{if(x.g===old.g)at=i});out.splice(at<0?out.length:at+1,0,old)}}
+ const have=new Set(out.map(key));for(const old of byId.values()){if(have.has(key(old)))continue;if(old.local||counts[key(old)]?.entries?.length){have.add(key(old));let at=-1;out.forEach((x,i)=>{if(x.g===old.g)at=i});out.splice(at<0?out.length:at+1,0,old)}}
  m.items=out;m.cv=C.v;saveMonth(cur);lsSave();try{ls?.setItem('jard:n:'+cur,JSON.stringify(notes))}catch(e){}
  head();filters();render()}
 function mgRender(){const C={items:catView(mgT)};const q=$('mgQ').value.trim();const g=$('mgG').value;
@@ -1111,7 +1117,9 @@ async function pullCatalog(){const rows=(await CL.rest.sel('catalog','select=id,
   if(!x){if(isAdmin()&&!pend)qCatalog(t);continue}
   if(+x.v>C.v&&!pend){const N=CATS[t]=normCat(x);try{ls?.setItem(catLS(t),JSON.stringify(N))}catch(e){}catInfo();syncSession();if($('mg').classList.contains('on'))mgRender();toast((t==='eq'?'أصناف العدة':'قايمة الأصناف')+' اتحدثت لـ '+fmtV(N.v))}
   else if(C.v>+x.v&&isAdmin()&&!pend)qCatalog(t)}
- {const x=rows.find(r=>r.id==='branch'),C=getCat('br');if(x&&isAdmin()&&!catPend('br')&&C.v>=+x.v&&!C.items.some(i=>i.k==='f')){const o=Math.max(0,...C.items.map(i=>i.o||0));C.items.push(...FRESH.map((i,j)=>({...i,o:o+1+j})));{const d=getDraft('br');if(d&&!d.items.some(i=>i.k==='f')){d.items.push(...FRESH.map((i,j)=>({...i,o:o+1+j})));try{ls?.setItem(catLS('br')+':draft',JSON.stringify(d))}catch(e){}}}saveCat('اتضافت مجموعة اللحوم الفريش ('+FRESH.length+' صنف)',false,'br')}}}
+ {const x=rows.find(r=>r.id==='branch'),C=getCat('br');if(x&&isAdmin()&&!catPend('br')&&C.v>=+x.v){const f=fixFresh(C.items);if(f){const had=C.items.filter(i=>i.k==='f'||i.g==='21 - لحوم فريش').length;C.items=f;
+  {const d=getDraft('br');const fd=d&&fixFresh(d.items);if(fd){d.items=fd;try{ls?.setItem(catLS('br')+':draft',JSON.stringify(d))}catch(e){}}}
+  saveCat(had?'ظبط مجموعة اللحوم الفريش: '+FRESH.length+' صنف بس (كانت '+had+')':'اتضافت مجموعة اللحوم الفريش ('+FRESH.length+' صنف)',false,'br')}}}}
 const shouldPull=m=>m&&m.owner&&(m.owner===ME()||!IND(m)||m.id===cur);
 let syncing=null;
 function sync(){if(!CLOUD||!CL.signedIn()||!navigator.onLine){qUI();return Promise.resolve()}
