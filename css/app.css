@@ -523,3 +523,10 @@ body.cloud:not(.canwh) #nk .upz,body.cloud:not(.canwh) #nkAs{display:none}
 .dgb{display:block;color:var(--mute);font-size:12px;margin-top:4px}
 .cr.dg .bt{margin-top:10px}
 .gpw{display:block;color:var(--mute);font-size:12px;margin-top:4px}
+
+/* names of the people responsible (reports) */
+.rsp{display:grid;gap:8px;margin:6px 0 14px}
+.rspr{display:grid;grid-template-columns:minmax(96px,38%) 1fr;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.rspr span{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.rspr .srch{margin:0;height:42px}
+.rspr .srch:disabled{opacity:.7}

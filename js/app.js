@@ -211,7 +211,7 @@ $('revB').addEventListener('toggle',e=>{const d=e.target.closest?.('details[data
 $('revB').onclick=e=>{const r=e.target.closest('[data-rk]');if(r){const it=findItem(r.dataset.rk);if(it)openSheet(it);return}
  const j=e.target.closest('[data-rj]');if(j){const d=$('revB').querySelector(`details[data-g="${j.dataset.rj}"]`);if(d){d.open=true;d.scrollIntoView({block:'start',behavior:'smooth'})}}};
 /* reports: the count's summary; closing and Excel export live here */
-function repRender(){if(cur&&months[cur]?.grp)asgNames();if(!cur){$('repB').innerHTML=noCount('ابدأ جرد عشان تشوف ملخصه هنا');$('repG').innerHTML='';return}
+function repRender(){if(document.activeElement?.closest?.('#repB [data-rsp]'))return;/* typing a name: don't redraw under the finger */if(cur&&months[cur]?.grp)asgNames();if(!cur){$('repB').innerHTML=noCount('ابدأ جرد عشان تشوف ملخصه هنا');$('repG').innerHTML='';return}
  const m=months[cur],all=items(),n=all.length,done=all.filter(hasC).length,zero=all.filter(isZero).length,p=n?Math.round(done/n*100):0;
  let last='';for(const x of Object.values(counts))for(const e of x.entries||[])if(e.t>last)last=e.t;
  const ld=last?new Date(last):null;
@@ -222,7 +222,7 @@ function repRender(){if(cur&&months[cur]?.grp)asgNames();if(!cur){$('repB').inne
  $('repB').innerHTML=`<h2 class="vh">التقارير<small>${esc(lbl(cur))}</small></h2>
   <div class="rpc"><div class="rph">${st}<span>${esc(IND(m)?(m.by||m.ownerName||''):'رفعه '+(m.by||m.ownerName||'—'))}${ld&&!isNaN(ld)?' · آخر إدخال '+(ymd(ld)===ymd(new Date())?'النهارده ':ymd(ld)+' ')+ld.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):''}</span></div>
    <div class="rpp"><b class="num">${p}%</b><span>نسبة الإنجاز</span></div><div class="bar big"><i style="width:${p}%"></i></div></div>
-  <div class="kps">${k(n,'إجمالي الأصناف')+k(done,'اتجردت','ok')+k(n-done,'فاضل')+k(zero,isBr()?'رصيد صفر':'بصفر')+wh}</div>`;
+  <div class="kps">${k(n,'إجمالي الأصناف')+k(done,'اتجردت','ok')+k(n-done,'فاضل')+k(zero,isBr()?'رصيد صفر':'بصفر')+wh}</div>`+respHtml(m);
  $('repG').innerHTML=`<h4 class="vh4">${m.as?'حسب الموقع':'حسب القسم'}</h4><div class="gps">${gs.map(g=>{const l=all.filter(i=>gOf(i)===g),d=l.filter(hasC).length,q=l.length?Math.round(d/l.length*100):0;
    const who=m.grp&&isMgr(m)?(asgOf(cur).get(g)||[]):null;
    return `<div class="gp"><div class="gph"><b>${esc(g||'بدون قسم')}</b><span class="num">${d} / ${l.length}</span></div><div class="bar"><i style="width:${q}%"></i></div>${who?`<small class="gpw">${who.length?esc(who.map(x=>nmOf(x.u)).join('، ')):UW(m).free.replace('لسه ','')+' — '+UW(m).cl}</small>`:''}</div>`}).join('')}</div>`+
@@ -289,6 +289,19 @@ function lsSave(){try{ls?.setItem('jard:c:'+cur,JSON.stringify(counts))}catch(e)
 function lsLoad(){try{counts=JSON.parse(ls?.getItem('jard:c:'+cur)||'{}')}catch(e){counts={}}try{notes=JSON.parse(ls?.getItem('jard:n:'+cur)||'{}')}catch(e){notes={}}}
 function saveNote(it,txt){if(!canWrite())return toast(roMsg());const k=key(it);txt=String(txt||'').trim();if((notes[k]||'')===txt)return;if(txt)notes[k]=txt;else delete notes[k];try{ls?.setItem('jard:n:'+cur,JSON.stringify(notes))}catch(e){toast('التخزين على الجهاز مش متاح')}qNote(cur,k,txt);logH({k:'note',x:txt,c:it.c,n:it.n,w:it.w});render();toast(txt?'اتحفظت الملاحظة':'اتمسحت الملاحظة')}
 
+/* names of the people responsible: branch (kitchen, grill, take away, hall), equipment (one), warehouse (one per group); none for assets.
+   Kept as notes under '@r|x' or '@g|group' keys: the server checks '@g|' against the group's own permission */
+const RESP_BR=[['k','مسئول المطبخ'],['g','مسئول الشواية'],['t','مسئول التيك اوي'],['h','مسئول الصالة']],RESP_EQ=[['i','مسئول الجرد']];
+function respList(m,mine){if(!m||m.as)return [];if(IND(m))return (m.kind==='eq'?RESP_EQ:RESP_BR).map(([c,l])=>({k:'@r|'+c,l}));
+ const gs=[...new Set((mine?itemsOf(m.id):m.items).map(i=>i.g))];return gs.map(g=>({k:'@g|'+g,l:g}))}
+const notesOf=id=>id===cur?notes:(()=>{try{return JSON.parse(ls?.getItem('jard:n:'+id)||'{}')}catch(e){return {}}})();
+function saveResp(k,l,txt){if(!canWrite())return toast(roMsg());txt=String(txt||'').replace(/\s+/g,' ').trim();if((notes[k]||'')===txt)return;
+ if(txt)notes[k]=txt;else delete notes[k];try{ls?.setItem('jard:n:'+cur,JSON.stringify(notes))}catch(e){toast('التخزين على الجهاز مش متاح')}
+ qNote(cur,k,txt);logH({k:'resp',x:l,v:txt});toast(txt?'اتحفظ: '+l:'اتمسح: '+l)}
+function respHtml(m){const L=respList(m,true);if(!L.length)return '';const ro=!canWrite(m);const wh=!IND(m);
+ return `<h4 class="vh4">${wh?'مسئول كل مجموعة':'المسئولين اللي اتجرد معاهم'}</h4><div class="rsp">${L.map(x=>`<label class="rspr"><span>${esc(x.l)}</span><input class="srch" data-rsp="${esc(x.k)}" data-l="${esc(wh?'مسئول '+x.l:x.l)}" value="${esc(notes[x.k]||'')}" placeholder="الاسم" autocomplete="off" enterkeyhint="done"${ro?' disabled':''}></label>`).join('')}</div>`}
+$('repB').addEventListener('change',e=>{const i=e.target.closest('[data-rsp]');if(i)saveResp(i.dataset.rsp,i.dataset.l,i.value)});
+$('repB').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('[data-rsp]'))e.target.blur()});
 function subscribe(){
  counts={};notes={};if(cur)lsLoad();roApply();render();
 }
@@ -430,8 +443,9 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
 /* export */
 function brSheet(m){
  const d=new Date(m.month+'-01T00:00:00');
- const aoa=[[`${m.kind==='eq'?'جرد العدة':'الجرد الفعلي'} - فرع ${m.branch} - شهر ${d.getMonth()+1} ${d.getFullYear()} - الموظف: ${m.by||''}`],['الكود','الصنف','الوحدة','كميات الجرد','الإجمالي','ملاحظات']];
- const merges=[{s:{r:0,c:0},e:{r:0,c:5}}];let g=null;
+ const R=respList(m).map(x=>x.l+': '+(notes[x.k]||'—')).join('   ·   ');
+ const aoa=[[`${m.kind==='eq'?'جرد العدة':'الجرد الفعلي'} - فرع ${m.branch} - شهر ${d.getMonth()+1} ${d.getFullYear()} - الموظف: ${m.by||''}`],[R],['الكود','الصنف','الوحدة','كميات الجرد','الإجمالي','ملاحظات']];
+ const merges=[{s:{r:0,c:0},e:{r:0,c:5}},{s:{r:1,c:0},e:{r:1,c:5}}];let g=null;
  const gOrd=[...new Set(m.items.map(i=>i.g))];for(const it of [...m.items].sort((a,b)=>gOrd.indexOf(a.g)-gOrd.indexOf(b.g))){
   if(it.g!==g){g=it.g;merges.push({s:{r:aoa.length,c:0},e:{r:aoa.length,c:5}});aoa.push([g||'بدون قسم'])}
   const c=counts[key(it)];const has=c?.entries?.length;const zero=has&&Math.abs(c.total)<EPS;
@@ -448,8 +462,8 @@ const expRun=async()=>{
   const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[18,22,34,12,12,9,10,24,26,60].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
   const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'جرد الأصول');return saveX(wb)}
  const rows=m.items.map(it=>{const c=counts[key(it)];const has=c&&c.entries?.length;const d=has?Math.round((c.total-it.b)*1e4)/1e4:null;
-  return {'التاريخ':m.date,'كود الصنف':it.c,'اسم الصنف':it.n,'المجموعة':it.g,'المخزن':it.w,'الوحدة':it.u,'الرصيد الدفتري':it.b,'الجرد الفعلي':has?c.total:'','الفرق':d??'','الحالة':SL[status(it)],'تفاصيل الإدخال':has?exprOf(c.entries):'','ملاحظات':notes[key(it)]||''}});
- const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[12,12,34,26,20,9,14,13,11,10,30,30].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
+  return {'التاريخ':m.date,'كود الصنف':it.c,'اسم الصنف':it.n,'المجموعة':it.g,'المخزن':it.w,'الوحدة':it.u,'الرصيد الدفتري':it.b,'الجرد الفعلي':has?c.total:'','الفرق':d??'','الحالة':SL[status(it)],'تفاصيل الإدخال':has?exprOf(c.entries):'','ملاحظات':notes[key(it)]||'','مسئول المجموعة':notes['@g|'+it.g]||''}});
+ const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[12,12,34,26,20,9,14,13,11,10,30,30,18].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
  const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'الجرد');
  return saveX(wb)};
 async function saveX(wb){
@@ -504,7 +518,7 @@ function logH(ev){
  try{const a=JSON.parse(ls?.getItem('jard:h')||'[]');a.push(e);ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}catch(x){}
  qHist(e);if(hOpen)hLocal();
 }
-const KT={add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',parts:'المشاركين'};
+const KT={add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',parts:'المشاركين'};
 /* "from 12 to 14" when the event knows the total before (older events only had the total after) */
 const prTo=e=>e.pr!=null?`من <b class="num">${fmt(+e.pr)}</b> لـ <b class="num">${fmt(+e.tot)}</b>`:`<b class="num">${fmt(+e.tot)}</b>`;
 function evText(e){
@@ -519,6 +533,7 @@ function evText(e){
   case 'close':return `قفل <b>${esc(e.ml||e.x||'')}</b>`;
   case 'approve':return `اعتمد <b>${esc(e.ml||e.x||'')}</b>`;
   case 'zero':return `سجّل <b>رصيد صفر</b>${e.pr!=null?` (كان <b class="num">${fmt(+e.pr)}</b>)`:''}`;
+  case 'resp':return e.v?`${esc(e.x)}: <b>${esc(e.v)}</b>`:`مسح اسم ${esc(e.x)}`;
   case 'note':return e.x?`ملاحظة: <b>${esc(e.x)}</b>`:'مسح الملاحظة';
   case 'additem':return `ضاف صنف جديد للقايمة${e.u?' — الوحدة '+esc(e.u):''}`;
   case 'newbr':return `بدأ <b>${esc(e.ml||'')}</b>`;
@@ -653,6 +668,9 @@ async function closeCount(id,ask=true){const m=months[id];if(!m)return false;
  /* last entries still going up: wait a few seconds for them instead of refusing right away */
  if(CLOUD&&m.owner&&CL.pending()&&navigator.onLine){kick();toast('بيرفع آخر حاجات…');for(let i=0;i<25&&CL.pending();i++)await new Promise(r=>setTimeout(r,300))}
  if(CLOUD&&m.owner&&CL.pending()){toast(navigator.onLine?'لسه فيه حاجات بتترفع — جرّب تاني كمان شوية':'لازم الجرد كله يترفع الأول — شغّل النت وجرّب تاني');kick();return false}
+ {const N=notesOf(id),miss=respList(m).filter(x=>!N[x.k]);
+  if(miss.length&&!(await confirmBox('فيه أسماء مسئولين ناقصة','ناقص: '+miss.slice(0,6).map(x=>IND(m)?x.l:'مسئول '+x.l).join('، ')+(miss.length>6?' و'+(miss.length-6)+' كمان':'')+'. تقدر تكتبهم من "التقارير"، أو تقفل من غيرهم.','اقفل برضه'))){
+   if(id!==cur)setMonth(id);setTab('rep');setTimeout(()=>{const i=[...document.querySelectorAll('#repB [data-rsp]')].find(x=>!x.value&&!x.disabled);if(i){i.scrollIntoView({block:'center'});i.focus()}},150);return false}}
  const left=uncounted(id);
  if(left.length){if((await ckAsk(id,left))!=='close')return false}
  else if(ask&&!(await confirmBox('تقفل '+lbl(id)+'؟',CLOUD&&m.owner?'هيروح للأدمن يراجعه. هتفضل تقدر تعدّل فيه وتصدّره اكسيل لحد ما الأدمن يعتمده، بس مش هتقدر تمسحه. بعد 60 يوم من اعتماده بيتمسح لوحده.':'هيفضل موجود تعدّل فيه وتصدّره اكسيل.','اقفل الجرد')))return false;
@@ -1163,6 +1181,7 @@ function distRender(){const m=months[cur];if(!m)return;const A=asgOf(cur),all=m.
    const lastCh=asgRows(cur).filter(x=>x.g===g).sort((a,b)=>String(b.t).localeCompare(String(a.t)))[0];
    return `<div class="cr dg${who.length?'':' free'}"><div class="arh"><b>${esc(g)}</b><span class="tag ${who.length?(p>=100?'t-done':'t-over'):'t-none'}">${who.length?(p>=100?W.dn:W.op):W.cl}</span></div>
     <small><span class="num">${l.length}</span> صنف${m.as?' · <span class="num">'+l.reduce((a,i)=>a+(+i.b||0),0)+'</span> أصل':''} · اتجرد <span class="num">${d}</span></small><div class="bar"><i style="width:${p}%"></i></div>
+    ${!m.as?`<small class="dgb">المسئول: ${esc(notesOf(cur)['@g|'+g]||'لسه مكتبش')}</small>`:''}
     <div class="dgw">${who.length?who.map(x=>`<span class="chip">${esc(nmOf(x.u))}</span>`).join(''):'<span class="dgf">'+W.free.replace('لسه ','')+'</span>'}</div>
     ${lastCh?`<small class="dgb">${lastCh.a||who.length?'وزّعها':'غيّرها'} ${esc(nmOf(lastCh.by))} · ${esc(whenTxt(lastCh.t))}</small>`:''}
     ${ro?'':`<button class="bt" data-dge="${esc(g)}" type="button">${who.length?'غيّر الموظفين':'وزّعها'}</button>`}</div>`}).join('')}

@@ -195,14 +195,15 @@ create table if not exists public.sheet_items (
 create index if not exists sheet_items_sheet_upd on public.sheet_items (sheet_id, updated_at);
 
 -- وحدة التوزيع للصنف (الصنف = كود|مخزن): المجموعة في جرد المخزن، والموقع (a) في جرد الأصول.
--- من أصناف الجرد، أو من الأصناف اللي الموظفين ضافوها
+-- من أصناف الجرد، أو من الأصناف اللي الموظفين ضافوها.
+-- اسم مسئول المجموعة بيتحفظ كملاحظة مفتاحها '@g|اسم المجموعة'، فبيتبع صلاحية المجموعة نفسها.
 create or replace function public.item_group(sid text, key text) returns text
 language sql stable security definer set search_path = public as
-$$ select coalesce(
+$$ select case when key like '@g|%' then substr(key, 4) else coalesce(
      (select coalesce(i->>'a', i->>'g') from public.sheets s, jsonb_array_elements(s.data->'items') i
        where s.id = sid and (i->>'c') || '|' || coalesce(i->>'w', '') = key limit 1),
      (select coalesce(si.item->>'a', si.item->>'g') from public.sheet_items si
-       where si.sheet_id = sid and (si.item->>'c') || '|' || coalesce(si.item->>'w', '') = key limit 1)) $$;
+       where si.sheet_id = sid and (si.item->>'c') || '|' || coalesce(si.item->>'w', '') = key limit 1)) end $$;
 
 -- يسجّل في المجموعة دي؟ صاحب الجرد والمشرف والأدمن في كله، والموظف في المجموعات اللي اتوزعتله بس
 create or replace function public.can_write_group(sid text, grp_name text) returns boolean
