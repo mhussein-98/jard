@@ -37,7 +37,7 @@ let fWh='', fG='', fQ='', fS='all', openKey=null, view=[];
 try{ls=window.localStorage;ls.getItem('x')}catch(e){ls=null}
 try{const p=JSON.parse(ls?.getItem('jard:ui')||'{}');if(p.g!=null)fG=p.g;if(p.s)fS=p.s}catch(e){}
 
-const key=it=>it.c+'|'+it.w;
+const key=it=>it.c+'|'+it.w+(it.k?'|'+it.k:'');
 const hash=s=>{let h=5381;for(const ch of s)h=(h*33+ch.codePointAt(0))>>>0;return h.toString(36)};
 const docId=(m,it)=>(m+'__'+it.c.replace(/[^A-Za-z0-9_\-.]/g,'_')+'__'+hash(it.w)).slice(0,190);
 /* warehouse count by groups (m.grp): an employee sees and counts only the groups given to him; the owner, supervisors and the admin see everything */
@@ -55,6 +55,7 @@ function itemsOf(id){const m=months[id];if(!m)return [];if(!grpLimited(m))return
 const items=()=>itemsOf(cur);
 /* the admin or supervisor of a count by groups/locations: "الجرد" and "المراجعة" start with what they gave themselves, with a switch to see all.
    Reports, the assignment screen, closing and export still use everything */
+let fA='';try{fA=JSON.parse(ls?.getItem('jard:ui')||'{}').a||''}catch(e){}
 let MINE=true;try{MINE=sessionStorage.getItem('jard:mine')!=='0'}catch(e){}
 const mineMode=m=>!!m&&!!m.grp&&CLOUD&&isMgr(m);
 function vItems(){const m=months[cur];if(!mineMode(m)||!MINE)return items();const g=myGroups(cur);return m.items.filter(i=>g.has(unitOf(i)))}
@@ -157,11 +158,22 @@ function filters(){
  if(!whs.includes(fWh))fWh=whs[0]||'';
  $('wh').innerHTML=whs.map(w=>`<option${w===fWh?' selected':''}>${esc(w)}</option>`).join('');
  $('whRow').hidden=whs.length<2;
- const inWh=all.filter(i=>i.w===fWh);
+ const inWh0=all.filter(i=>i.w===fWh);arChips(inWh0);const inWh=inWh0.filter(inArea);
  const gs0=[...new Set(inWh.map(i=>i.g))];const gs=isBr()?gs0:gs0.sort((a,b)=>a.localeCompare(b,'ar'));
  if(fG&&!gs.includes(fG))fG='';
  $('grp').innerHTML=[['',isBr()?'كل الأقسام':'كل المجموعات',inWh.length],...gs.map(g=>[g,g,inWh.filter(i=>i.g===g).length])].map(([v,t,n])=>`<option value="${esc(v)}"${v===fG?' selected':''}>${esc(t)} (${n})</option>`).join('');
 }
+/* where each branch item is counted (one quantity, it just shows under each place it belongs to). The fresh meat group: صالة */
+const FRESH=[{"c":"34036","n":"مفروم بقري عادي 500 جم","g":"21 - لحوم فريش","u":"Unit","o":333,"id":"f1","k":"f"},{"c":"34054","n":"زند ضاني 2 كيلو","g":"21 - لحوم فريش","u":"Unit","o":334,"id":"f2","k":"f"},{"c":"32072","n":"كوارع 500 جم","g":"21 - لحوم فريش","u":"Unit","o":335,"id":"f3","k":"f"},{"c":"32071","n":"موزة اوسوبوكو 500 جم","g":"21 - لحوم فريش","u":"Unit","o":336,"id":"f4","k":"f"},{"c":"32005","n":"لحم رقبة ضاني 500 جم","g":"21 - لحوم فريش","u":"Unit","o":337,"id":"f5","k":"f"},{"c":"33007","n":"سجق مجهز 500 جم","g":"21 - لحوم فريش","u":"Unit","o":338,"id":"f6","k":"f"},{"c":"32073","n":"برجر بقرى 500 جم","g":"21 - لحوم فريش","u":"Unit","o":339,"id":"f7","k":"f"},{"c":"34047","n":"كفتة ارز 400 جم","g":"21 - لحوم فريش","u":"Unit","o":340,"id":"f8","k":"f"},{"c":"32078","n":"مواسير نخاع بالعضم","g":"21 - لحوم فريش","u":"Unit","o":341,"id":"f9","k":"f"},{"c":"32019","n":"انتركوت 400 جم","g":"21 - لحوم فريش","u":"Unit","o":342,"id":"f10","k":"f"},{"c":"32062","n":"طواجن امامي 400 جم + مجمد","g":"21 - لحوم فريش","u":"Unit","o":343,"id":"f11","k":"f"},{"c":"32063","n":"طواجن خلفي 400 جم + مجمد","g":"21 - لحوم فريش","u":"Unit","o":344,"id":"f12","k":"f"},{"c":"32064","n":"فليتو 400 جم","g":"21 - لحوم فريش","u":"Unit","o":345,"id":"f13","k":"f"},{"c":"32061","n":"اسكالوب كندوز 400 جم","g":"21 - لحوم فريش","u":"Unit","o":346,"id":"f14","k":"f"},{"c":"32070","n":"موزة بقري 400 جم","g":"21 - لحوم فريش","u":"Unit","o":347,"id":"f15","k":"f"},{"c":"32074","n":"بيكاتا كندوز 400 جم","g":"21 - لحوم فريش","u":"Unit","o":348,"id":"f16","k":"f"},{"c":"32006","n":"لحم طواجن ضاني 500 جم","g":"21 - لحوم فريش","u":"Unit","o":349,"id":"f17","k":"f"},{"c":"32004","n":"لحم موزة ضاني","g":"21 - لحوم فريش","u":"Unit","o":350,"id":"f18","k":"f"},{"c":"32080","n":"فلانك استيك من 500 الى 550 جم","g":"21 - لحوم فريش","u":"Unit","o":351,"id":"f19","k":"f"},{"c":"32081","n":"دوش كندوز 800 جم","g":"21 - لحوم فريش","u":"Unit","o":352,"id":"f20","k":"f"},{"c":"32082","n":"لحم سن كندوز 800 جم","g":"21 - لحوم فريش","u":"Unit","o":353,"id":"f21","k":"f"},{"c":"33006","n":"كفتة جاهز للشوي 500 جم","g":"21 - لحوم فريش","u":"Unit","o":354,"id":"f22","k":"f"},{"c":"32083","n":"بيت لوح كندوز","g":"21 - لحوم فريش","u":"Unit","o":355,"id":"f23","k":"f"},{"c":"31019","n":"كبدة شرائح + كبدة اسكندراني 500 جم","g":"21 - لحوم فريش","u":"Unit","o":356,"id":"f24","k":"f"}];
+const AREAS=["مطبخ","تيك اوي","شواية","صالة","بار","فطائر"];
+const AREA_OF=(()=>{const m=new Map();const L={"مطبخ":["11001","11002","11004","11005","11007","11008","11009","11012","35031","17026","11013","14037","14038","14018","14013","14006","14009","14010","14023","21001","21002","21003","35029","35028","35027","35016","35030","11029","35052","34040","34038","34046","11034","390055","12002","12003","12004","12007","12009","17021","19005","12006","13001","13002","13003","13206","13007","13014","15001","15002","15004","x-59","18001","18002","18003","18004","18005","18006","19001","27009","34007","34020","34031","34012","34006","34045","28001","28002","28003","28004","28005","28006","28007","28008","28009","28010","28011","28012","28013","28014","28015","28016","28017","28020","28021","28022","28023","28024","28025","28026","28027","28029","28030","28037","28043","29001","29007","30001","30002","29005","34037","32004","32016","31019","31015","32022","32181","33008","34048","32052","31031","34057","35026","35025","35023","35021","35008","35009","35011","35012","35013","35014","35049","35017","35010","35018","35020","24010","24004","24002","24019","24024","390036","390037","290018","290019","24062","24063","24064","24066","24012","24015","x-275","x-276","17023","290006","290007"],"تيك اوي":["11035","14017","14007","14039","14041","14030","15007","18007","18012","27016","34008","34013","34014","34024","34030","36009","24001","24020","24022","24021","24031","24033","390045","24037","24038","24042","24046","390050","290033","24075","24047","390238","390207","390203"],"شواية":["20001","34043","29004","30004","30006","33002","33001","33004","33003","32005","32009","31008","33010","32015","33005","33006","29009","29010","33007","33013","34036","31036","32039","34047","33012","24103","240060","24099","240098","24100","240099","24045","24060","24043","24058","280095","280096","24040","24009"],"صالة":["14014","24008","24071","24084","24006","24017","24072","24078","280099","250057","250059","25011","25017","290055","290056","290057","25039","25052","25059","25061","25062","25063","25064","290030","290044","290049","290050","290058","24007","24082","24083","24094","25001","250068","25035","25043","25044"],"بار":["22004","22005","22052","22007","22008","22010","22011","22027","22033","22014","22028","22017","22019","22041","17040","22056","22054","22062","22044","22045","22046","22048","22059","22049","22053","22047","22055","22051","39024","39001","39002","17031","27002","27003","27004","27005","27006","27007","28019","27011","28040","27015","27008","28044","28045","34001","240093","24018","24057","24070","280097","290023","290024"],"فطائر":["39035","39036","39037","39038","39039","39040","39041","39042","39061","39045","39064","39046","39047","39048","21009","17013","13099","17005","390061","390062","390244"]};for(const [a,cs] of Object.entries(L))for(const c of cs){if(!m.has(c))m.set(c,[]);m.get(c).push(a)}return m})();
+const areasOf=i=>i.k==='f'?['صالة']:(AREA_OF.get(String(i.c))||[]);
+const hasAreas=()=>months[cur]?.kind==='br';
+const inArea=i=>!fA||!hasAreas()||(fA==='-'?!areasOf(i).length:areasOf(i).includes(fA));
+function arChips(inWh){const on=hasAreas();$('ar').hidden=!on;if(!on)return;
+ const c={'':inWh.length,'-':0};AREAS.forEach(a=>c[a]=0);inWh.forEach(i=>{const z=areasOf(i);if(!z.length)c['-']++;z.forEach(a=>c[a]++)});
+ if(fA&&!c[fA])fA='';
+ $('ar').innerHTML=[['','كل الأماكن'],...AREAS.map(a=>[a,a]),...(c['-']?[['-','من غير تصنيف']]:[])].map(([v,t])=>`<button class="chip" data-a="${esc(v)}" aria-pressed="${v===fA}">${esc(t)}<em class="num">${c[v]}</em></button>`).join('')}
 function stChips(base){
  const c={all:base.length,none:0,ok:0,short:0,over:0,done:0,zero:0};base.forEach(i=>c[status(i)]++);
  if(isBr()&&!['all','none','done','zero'].includes(fS))fS='all';if(!isBr()&&['done','zero'].includes(fS))fS='all';
@@ -176,7 +188,7 @@ function renderList(){
  $('pBar').style.width=(all.length?tot.done/all.length*100:0)+'%';
  if(!cur){$('list').innerHTML=`<div class="up"><b>ابدأ جرد جديد</b><p>دوس تحت وابدأ. لما تخلص اقفله من "التقارير" تحت، وبعدها تلاقيه في قائمة الجرود (دوس على العنوان فوق) تعدّل فيه أو تصدّره اكسيل.</p><button class="tile newbr big2" data-newbr="1"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/></svg></span><span style="flex:1">جرد جديد<small class="notwh">جرد فرع أو جرد عدة</small><small class="whonly">جرد فرع، أو عدة، أو مخزن من كشف الرصيد</small></span></button></div>`;return}
  if(cur&&mineMode(months[cur])&&MINE&&!all.length){$('list').innerHTML=mineEmpty();$('st').innerHTML='';return}
- const pool=all.filter(i=>i.w===fWh&&(!fG||i.g===fG));
+ const pool=all.filter(i=>i.w===fWh&&inArea(i)&&(!fG||i.g===fG));
  const mm=months[cur];const free=mm?.grp&&isMgr(mm)&&!mm.approved?[...new Set(mm.items.map(unitOf))].filter(g=>!asgOf(cur).has(g)).length:0;
  $('dgn').hidden=!free;if(free)$('dgnT').textContent=free+' '+UW(mm).one+' '+UW(mm).free+' — '+UW(mm).cl+' على الموظفين';
  const base=fQ.trim()?search(pool,fQ):pool;
@@ -242,7 +254,8 @@ function repRender(){if(document.activeElement?.closest?.('#repB [data-rsp]'))re
    return `<div class="gp"><div class="gph"><b>${esc(g||'بدون قسم')}</b><span class="num">${d} / ${l.length}</span></div><div class="bar"><i style="width:${q}%"></i></div>${who?`<small class="gpw">${who.length?esc(who.map(x=>nmOf(x.u)).join('، ')):UW(m).free.replace('لسه ','')+' — '+UW(m).cl}</small>`:''}</div>`}).join('')}</div>`+
   (m.grp&&isMgr(m)?(()=>{const P=perPerson(cur);return `<h4 class="vh4">حسب الموظف</h4><div class="gps">${P.size?[...P].map(([u,o])=>{const q=o.n?Math.round(o.d/o.n*100):0;
    return `<div class="gp"><div class="gph"><b>${esc(nmOf(u))}</b><span class="num">${o.d} / ${o.n}</span></div><div class="bar"><i style="width:${q}%"></i></div><small class="gpw">${esc(o.gs.join('، '))}</small></div>`}).join(''):'<div class="gp"><small class="gpw">لسه محدش اتوزعله حاجة — وزّع من "المزيد"</small></div>'}</div>`})():'')}
-function saveUI(){try{ls?.setItem('jard:ui',JSON.stringify({g:fG,s:fS}))}catch(e){}}
+function saveUI(){try{ls?.setItem('jard:ui',JSON.stringify({g:fG,s:fS,a:fA}))}catch(e){}}
+$('ar').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;fA=b.dataset.a;fG='';saveUI();filters();render()};
 
 /* sheet */
 function findItem(k){return items().find(i=>key(i)===k)}
@@ -783,10 +796,10 @@ const catT=t=>t==='eq'?'eq':'br';
 const catLS=t=>catT(t)==='eq'?'jard:cat:eq':'jard:cat';
 const catQK=t=>catT(t)==='eq'?'cat:eq':'cat';
 const catPend=t=>{const p=CL?.pendingKeys?.('catalog');return !!p&&p.has(catQK(t))};
-function normCat(c){return {v:Math.max(1,+c.v||1),at:c.at||null,by:c.by||'',items:(c.items||[]).map((i,ix)=>{const x={id:String(i.id||('i'+(i.o??ix+1))),c:String(i.c??''),n:String(i.n??''),g:String(i.g??''),u:String(i.u??''),o:+(i.o??ix+1)};if(Array.isArray(i.p))x.p=i.p.map(p=>({l:String(p.l),f:+p.f})).filter(p=>p.f>0);return x}).filter(i=>i.n)}}
+function normCat(c){return {v:Math.max(1,+c.v||1),at:c.at||null,by:c.by||'',items:(c.items||[]).map((i,ix)=>{const x={id:String(i.id||('i'+(i.o??ix+1))),c:String(i.c??''),n:String(i.n??''),g:String(i.g??''),u:String(i.u??''),o:+(i.o??ix+1)};if(Array.isArray(i.p))x.p=i.p.map(p=>({l:String(p.l),f:+p.f})).filter(p=>p.f>0);if(i.k)x.k=String(i.k);return x}).filter(i=>i.n)}}
 function getCat(t){t=catT(t);if(CATS[t])return CATS[t];let c=null;try{c=JSON.parse(ls?.getItem(catLS(t))||'null')}catch(e){}
  if(c&&Array.isArray(c.items))c.items.forEach(i=>{if(i.n==='مميار مجهز')i.n='ممبار مجهز'});
- CATS[t]=c&&Array.isArray(c.items)?normCat(c):{v:1,at:null,by:'',items:(t==='eq'?EQ_TPL.map(i=>({...i,id:'e'+i.o})):BR_TPL.map(i=>({...i,id:'i'+i.o})))};return CATS[t]}
+ CATS[t]=c&&Array.isArray(c.items)?normCat(c):{v:1,at:null,by:'',items:(t==='eq'?EQ_TPL.map(i=>({...i,id:'e'+i.o})):BR_TPL.map(i=>({...i,id:'i'+i.o})).concat(FRESH.map(i=>({...i}))))};return CATS[t]}
 function catInfo(){const C=getCat(mgT);const B=getCat('br'),E=getCat('eq');$('mgV').textContent='V'+B.v;$('mgVV').textContent='V'+C.v;$('mgS').textContent='الفروع '+B.items.length+' صنف · العدة '+E.items.length+' صنف';
  document.querySelectorAll('#mgK [data-k]').forEach(b=>b.setAttribute('aria-checked',b.dataset.k===mgT));
  const d=C.at?new Date(C.at):null;$('mgI').textContent='النسخة V'+C.v+' · '+C.items.length+' صنف'+(d&&!isNaN(d)?' · آخر تعديل '+ymd(d)+(C.by?' بواسطة '+C.by:''):(mgT==='eq'?' · القايمة الأصلية من شيت جرد الصيني':' · القايمة الأصلية من شيت الميرغني'))}
@@ -841,9 +854,9 @@ $('ieR').onclick=()=>{ieP=null;ieRenderP();toast('هترجع تتحسب من ا�
 $('ieGo').onclick=()=>{if(!isOwnerF)return toast('تعديل قايمة الأصناف لصاحب الصفحة بس');const C=getCat(mgT);const n=$('ieN').value.replace(/\s+/g,' ').trim(),c=$('ieC').value.trim(),u=$('ieU').value.trim();
  const g=$('ieG').value==='__n'?$('ieGn').value.trim():$('ieG').value;
  $('ieN').classList.toggle('bad',!n);$('ieGn').classList.toggle('bad',$('ieG').value==='__n'&&!g);if(!n||!g)return toast('كمّل البيانات الناقصة');
- const dup=c&&C.items.find(i=>i.c===c&&i.id!==ieId);if(dup){$('ieC').classList.add('bad');return toast('الكود ده بتاع: '+dup.n)}
+ const dup=c&&C.items.find(i=>i.c===c&&i.id!==ieId&&!i.k===!C.items.find(x=>x.id===ieId)?.k);if(dup){$('ieC').classList.add('bad');return toast('الكود ده بتاع: '+dup.n)}
  const old=ieId?C.items.find(i=>i.id===ieId):null;
- const it={id:ieId||'c'+Date.now().toString(36),c:c||(old&&String(old.c).startsWith('x-')?old.c:'x-'+Date.now().toString(36)),n,g,u,o:old?.o??(Math.max(0,...C.items.map(i=>i.o||0))+1)};if(ieP!=null)it.p=ieP;
+ const it={id:ieId||'c'+Date.now().toString(36),c:c||(old&&String(old.c).startsWith('x-')?old.c:'x-'+Date.now().toString(36)),n,g,u,o:old?.o??(Math.max(0,...C.items.map(i=>i.o||0))+1)};if(ieP!=null)it.p=ieP;if(old?.k)it.k=old.k;
  let desc;
  if(old){const ch=[];if(old.n!==n)ch.push('الاسم');if((String(old.c).startsWith('x-')?'':old.c)!==c)ch.push('الكود');if(old.u!==u)ch.push('الوحدة');if(old.g!==g)ch.push('القسم');if(JSON.stringify(old.p||null)!==JSON.stringify(it.p||null))ch.push('أزرار التعبئة');
   if(!ch.length){$('ie').classList.remove('on');return toast('مفيش تغيير')}
@@ -1053,7 +1066,8 @@ async function pullCatalog(){const rows=(await CL.rest.sel('catalog','select=id,
  for(const t of ['br','eq']){const x=rows.find(r=>r.id===(t==='eq'?'eq':'branch'));const C=getCat(t);const pend=catPend(t);
   if(!x){if(isAdmin()&&!pend)qCatalog(t);continue}
   if(+x.v>C.v&&!pend){const N=CATS[t]=normCat(x);try{ls?.setItem(catLS(t),JSON.stringify(N))}catch(e){}catInfo();syncSession();if($('mg').classList.contains('on'))mgRender();toast((t==='eq'?'أصناف العدة':'قايمة الأصناف')+' اتحدثت لـ V'+N.v)}
-  else if(C.v>+x.v&&isAdmin()&&!pend)qCatalog(t)}}
+  else if(C.v>+x.v&&isAdmin()&&!pend)qCatalog(t)}
+ {const x=rows.find(r=>r.id==='branch'),C=getCat('br');if(x&&isAdmin()&&!catPend('br')&&C.v>=+x.v&&!C.items.some(i=>i.k==='f')){const o=Math.max(0,...C.items.map(i=>i.o||0));C.items.push(...FRESH.map((i,j)=>({...i,o:o+1+j})));saveCat('اتضافت مجموعة اللحوم الفريش ('+FRESH.length+' صنف)',false,'br')}}}
 const shouldPull=m=>m&&m.owner&&(m.owner===ME()||!IND(m)||m.id===cur);
 let syncing=null;
 function sync(){if(!CLOUD||!CL.signedIn()||!navigator.onLine){qUI();return Promise.resolve()}
@@ -1315,7 +1329,7 @@ $('admC').onclick=e=>{const b=e.target.closest('[data-t]');if(b){admTab=b.datase
 $('admB').onclick=admOpen;$('admX').onclick=()=>$('adm').classList.remove('on');$('admR').onclick=admLoad;
 
 /* backup */
-const cleanIt=i=>{const o={c:i.c,n:i.n,g:i.g,u:i.u};if(i.w!=null)o.w=i.w;if(i.b!=null)o.b=i.b;if(i.o!=null)o.o=i.o;if(i.id)o.id=i.id;if(Array.isArray(i.p))o.p=i.p;if(i.local)o.local=1;if(i.xi)o.xi=1;if(i.a!=null)o.a=i.a;if(Array.isArray(i.ids))o.ids=i.ids;return o};
+const cleanIt=i=>{const o={c:i.c,n:i.n,g:i.g,u:i.u};if(i.w!=null)o.w=i.w;if(i.b!=null)o.b=i.b;if(i.o!=null)o.o=i.o;if(i.id)o.id=i.id;if(Array.isArray(i.p))o.p=i.p;if(i.local)o.local=1;if(i.xi)o.xi=1;if(i.a!=null)o.a=i.a;if(Array.isArray(i.ids))o.ids=i.ids;if(i.k)o.k=i.k;return o};
 const clean=m=>({...m,items:m.items.map(cleanIt)});
 const saveMonth=id=>{try{ls?.setItem('jard:m:'+id,JSON.stringify(clean(months[id])))}catch(e){toast('مساحة التخزين مش كفاية')}qSheet(id)};
 function lsAll(){const o={v:1,at:new Date().toISOString(),months:{},counts:{},notes:{},hist:[],cat:getCat('br'),catEq:getCat('eq')};
