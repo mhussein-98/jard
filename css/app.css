@@ -547,3 +547,10 @@ body[data-tab="rep"] #mineK,body[data-tab="more"] #mineK{display:none}
 .up .row2{display:flex;gap:8px;margin-top:12px}
 .up .row2 .bt{flex:1;height:44px;margin:0;border:1.5px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);font-weight:700;font-size:15px}
 .up .row2 .bt.pri{background:var(--ink);color:var(--bg)}
+
+/* print code window */
+#plD .plc{font:700 40px/1.15 ui-monospace,Consolas,monospace;letter-spacing:.12em;text-align:center;padding:16px 8px;border:1.5px solid var(--line,#ddd);border-radius:16px;margin:8px 0 14px;user-select:all;-webkit-user-select:all}
+#plD .plu{font:600 17px/1.4 ui-monospace,Consolas,monospace;text-align:center;margin:2px 0 8px;user-select:all;-webkit-user-select:all;word-break:break-all}
+#plD .plh{margin:0;text-align:center;font-size:14px;opacity:.8}
+#plD .bt{width:100%;margin-top:10px}
+#plD .plt{margin-top:10px;font-weight:600;opacity:1}

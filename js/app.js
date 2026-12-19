@@ -544,20 +544,25 @@ async function pdfGo(filtered){const m=months[cur];if(!IND(m))return;$('pdfD').c
 $('pdfB').onclick=()=>{const m=months[cur];if(!IND(m))return toast('ابدأ جرد الأول');
  const fl=fltLabel();$('pdfFs').textContent=fl?fl+' · '+view.length+' صنف — من غير إمضاءات':'مفيش فلتر دلوقتي — اختار من شاشة الجرد الأول';$('pdfF').disabled=!fl;
  $('pdfAs').textContent=m.items.length+' صنف، والفاضي ليه خانة تتكتب بالإيد، وخانات الإمضاء في الآخر';$('pdfL').hidden=!onSrv(cur);$('pdfD').classList.add('on')};
-/* print link: a secret link to this count that opens on the branch computer, no account, read only, 7 days */
+/* print link: a secret link to this count that opens on the branch computer, no account, read only, one hour */
 $('pdfL').onclick=async()=>{const m=months[cur];if(!onSrv(cur))return;if(!navigator.onLine)return toast('محتاج نت عشان تعمل الرابط');
  const b=$('pdfL');b.disabled=true;
  try{if(CL.pending&&CL.pending()){await CL.flush().catch(()=>{})}
   const r=await CL.rest.rpc('make_print_link',{sid:cur});const tk=r?.token;if(!tk)throw new Error('no token');
-  const url=new URL('print.html',location.href.split('#')[0]).href+'#t='+tk;
-  const txt=(m.kind==='eq'?'جرد عدة فرع ':'جرد فرع ')+m.branch+' — رابط الطباعة (شغال 7 أيام):';
+  const base=new URL('p/',location.href.split('#')[0]).href;const code=tk.slice(0,4)+'-'+tk.slice(4);
+  const url=base+'#'+tk;const until=new Date(r.expires_at).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
+  $('plT').textContent='شغال لحد '+until+' بس (ساعة من وقت ما اتعمل)، وبيفتح الجرد ده بس للطباعة.';
   $('pdfD').classList.remove('on');
-  const mob=navigator.userAgentData?.mobile??/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  if(mob&&navigator.share){try{await navigator.share({title:txt,text:txt,url});return}catch(e){if(e?.name==='AbortError')return}}
-  try{await navigator.clipboard.writeText(url);toast('اتنسخ الرابط — الصقه في واتساب الفرع',5000)}
-  catch(e){await confirmBox('رابط الطباعة',url,'تمام')}}
+  $('plS').textContent=lbl(cur);
+  $('plC').textContent=code;$('plU').textContent=base.replace(/^https?:\/\//,'').replace(/\/$/,'');
+  $('plSh').onclick=async()=>{const txt=(m.kind==='eq'?'جرد عدة فرع ':'جرد فرع ')+m.branch+' — للطباعة. الكود: '+code+' (شغال لحد '+until+')';
+   const mob=navigator.userAgentData?.mobile??/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+   if(mob&&navigator.share){try{await navigator.share({title:txt,text:txt,url});return}catch(e){if(e?.name==='AbortError')return}}
+   try{await navigator.clipboard.writeText(txt+'\n'+url);toast('اتنسخ — الصقه في واتساب الفرع',5000)}catch(e){toast('انسخ الكود من فوق')}};
+  $('plD').classList.add('on')}
  catch(e){toast(authErr?authErr(e):'معرفتش أعمل الرابط — جرّب تاني')}
  finally{b.disabled=false}};
+$('plX').onclick=()=>$('plD').classList.remove('on');
 $('pdfA').onclick=()=>pdfGo(false);$('pdfF').onclick=()=>pdfGo(true);$('pdfX').onclick=()=>$('pdfD').classList.remove('on');
 const expUI=(st,a,b)=>{const x=$('exp');x.classList.remove('busy','done');if(st)x.classList.add(st);$('expT').textContent=a;$('expS').textContent=b};
 $('exp').onclick=async()=>{if(!months[cur])return toast('ابدأ جرد الأول، وبعدين صدّر');expUI('busy','بيجهّز الملف…',fname());await new Promise(r=>setTimeout(r,80));

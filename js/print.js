@@ -13,16 +13,26 @@ function exprOf(en){const many=en.length>1;return en.map(e=>{let p=e.z?'0':Strin
 const show=h=>{$('app').innerHTML=h};
 const fail=(t,p)=>show(`<div class="msg"><b>${esc(t)}</b><p class="muted">${esc(p)}</p></div>`);
 
-const tok=(new URLSearchParams(location.hash.slice(1))).get('t')||'';
+/* the code comes in the link (#K7PM3XQA, or the older #t=…), or is typed in the box */
+const h=decodeURIComponent(location.hash.slice(1));
+const tok=((new URLSearchParams(h)).get('t')||h).toUpperCase().replace(/[^A-Z0-9]/g,'');
+function ask(err){show(`<div class="hd"><img src="icons/icon.svg" alt=""><div><h1>طباعة الجرد</h1><p class="sub">اكتب الكود اللي ظهر في التطبيق</p></div></div>
+ <form class="card" id="cf" autocomplete="off"><input id="ci" class="code" maxlength="12" placeholder="XXXX-XXXX" inputmode="latin" autocapitalize="characters" spellcheck="false" aria-label="الكود" value="${esc(err?fmtCode(tok):'')}">
+ ${err?`<p class="err">${esc(err)}</p>`:''}<button class="bt pri" type="submit"><span>افتح الجرد</span></button></form>
+ <p class="ft">الكود 8 حروف وأرقام، والكبير زي الصغير. بيشتغل ساعة واحدة من وقت ما اتعمل.</p>`);
+ const i=$('ci');i.focus();i.select();
+ i.oninput=()=>{const v=i.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);const f=fmtCode(v);if(i.value!==f)i.value=f};
+ $('cf').onsubmit=e=>{e.preventDefault();const v=i.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(v.length!==8){i.focus();return}location.hash=v}}
+function fmtCode(v){return v.length>4?v.slice(0,4)+'-'+v.slice(4):v}
 /* another link pasted in the same tab: start over with it */
 addEventListener('hashchange',()=>location.reload());
 const cfg=window.JARD_CONFIG||{};
-if(!tok)return fail('الرابط ناقص','اطلب من اللي عمل الجرد يبعتلك رابط الطباعة تاني.');
 if(!cfg.supabaseUrl||!cfg.supabaseKey)return fail('الصفحة مش متوصلة بالسيرفر','');
+if(!tok)return ask('');
 
 let S=null;
 fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/rest/v1/rpc/print_sheet',{method:'POST',cache:'no-store',headers:{apikey:cfg.supabaseKey,'Content-Type':'application/json'},body:JSON.stringify({tok})})
- .then(r=>r.ok?r.text():Promise.reject(r.status)).then(t=>{try{return JSON.parse(t||'null')}catch(e){return null}}).then(p=>{if(!p)return fail('الرابط ده مش شغال','يا إما خلص (الرابط بيعيش 7 أيام)، يا إما الجرد اتمسح. اطلب رابط جديد من التطبيق.');S=load(p);page()})
+ .then(r=>r.ok?r.text():Promise.reject(r.status)).then(t=>{try{return JSON.parse(t||'null')}catch(e){return null}}).then(p=>{if(!p)return ask('الكود ده مش شغال: اتأكد من الحروف، أو يمكن خلص (بيعيش ساعة واحدة) أو الجرد اتمسح.');S=load(p);page()})
  .catch(()=>fail('معرفتش أفتح الجرد','اتأكد إن النت شغال وجرّب تاني.'));
 
 function load(p){const d=p.data||{};const kind=p.kind==='eq'?'eq':'br';const w=d.branch||'';
@@ -39,7 +49,8 @@ function page(){
  show(`<div class="hd"><img src="icons/icon.svg" alt=""><div><h1>${esc(title())}</h1><p class="sub">الموظف: ${esc(S.d.by||'—')}</p></div></div>
  <div class="card"><button class="bt pri" data-p="" type="button"><span>اطبع الجرد كله<small>${S.items.length} صنف، وخانات الإمضاء في الآخر</small></span><em>PDF</em></button></div>
  ${areas.length?`<div class="card"><h2>أو مكان واحد</h2><p class="muted">من غير إمضاءات</p><div class="grid">${areas.map(([a,n])=>`<button class="bt" data-p="${esc(a)}" type="button"><span>${esc(a)}</span><em>${n} صنف</em></button>`).join('')}</div></div>`:''}
- <p class="ft">الملف بيتفتح في صفحة جديدة، اطبعه من هناك (Ctrl + P).${S.exp?' · الرابط شغال لحد '+esc(ymd(S.exp)):''}</p>`);
+ <p class="ft">الملف بيتفتح في صفحة جديدة، اطبعه من هناك (Ctrl + P).${S.exp?' · الكود شغال لحد '+esc(S.exp.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})):''} · <a href="#" id="other">كود تاني</a></p>`);
+ $('other').onclick=e=>{e.preventDefault();location.hash=''};
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go(b.dataset.p,b))}
 
 function data(area){

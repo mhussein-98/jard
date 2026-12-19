@@ -495,7 +495,8 @@ grant execute on function public.restore_sheet(text), public.purge_sheet(text), 
 revoke all on public.allowed, public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog, public.assign from anon;
 
 -- ---------- رابط الطباعة: جرد فرع أو عدة يتفتح على كمبيوتر الفرع من غير حساب ----------
--- اللي يقدر يشوف الجرد بيعمل رابط سري (64 حرف) بيعيش 7 أيام. الرابط بيقرا الجرد بس (الأصناف والإدخالات وأسماء المسئولين)، ومش بيعدّل حاجة.
+-- اللي يقدر يشوف الجرد بيعمل كود سري (8 حروف تتكتب بالإيد، زي K7PM-3XQA) بيعيش ساعة واحدة من وقت ما اتعمل.
+-- 32 حرف ممكن في كل خانة = أكتر من تريليون احتمال، فتخمين كود شغال من بين الكام كود اللي شغالين مش عملي. الرابط بيقرا الجرد بس (الأصناف والإدخالات وأسماء المسئولين)، ومش بيعدّل حاجة.
 create table if not exists public.print_links (
   token text primary key,
   sheet_id text not null references public.sheets (id) on delete cascade,
@@ -508,7 +509,8 @@ create index if not exists print_links_sheet on public.print_links (sheet_id);
 
 create or replace function public.make_print_link(sid text) returns json
 language plpgsql security definer set search_path = public as
-$$ declare t text; x timestamptz;
+$$ declare t text; x timestamptz; b bytea; i int;
+  abc constant text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 begin
   if not public.can_read_sheet(sid) then raise exception 'not allowed'; end if;
   if not exists (select 1 from public.sheets where id = sid and kind in ('br','eq') and not deleted) then
@@ -516,10 +518,15 @@ begin
   end if;
   delete from public.print_links where expires_at < now();
   select l.token, l.expires_at into t, x from public.print_links l
-    where l.sheet_id = sid and l.expires_at > now() + interval '1 day' order by l.expires_at desc limit 1;
+    where l.sheet_id = sid and l.expires_at > now() + interval '45 minutes' order by l.expires_at desc limit 1;
   if t is null then
-    t := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
-    x := now() + interval '7 days';
+    loop
+      b := decode(replace(gen_random_uuid()::text, '-', ''), 'hex');
+      t := '';
+      foreach i in array array[0,1,2,3,4,5,10,11] loop t := t || substr(abc, 1 + get_byte(b, i) % 32, 1); end loop;
+      exit when not exists (select 1 from public.print_links where token = t);
+    end loop;
+    x := now() + interval '1 hour';
     insert into public.print_links (token, sheet_id, expires_at) values (t, sid, x);
   end if;
   return json_build_object('token', t, 'expires_at', x);
@@ -534,7 +541,7 @@ $$ select json_build_object(
                          from public.entries e where e.sheet_id = s.id and not e.deleted), '[]'::json),
     'names', coalesce((select json_object_agg(n.k, n.txt) from public.notes n where n.sheet_id = s.id and n.k like '@r|%'), '{}'::json))
   from public.print_links l join public.sheets s on s.id = l.sheet_id
-  where length(tok) >= 32 and l.token = tok and l.expires_at > now() and not s.deleted $$;
+  where l.token = upper(regexp_replace(coalesce(tok, ''), '[^A-Za-z0-9]', '', 'g')) and l.expires_at > now() and not s.deleted $$;
 
 revoke all on public.print_links from anon, authenticated;
 revoke execute on function public.make_print_link(text) from public, anon;
