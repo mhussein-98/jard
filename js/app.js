@@ -538,7 +538,9 @@ async function pdfGo(filtered){const m=months[cur];if(!IND(m))return;$('pdfD').c
  const name=(fname().replace(/\.xlsx$/,'')+(filtered?'_'+(fltLabel()||'مفلتر'):'')).replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,'_')+'.pdf';
  toast('بيجهّز الـ PDF…',8000);
  try{const blob=await JardPDF.make(pdfData(m,filtered));const file=new File([blob],name,{type:'application/pdf'});
-  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:name});toast('✓ جاهز');return}catch(e){if(e?.name==='AbortError')return}}
+  /* phone: the share sheet (WhatsApp, print…); computer: a normal download (Windows' share window isn't what you want there) */
+  const mob=navigator.userAgentData?.mobile??/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  if(mob&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:name});toast('✓ جاهز');return}catch(e){if(e?.name==='AbortError')return}}
   if(saveFile(name,blob))toast('✓ اتنزّل: '+name);else toast('التنزيل مش متاح هنا')}
  catch(e){console.error(e);toast('معرفتش أعمل الـ PDF — جرّب تاني')}}
 $('pdfB').onclick=()=>{const m=months[cur];if(!IND(m))return toast('ابدأ جرد الأول');
