@@ -116,8 +116,9 @@ const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${Str
 function expr(en){const many=en.length>1;return en.map(e=>{let p=e.z?'0':String(e.e||e.v).replace(/\*/g,'×').replace(/\//g,'÷');if(many&&/[×÷+\-]/.test(p.replace(/^-/,'')))p='('+p+')';return p}).reduce((a,p,i)=>i===0?p:a+(p.startsWith('-')?p:'+'+p),'')}
 const lr=t=>'\u202A'+t+'\u202C';
 const kindOf=m=>m.as?'as':m.kind==='eq'?'eq':m.kind==='br'?'br':'wh';
-/* branch: the chefs sign; warehouse: whoever is responsible for each group; assets: for each location. The accountant always */
-const SIGN_BR=['شيف المطبخ','شيف الشواية','مسئول التيك اوي','مسئول الصالة','المحاسب'];
+/* branch: the chefs and the accountant; equipment: the one person who counted it; warehouse: whoever is responsible for each group,
+   assets: for each location, and the accountant */
+const SIGN_BR=['شيف المطبخ','شيف الشواية','مسئول التيك اوي','مسئول الصالة','المحاسب'],SIGN_EQ=['مسئول الجرد'];
 function title(m){const k=kindOf(m);const d=new Date(((k==='br'||k==='eq')?m.month+'-01':m.date)+'T00:00:00');const mo=isNaN(d)?'':MON[d.getMonth()]+' '+d.getFullYear();
  return k==='br'?'جرد فرع '+(m.branch||'')+' — '+mo:k==='eq'?'جرد عدة فرع '+(m.branch||'')+' — '+mo:k==='as'?'جرد الأصول — '+mo:'جرد المخزن — '+mo}
 /* sections: groups (g), or locations (w) for assets */
@@ -134,7 +135,7 @@ function sheet(o){const m=o.m,k=kindOf(m),sec=secOf(m),wh=k==='wh',as=k==='as';
   if(wh||as){row.b=num(+it.b||0);const d=has?t-(+it.b||0):null;row.d=d==null?'':Math.abs(d)<EPS?'0':(d>0?'+':'')+num(d)}
   G.rows.push(row)}
  const by=p=>({l:'مسئول '+p,name:wh?(o.names?.['@g|'+p]||''):''});
- const sign=o.tag?null:k==='br'||k==='eq'?(o.part?null:SIGN_BR.map(l=>({l,name:''})))
+ const sign=o.tag?null:k==='br'||k==='eq'?(o.part?null:(k==='eq'?SIGN_EQ:SIGN_BR).map(l=>({l,name:''})))
   :[...(o.part?[o.part]:groups.map(G=>G.g)).map(by),{l:'المحاسب',name:''}];
  const now=new Date();const extra=o.part||o.tag||'';
  return {title:title(m)+(extra?' — '+extra:''),tag:'',sub:(k==='br'||k==='eq')?'الموظف: '+(m.by||'—'):'تاريخ الجرد: '+(m.date?lr(m.date):'—'),info:'',
