@@ -537,3 +537,13 @@ body.cloud:not(.canwh) #nk .upz,body.cloud:not(.canwh) #nkAs{display:none}
 .seg.mine{grid-template-columns:1fr 1fr;margin:8px 12px 0}
 body[data-tab="rep"] #mineK,body[data-tab="more"] #mineK{display:none}
 .seg.mine .num{opacity:.75;font-size:12px;margin-inline-start:4px}
+/* unpublished item edits: publish / discard */
+.pubbox{flex-wrap:wrap}
+#mgDr{flex:1 1 100%;display:flex;gap:8px}
+#mgDr .bt{flex:1;width:auto;height:42px;margin:0;border:1.5px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);font-weight:700;font-size:14px;transition:transform .12s}
+#mgDr .bt:active{transform:scale(.97)}
+#mgDr .bt.pri{background:var(--ink);color:var(--bg)}
+/* "nothing assigned to you" buttons */
+.up .row2{display:flex;gap:8px;margin-top:12px}
+.up .row2 .bt{flex:1;height:44px;margin:0;border:1.5px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);font-weight:700;font-size:15px}
+.up .row2 .bt.pri{background:var(--ink);color:var(--bg)}
