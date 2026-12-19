@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>طباعة الجرد</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+ *{box-sizing:border-box}
+ body{margin:0;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;background:#f6f1ec;color:#1b1b1b;min-height:100vh;display:flex;justify-content:center}
+ main{width:100%;max-width:560px;padding:28px 18px 40px}
+ .hd{display:flex;align-items:center;gap:12px;margin-bottom:18px}.hd img{width:44px;height:44px}
+ h1{font-size:24px;margin:0}
+ .sub{color:#6b6157;font-size:15px;margin:4px 0 0}
+ .card{background:#fff;border-radius:16px;padding:16px;margin-top:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+ .bt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:58px;padding:10px 16px;border:1.5px solid #1b1b1b;border-radius:14px;background:#fff;color:#1b1b1b;font:inherit;font-size:17px;font-weight:700;cursor:pointer;text-align:right;transition:transform .12s}
+ .bt:active{transform:scale(.98)}.bt:hover{background:#faf6f2}
+ .bt.pri{background:#1b1b1b;color:#fff}.bt.pri:hover{background:#333}
+ .bt small{display:block;font-weight:400;font-size:13px;opacity:.75}
+ .bt em{font-style:normal;font-size:14px;font-weight:400;opacity:.75;white-space:nowrap}
+ .bt[disabled]{opacity:.5;cursor:wait}
+ .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+ .grid .bt{min-height:52px;font-size:16px}
+ h2{font-size:16px;margin:0 0 4px}
+ .muted{color:#6b6157;font-size:14px;margin:0}
+ .msg{text-align:center;padding:40px 10px}.msg b{display:block;font-size:20px;margin-bottom:8px}
+ .ft{color:#8a7f74;font-size:13px;text-align:center;margin-top:18px}
+</style>
+</head>
+<body>
+<main id="app"><div class="msg"><b>جارٍ التحميل…</b></div></main>
+<script src="js/config.js"></script>
+<script src="js/areas.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/print.js"></script>
+</body>
+</html>

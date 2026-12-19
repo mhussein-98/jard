@@ -1,6 +1,6 @@
 /* Service Worker: يخلّي التطبيق يتفتح ويشتغل من غير نت.
    مع كل نشر لنسخة جديدة من الكود زوّد رقم VERSION (1.1 ← 1.2 ← 1.3 …) عشان الموبايلات تاخد الملفات الجديدة. */
-const VERSION = '2.5';
+const VERSION = '2.6';
 const CACHE = 'jard-' + VERSION;
 const SHELL = [
   './',
@@ -10,6 +10,7 @@ const SHELL = [
   'js/cloud.js',
   'js/app.js',
   'js/pdf.js',
+  'js/areas.js',
   'js/pwa.js',
   'vendor/xlsx.full.min.js',
   'fonts/fonts.css',
@@ -56,6 +57,8 @@ self.addEventListener('fetch', e => {
   }
 
   // فتح الصفحة: النسخة المحفوظة على طول (سريع ومن غير نت). النسخة الجديدة بتيجي لما VERSION يتغير.
+  // صفحة الطباعة بتتفتح من النت على طول (مش صفحة التطبيق)
+  if (req.mode === 'navigate' && url.pathname.endsWith('/print.html')) return;
   if (req.mode === 'navigate') {
     e.respondWith(caches.match('index.html').then(hit => hit || fetch(req)));
     return;

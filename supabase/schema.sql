@@ -494,6 +494,54 @@ revoke execute on function public.purge_old(), public.restore_sheet(text), publi
 grant execute on function public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) to authenticated;
 revoke all on public.allowed, public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog, public.assign from anon;
 
+-- ---------- رابط الطباعة: جرد فرع أو عدة يتفتح على كمبيوتر الفرع من غير حساب ----------
+-- اللي يقدر يشوف الجرد بيعمل رابط سري (64 حرف) بيعيش 7 أيام. الرابط بيقرا الجرد بس (الأصناف والإدخالات وأسماء المسئولين)، ومش بيعدّل حاجة.
+create table if not exists public.print_links (
+  token text primary key,
+  sheet_id text not null references public.sheets (id) on delete cascade,
+  created_by uuid not null default auth.uid() references public.profiles (id),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+alter table public.print_links enable row level security;
+create index if not exists print_links_sheet on public.print_links (sheet_id);
+
+create or replace function public.make_print_link(sid text) returns json
+language plpgsql security definer set search_path = public as
+$$ declare t text; x timestamptz;
+begin
+  if not public.can_read_sheet(sid) then raise exception 'not allowed'; end if;
+  if not exists (select 1 from public.sheets where id = sid and kind in ('br','eq') and not deleted) then
+    raise exception 'print links are for branch and equipment counts';
+  end if;
+  delete from public.print_links where expires_at < now();
+  select l.token, l.expires_at into t, x from public.print_links l
+    where l.sheet_id = sid and l.expires_at > now() + interval '1 day' order by l.expires_at desc limit 1;
+  if t is null then
+    t := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+    x := now() + interval '7 days';
+    insert into public.print_links (token, sheet_id, expires_at) values (t, sid, x);
+  end if;
+  return json_build_object('token', t, 'expires_at', x);
+end $$;
+
+create or replace function public.print_sheet(tok text) returns json
+language sql stable security definer set search_path = public as
+$$ select json_build_object(
+    'kind', s.kind, 'data', s.data, 'expires_at', l.expires_at, 'closed', s.closed_at is not null,
+    'extra', coalesce((select json_agg(si.item order by si.updated_at) from public.sheet_items si where si.sheet_id = s.id), '[]'::json),
+    'entries', coalesce((select json_agg(json_build_object('k', e.k, 'e', e.e, 'v', e.v, 'z', e.z) order by e.t, e.id)
+                         from public.entries e where e.sheet_id = s.id and not e.deleted), '[]'::json),
+    'names', coalesce((select json_object_agg(n.k, n.txt) from public.notes n where n.sheet_id = s.id and n.k like '@r|%'), '{}'::json))
+  from public.print_links l join public.sheets s on s.id = l.sheet_id
+  where length(tok) >= 32 and l.token = tok and l.expires_at > now() and not s.deleted $$;
+
+revoke all on public.print_links from anon, authenticated;
+revoke execute on function public.make_print_link(text) from public, anon;
+grant execute on function public.make_print_link(text) to authenticated;
+revoke execute on function public.print_sheet(text) from public;
+grant execute on function public.print_sheet(text) to anon, authenticated;
+
 -- ============================================================
 -- أول أدمن (غيّر الإيميل لإيميلك وشغّل السطر ده مرة):
 --   insert into public.allowed (email, role) values ('you@example.com', 'admin') on conflict (email) do update set role = 'admin';
