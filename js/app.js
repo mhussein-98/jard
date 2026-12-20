@@ -275,7 +275,7 @@ function sheetFill(){
  if(months[cur]?.as){$('shBl').textContent='العدد الدفتري';$('shB').className='num';$('shB').textContent=fmt(it.b)}else if(isBr()){$('shBl').textContent='الوحدة';$('shB').textContent=it.u||'—';$('shB').className='u'}else{$('shBl').textContent='الرصيد الدفتري';$('shB').className='num';$('shB').textContent=fmt(it.b)}
  $('zB').classList.toggle('on',!!(c?.entries?.length===1&&c.entries[0].z));
  const pk=Array.isArray(it.p)?it.p:autoPacks(it);$('pk').innerHTML=''+(/اللحوم/.test(it.g||"")&&/^(kilo|kg|كيلو|كجم|ك)$/i.test(String(it.u||"").trim())?`<button class="tr" data-tr="6">سطوار</button>`:"")+pk.map((p,i)=>`<button data-f="${p.f}" data-l="${esc(p.l)}">${esc(p.l)}${p.h?'':` <span class="num">×${fmt(p.f)}</span>`}</button>`).join('');
- {const pn=phCounts().get(openKey)||0;$('phSB').textContent=pn?'صور ('+pn+')':'صورة';}
+ {const pn=phCounts().get(openKey)||0;$('phSB').innerHTML=CAM+(pn?`<b class="num">${pn}</b>`:'');$('phSB').setAttribute('aria-label',pn?pn+' صورة':'صورة');}
  {const nv=notes[openKey]||'';const ed=document.activeElement===$('nt');if(!ed){$('nt').value=nv;if(sheetFill.k!==openKey)$('nt').hidden=true}sheetFill.k=openKey;$('ntV').hidden=!nv||!$('nt').hidden;$('ntV').textContent='ملاحظة: '+nv;$('ntB').classList.toggle('has',!!nv);$('ntB').textContent=nv?'تعديل الملاحظة':'ملاحظة'}$('shC').textContent=has?(isBr()&&Math.abs(c.total)<EPS?'0':fmt(c.total)):'—';
  const s=status(it);const d=has?c.total-it.b:null;
  $('shD').textContent=d==null?'—':(d>0?'+':'')+fmt(d);
@@ -1100,6 +1100,7 @@ function sgRender(){const m=months[cur];const L=sigs(cur);const can=canSignM(m);
 /* ---------- photos: on an item (k = its key) or general for the count (k = null, "المرفقات"). The list is kept per count under 'jard:ph:'+id
    ({id,k,cap,t,u,d,up}); the picture itself in IndexedDB (JardPhotos). Uploaded when there's internet: the file first (Storage), then its row.
    Shown only inside the app: not in the PDF, and Excel gets just how many. ---------- */
+const CAM='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 function phAll(id){try{return JSON.parse(ls?.getItem('jard:ph:'+id)||'[]')}catch(e){return []}}
 const phLive=id=>phAll(id).filter(p=>!p.d).sort((a,b)=>String(a.t).localeCompare(String(b.t)));
 function phPut(id,a){try{ls?.setItem('jard:ph:'+id,JSON.stringify(a));PHC=null;return true}catch(e){toast('مساحة التخزين مش كفاية');return false}}
