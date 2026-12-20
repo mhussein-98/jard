@@ -216,7 +216,7 @@ function renderList(){
   if(isBr())return `<button class="it it1" data-i="${ix}"><span class="hd"><span class="nm">${esc(it.n)}<span class="meta">${esc([codeTxt(it),it.u].filter(Boolean).join(' · '))}</span>${nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}${pb}</span><span class="cv t-${s}">${!has?'<small>لم يُجرد</small>':s==='zero'?'رصيد صفر':`<span class="num">${fmt(c.total)}</span>`}</span></span></button>`;
   const vals=isBr()?`<span>الوحدة<b class="u">${esc(it.u||'—')}</b></span><span>الجرد<b class="${s==='zero'?'pos':''}"><span class="num">${!has?'—':s==='zero'?'0':fmt(c.total)}</span></b></span>`
    :`<span>${months[cur]?.as?'الدفتري':'الرصيد'}<b><span class="num">${fmt(it.b)}</span></b></span><span>الجرد<b><span class="num">${d==null?'—':fmt(c.total)}</span></b></span><span>الفرق<b class="${dc}"><span class="num">${d==null?'—':(d>0?'+':'')+fmt(d)}</span></b></span>`;
-  return `<button class="it" data-i="${ix}"><span class="hd"><span class="nm">${esc(it.n)}</span><span class="tag t-${s}">${SL[s]}</span></span><span class="meta">${esc(codeTxt(it))}</span>${nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}${pb}<span class="vals">${vals}</span></button>`}).join(''):(fQ.trim()?`<div class="empty">مفيش صنف بالاسم ده<br><button class="addit" data-add="main">+ ضيف "${esc(fQ.trim())}" كصنف جديد</button></div>`:'<div class="empty">مفيش أصناف بالفلتر ده</div>');
+  return `<button class="it" data-i="${ix}"><span class="hd"><span class="nm">${esc(it.n)}</span><span class="tag t-${s}">${SL[s]}</span></span><span class="meta">${esc(codeTxt(it))}</span>${it.gone?'<span class="ntl">مش موجود في آخر رصيد اترفع — رصيده اتحسب صفر</span>':''}${nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}${pb}<span class="vals">${vals}</span></button>`}).join(''):(fQ.trim()?`<div class="empty">مفيش صنف بالاسم ده<br><button class="addit" data-add="main">+ ضيف "${esc(fQ.trim())}" كصنف جديد</button></div>`:'<div class="empty">مفيش أصناف بالفلتر ده</div>');
  if(openKey)sheetFill();
 }
 /* ===== tabs: الجرد / المراجعة / التقارير / المزيد. Same data, just different views of it ===== */
@@ -451,21 +451,43 @@ function ipvAsk(m,fname,same){return new Promise(res=>{const I=m.info,d=new Date
  }else{$('ipvGh').textContent='المجموعات اللي في الملف';
  $('ipvP').textContent=fname+' · رصيد '+d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();
  $('ipvK').innerHTML=k(m.items.length,'صنف هيدخل','ok')+k(I.groups.length,'مجموعة')+k(I.whs.length,'مخزن')+k(I.bad.length,'سطر اترفض',I.bad.length?'neg':'');
- $('ipvT').innerHTML=same?`⚠️ فيه جرد مخزن شغال للشهر ده (<b>${esc(lbl(same.id))}</b>). الرصيد الدفتري فيه هيتبدل باللي في الملف، <b>والكميات المسجّلة هتفضل زي ما هي</b>.`:'هيتعمل جرد مخزن جديد بالأصناف دي.';
- $('ipvT').classList.toggle('warn',!!same);
  const notes=[];if(I.merged>0)notes.push(`<span class="num">${I.merged}</span> سطر حركة قديمة لنفس الصنف — اتاخد آخر رصيد بس`);if(I.noName)notes.push(`<span class="num">${I.noName}</span> صنف من غير اسم — هيظهر بالكود`);if(I.noGroup)notes.push(`<span class="num">${I.noGroup}</span> صنف من غير مجموعة — هيتحط في "بدون مجموعة"`);
- $('ipvN').innerHTML=notes.map(n=>'<li>'+n+'</li>').join('');$('ipvN').hidden=!notes.length;}
- $('ipvG').innerHTML=I.groups.map(([g,n])=>`<div class="ckr ipg"><span>${esc(g)}</span><em class="num">${n}</em></div>`).join('');
+ $('ipvN').innerHTML=notes.map(n=>'<li>'+n+'</li>').join('');$('ipvN').hidden=!notes.length;
+ /* which open count the groups go into (or a new one) */
+ const O=same.open;$('ipvW').hidden=!O.length;
+ $('ipvS').innerHTML=O.map(x=>`<option value="${esc(x.id)}">${esc(lbl(x.id))} (${grpN(new Set(x.items.map(i=>i.g)).size)})</option>`).join('')+'<option value="">جرد مخزن جديد</option>';$('ipvS').value=same.def||'';
+ const draw=()=>{const T=months[$('ipvS').value];const gd=T?whGd(T):{};
+  const dup=I.groups.map(([g])=>g).filter(g=>gd[g]);const others=T?Object.keys(gd).filter(g=>!I.groups.some(x=>x[0]===g)):[];
+  $('ipvT').innerHTML=T?`المجموعات دي هتتضاف على <b>${esc(lbl(T.id))}</b>.`+(others.length?` المجموعات التانية اللي فيه (${others.slice(0,6).map(esc).join('، ')}${others.length>6?' و'+(others.length-6)+' كمان':''}) <b>مش هتتلمس</b>.`:''):'هيتعمل جرد مخزن جديد بالأصناف دي.';
+  $('ipvT').classList.remove('warn');
+  $('ipvD').hidden=!dup.length;$('ipvD').innerHTML=dup.length?`⚠️ <b>${dup.length===1?'المجموعة دي اترفعت قبل كده':'المجموعات دي اترفعت قبل كده'}</b> في الجرد ده:<br>`+dup.map(g=>'• '+esc(g)+' — '+esc(gdTxt(gd[g]))).join('<br>')+'<br>لو كمّلت، رصيدها الدفتري هيتبدل باللي في الملف ده، والكميات اللي اتجردت هتفضل زي ما هي. اتأكد إنك مش رافعها بالغلط.':'';
+  $('ipvG').innerHTML=I.groups.map(([g,n])=>`<div class="ckr ipg"><span>${esc(g)}</span>${T?(gd[g]?'<i class="tg dup">اترفعت قبل كده</i>':'<i class="tg new">جديدة</i>'):''}<em class="num">${n}</em></div>`).join('');
+  $('ipvGo').textContent=dup.length?'ارفعها تاني برضه':T?'ضيفها على الجرد':'اعتمد الاستيراد';$('ipvGo').classList.toggle('dng',!!dup.length)};
+ $('ipvS').onchange=draw;draw()}
+ if(m.as){$('ipvW').hidden=$('ipvD').hidden=true;$('ipvGo').classList.remove('dng');$('ipvG').innerHTML=I.groups.map(([g,n])=>`<div class="ckr ipg"><span>${esc(g)}</span><em class="num">${n}</em></div>`).join('');
+  $('ipvGo').textContent=same?'اعتمد وحدّث العدد':'اعتمد الاستيراد'}
  $('ipvBh').hidden=$('ipvB').hidden=!I.bad.length;
  $('ipvB').innerHTML=I.bad.slice(0,50).map(b=>`<div class="ckr">سطر <span class="num">${b.row}</span> — ${esc(b.why)}${b.t?`<small>${esc(b.t)}</small>`:''}</div>`).join('')+(I.bad.length>50?`<div class="ckr"><small>و${I.bad.length-50} سطر كمان</small></div>`:'');
- $('ipvGo').textContent=same?(m.as?'اعتمد وحدّث العدد':'اعتمد وحدّث الرصيد'):'اعتمد الاستيراد';
  let done=false;const fin=v=>{if(done)return;done=true;ob.disconnect();$('ipv').classList.remove('on');res(v)};
  const ob=new MutationObserver(()=>{if(!$('ipv').classList.contains('on'))fin(false)});
- $('ipvGo').onclick=()=>fin(true);$('ipvX').onclick=()=>fin(false);
+ $('ipvGo').onclick=()=>fin(m.as?true:{t:$('ipvS').value});$('ipvX').onclick=()=>fin(false);
  $('ipv').classList.add('on');ob.observe($('ipv'),{attributes:true,attributeFilter:['class']})})}
+const grpN=n=>n===1?'مجموعة واحدة':n===2?'مجموعتين':n<=10?n+' مجموعات':n+' مجموعة';
+/* warehouse groups: when each one's balance was uploaded. Counts from before this kept one date for all */
+function whGd(T){const gd={...(T.gd||{})};for(const i of T.items)if(!i.xi&&!gd[i.g])gd[i.g]={d:T.date,at:T.upAt,by:T.by};return gd}
+function gdTxt(x){if(!x)return '';const d=x.d?new Date(x.d+'T00:00:00'):null;return [d&&!isNaN(d)?'رصيد '+d.getDate()+' '+MON[d.getMonth()]:'',x.at?'اترفعت '+whenTxt(x.at):'',x.by?'رفعها '+x.by:''].filter(Boolean).join(' · ')}
+/* a file with some groups goes into the count: those groups get the new balance, every other group stays as it was.
+   An item of those groups that's missing from the new file stays only if it was counted (balance 0, marked) */
+function whMerge(T,m,gdNew){const G=new Set(m.items.map(i=>i.g)),ks=new Set(m.items.map(key));
+ let C={};if(T.id===cur)C=counts;else try{C=JSON.parse(ls?.getItem('jard:c:'+T.id)||'{}')}catch(e){}
+ const keep=[];let gone=0;
+ for(const i of T.items){if(!G.has(i.g)){keep.push(i);continue}if(ks.has(key(i)))continue;
+  if(i.xi)keep.push(i);else if(C[key(i)]?.entries?.length){keep.push({...i,b:0,gone:1});gone++}}
+ const items=[...m.items,...keep].sort((a,b)=>a.g.localeCompare(b.g,'ar')||a.n.localeCompare(b.n,'ar'));
+ return {...T,items,gd:{...whGd(T),...gdNew},by:m.by,upAt:m.upAt,gone}}
 /* the loading state shows on the tile that was used: warehouse (label) or assets */
 function upState(st,title,sub,which){const as=(which||upKind)==='as';[as?$('nkAs'):document.querySelector('label.upz')].forEach(z=>{if(!z)return;z.classList.remove('busy','done','err');if(st)z.classList.add(st);z.querySelector('b').textContent=title;z.querySelector('small').textContent=sub})}
-const upReset=()=>{upState('','جرد مخزن','ارفع كشف الرصيد (Stock Ledger)، وبعدها تختار مين يشتغل فيه','wh');upState('','جرد أصول','ارفع شيت الأصول (Asset) من السيستم، وبعدها توزّع المواقع','as')};
+const upReset=()=>{upState('','جرد مخزن','ارفع رصيد مجموعة أو أكتر (Stock Ledger) — كل ملف بيتضاف على الجرد المفتوح','wh');upState('','جرد أصول','ارفع شيت الأصول (Asset) من السيستم، وبعدها توزّع المواقع','as')};
 document.addEventListener('keydown',e=>{const z=e.target.closest?.('.upz');if(z&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('file').click()}});
 let upKind='';
 $('nkAs').onclick=()=>{if(CLOUD&&!canWh())return toast('رفع سجل الأصول للأدمن والمشرف بس');upKind='as';$('file').click()};
@@ -480,20 +502,31 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
   if(upKind!=='as'&&asF)throw new Error('ده سجل الأصول — ارفعه من "جرد أصول"');
   const m=asF?parseAssets(aoa):parseLedger(aoa);
   upState('busy','لقيت '+m.items.length+' صنف…','شهر '+m.id+' · '+f.name);const info=m.info;delete m.info;
-  /* a new warehouse count gets its own id (older ones keep the month as id), so a closed count never blocks a new one */
-  const mo=m.id;const same=Object.values(months).find(x=>!x.kind&&!x.closed&&canManage(x)&&(m.as?!!x.as:!x.as&&String(x.date||x.id).slice(0,7)===mo));
-  m.info=info;const go=await ipvAsk(m,f.name,same);delete m.info;if(!go){upReset();return toast('اتلغى — مفيش حاجة اتحفظت')}
+  /* assets: one open assets count gets the new numbers. Warehouse: the file's groups go into an open count (picked in the preview) or a new one */
+  const mo=m.id;let same=null,ask;
+  if(m.as){same=Object.values(months).find(x=>!x.kind&&!x.closed&&canManage(x)&&!!x.as)||null;ask=same}
+  else{if(CLOUD&&navigator.onLine)try{await pullSheets()}catch(_){}
+   const O=Object.values(months).filter(x=>!x.kind&&!x.as&&!x.closed&&canManage(x)).sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
+   ask={open:O,def:O[0]?.id||''}}
+  m.info=info;const go=await ipvAsk(m,f.name,ask);delete m.info;if(!go){upReset();return toast('اتلغى — مفيش حاجة اتحفظت')}
   m.by=meName();m.upAt=new Date().toISOString();
-  m.id=same?same.id:'wh-'+newId();
-  const wasThere=!!same;{const old=same;
-   if(old){m.owner=old.owner;m.parts=old.parts;m.srv=old.srv;if(old.grp)m.grp=true;const ks=new Set(m.items.map(key));old.items.filter(i=>i.xi&&!ks.has(key(i))).forEach(i=>m.items.push(i))}
-   else{if(CLOUD){m.owner=ME();m.grp=true}m.parts=null}}
-  months[m.id]=m;saveMonth(m.id);
-  logH({k:'up',x:String(m.as?info.assets+' أصل في '+m.items.length+' سطر':m.items.length),bad:info.bad.length,mm:m.id});upState('done','✓ اتحمّل '+(m.as?info.assets+' أصل':m.items.length+' صنف'),'شهر '+mo+' · '+f.name);if(navigator.vibrate)try{navigator.vibrate([20,40,20])}catch(_){}
-  const isNew=!wasThere;await new Promise(r=>setTimeout(r,700));setMonth(m.id);setTab('inv');$('menu').classList.remove('on');$('nk').classList.remove('on');setTimeout(upReset,400);
-  await fx('open',lbl(m.id));toast('اتقبل '+(m.as?info.assets+' أصل':m.items.length+' صنف')+(info.bad.length?' · اترفض '+info.bad.length+' سطر':''));
-  /* new warehouse count: pick who works in it right away */
-  if(CLOUD&&isNew&&m.owner===ME())(m.grp?distOpen:ppOpen)();
+  if(!m.as)same=go.t&&months[go.t]||null;
+  const gdNew={};if(!m.as)info.groups.forEach(([g])=>gdNew[g]={d:m.date,at:m.upAt,by:m.by});
+  const dupG=same&&!m.as?info.groups.map(([g])=>g).filter(g=>whGd(same)[g]):[];
+  const newG=same&&!m.as?info.groups.length-dupG.length:0;
+  let M,gone=0;
+  if(same&&!m.as){M=whMerge(same,m,gdNew);gone=M.gone;delete M.gone}
+  else if(same){M=m;M.id=same.id;M.owner=same.owner;M.parts=same.parts;M.srv=same.srv;if(same.grp)M.grp=true;const ks=new Set(M.items.map(key));same.items.filter(i=>i.xi&&!ks.has(key(i))).forEach(i=>M.items.push(i))}
+  else{M=m;M.id='wh-'+newId();if(!m.as){M.gd=gdNew;M.date=ymd(new Date())}if(CLOUD){M.owner=ME();M.grp=true}M.parts=null}
+  months[M.id]=M;saveMonth(M.id);const wasThere=!!same;
+  const what=m.as?info.assets+' أصل':m.items.length+' صنف';
+  logH({k:'up',x:String(m.as?info.assets+' أصل في '+M.items.length+' سطر':m.items.length+(m.as?'':' · '+info.groups.map(g=>g[0]).join('، '))),bad:info.bad.length,mm:M.id});
+  upState('done','✓ اتحمّل '+what,(m.as?'شهر '+mo:info.groups.map(g=>g[0]).join('، '))+' · '+f.name);if(navigator.vibrate)try{navigator.vibrate([20,40,20])}catch(_){}
+  await new Promise(r=>setTimeout(r,700));setMonth(M.id);setTab('inv');$('menu').classList.remove('on');$('nk').classList.remove('on');setTimeout(upReset,400);
+  await fx('open',lbl(M.id));toast('اتقبل '+what+(info.bad.length?' · اترفض '+info.bad.length+' سطر':'')+(gone?' · '+gone+' صنف متجرد مش في الملف الجديد فضل برصيد صفر':''));
+  /* new count, or new groups in an open one: pick who counts them right away */
+  if(CLOUD&&M.grp&&canManage(M)&&(!wasThere&&M.owner===ME()||newG>0))distOpen();
+  else if(CLOUD&&!wasThere&&M.owner===ME())ppOpen();
  }catch(x){upState('err','الملف ده مش مقروء',x.message||'اتأكد إنه كشف Stock Ledger');setTimeout(upReset,3500)}finally{upKind=''}};
 
 /* export */
@@ -519,7 +552,7 @@ const expRun=async()=>{
   const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[18,22,34,12,12,9,10,24,26,6,60].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
   const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'جرد الأصول');return saveX(wb)}
  const rows=m.items.map(it=>{const c=counts[key(it)];const has=c&&c.entries?.length;const d=has?Math.round((c.total-it.b)*1e4)/1e4:null;
-  return {'التاريخ':m.date,'كود الصنف':it.c,'اسم الصنف':it.n,'المجموعة':it.g,'المخزن':it.w,'الوحدة':it.u,'الرصيد الدفتري':it.b,'الجرد الفعلي':has?c.total:'','الفرق':d??'','الحالة':SL[status(it)],'تفاصيل الإدخال':has?exprOf(c.entries):'','ملاحظات':notes[key(it)]||'','صور':PHN.get(key(it))||'','مسئول المجموعة':notes['@g|'+it.g]||''}});
+  return {'التاريخ':(m.gd?.[it.g]?.d)||m.date,'كود الصنف':it.c,'اسم الصنف':it.n,'المجموعة':it.g,'المخزن':it.w,'الوحدة':it.u,'الرصيد الدفتري':it.b,'الجرد الفعلي':has?c.total:'','الفرق':d??'','الحالة':SL[status(it)],'تفاصيل الإدخال':has?exprOf(c.entries):'','ملاحظات':notes[key(it)]||'','صور':PHN.get(key(it))||'','مسئول المجموعة':notes['@g|'+it.g]||''}});
  const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[12,12,34,26,20,9,14,13,11,10,30,30,6,18].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
  const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'الجرد');
  return saveX(wb)};
@@ -1430,6 +1463,7 @@ function distRender(){const m=months[cur];if(!m)return;const A=asgOf(cur),all=m.
    const lastCh=asgRows(cur).filter(x=>x.g===g).sort((a,b)=>String(b.t).localeCompare(String(a.t)))[0];
    return `<div class="cr dg${who.length?'':' free'}"><div class="arh"><b>${esc(g)}</b><span class="tag ${who.length?(p>=100?'t-done':'t-over'):'t-none'}">${who.length?(p>=100?W.dn:W.op):W.cl}</span></div>
     <small><span class="num">${l.length}</span> صنف${m.as?' · <span class="num">'+l.reduce((a,i)=>a+(+i.b||0),0)+'</span> أصل':''} · اتجرد <span class="num">${d}</span></small><div class="bar"><i style="width:${p}%"></i></div>
+    ${!m.as&&whGd(m)[g]?`<small class="dgb">${esc(gdTxt(whGd(m)[g]))}</small>`:''}
     ${!m.as?`<small class="dgb">المسئول: ${esc(notesOf(cur)['@g|'+g]||'لسه مكتبش')}</small>`:''}
     <div class="dgw">${who.length?who.map(x=>`<span class="chip">${esc(nmOf(x.u))}</span>`).join(''):'<span class="dgf">'+W.free.replace('لسه ','')+'</span>'}</div>
     ${lastCh?`<small class="dgb">${lastCh.a||who.length?'وزّعها':'غيّرها'} ${esc(nmOf(lastCh.by))} · ${esc(whenTxt(lastCh.t))}</small>`:''}
@@ -1549,7 +1583,7 @@ $('admC').onclick=e=>{const b=e.target.closest('[data-t]');if(b){admTab=b.datase
 $('admB').onclick=admOpen;$('admX').onclick=()=>$('adm').classList.remove('on');$('admR').onclick=admLoad;
 
 /* backup */
-const cleanIt=i=>{const o={c:i.c,n:i.n,g:i.g,u:i.u};if(i.w!=null)o.w=i.w;if(i.b!=null)o.b=i.b;if(i.o!=null)o.o=i.o;if(i.id)o.id=i.id;if(Array.isArray(i.p))o.p=i.p;if(i.local)o.local=1;if(i.xi)o.xi=1;if(i.a!=null)o.a=i.a;if(Array.isArray(i.ids))o.ids=i.ids;if(i.k)o.k=i.k;return o};
+const cleanIt=i=>{const o={c:i.c,n:i.n,g:i.g,u:i.u};if(i.w!=null)o.w=i.w;if(i.b!=null)o.b=i.b;if(i.o!=null)o.o=i.o;if(i.id)o.id=i.id;if(Array.isArray(i.p))o.p=i.p;if(i.local)o.local=1;if(i.xi)o.xi=1;if(i.gone)o.gone=1;if(i.a!=null)o.a=i.a;if(Array.isArray(i.ids))o.ids=i.ids;if(i.k)o.k=i.k;return o};
 const clean=m=>({...m,items:m.items.map(cleanIt)});
 const saveMonth=id=>{try{ls?.setItem('jard:m:'+id,JSON.stringify(clean(months[id])))}catch(e){toast('مساحة التخزين مش كفاية')}qSheet(id)};
 async function lsAll(){const o={v:1,at:new Date().toISOString(),months:{},counts:{},notes:{},sg:{},ph:{},phf:{},hist:[],cat:getCat('br'),catEq:getCat('eq')};

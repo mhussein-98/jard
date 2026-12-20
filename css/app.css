@@ -513,6 +513,10 @@ body.cloud:not(.canwh) #nk .upz,body.cloud:not(.canwh) #nkAs{display:none}
 .ipn{margin:8px 0 0;padding-inline-start:20px;font-size:13px;color:var(--mute)}
 .ckr.ipg{display:flex;gap:8px}.ckr.ipg span{flex:1}.ckr.ipg em{font-style:normal;color:var(--mute)}
 #ipv .ckl{max-height:28vh}
+.ipw{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px}.ipw span{white-space:nowrap;color:var(--mute)}.ipw .sel{flex:1;min-width:0}
+.ipt.dup{background:var(--redBg);color:var(--red);border:1.5px solid var(--red);line-height:1.7}
+.ckr.ipg .tg{font-style:normal;font-size:11.5px;padding:1px 8px;border-radius:99px;align-self:center}.ipg .tg.new{background:var(--accBg)}.ipg .tg.dup{background:var(--redBg);color:var(--red)}
+#ipvGo.dng{background:var(--red);border-color:var(--red);color:#fff}
 /* group assignment */
 #dgK{grid-template-columns:1fr 1fr;margin-top:8px}
 #dgN{margin:8px 0 0}#dgN.warn{background:var(--accBg)}
