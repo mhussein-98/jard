@@ -23,7 +23,7 @@ function open(o){o=o||{};if(!el)make();
  $('sgpT').textContent=o.title||'إمضاء';$('sgpN').value='';$('sgpO').value='';$('sgpO').hidden=true;
  $('sgpNL').innerHTML=(o.names||[]).map(n=>`<option value="${esc(n)}">`).join('');
  const P=o.places||[];const other=!!o.other;
- $('sgpP').innerHTML=P.length||other?`<span class="sgPh">${o.placeReq?'المكان':'المكان (اختياري)'}</span>`+P.map(p=>`<button type="button" class="chip${p===place?' on':''}" data-p="${esc(p)}">${esc(p)}</button>`).join('')+(other?`<button type="button" class="chip" data-p="__o">مكان تاني</button>`:''):'';
+ $('sgpP').innerHTML=P.length||other?`<span class="sgPh">${esc(o.placeHead||(o.placeReq?'المكان':'المكان (اختياري)'))}</span>`+P.map(p=>`<button type="button" class="chip${p===place?' on':''}" data-p="${esc(p)}">${esc(p)}</button>`).join('')+(other?`<button type="button" class="chip" data-p="__o">مكان تاني</button>`:''):'';
  $('sgpP').hidden=!P.length&&!other;
  $('sgpP').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const v=b.dataset.p;
   const on=b.classList.contains('on');$('sgpP').querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));

@@ -560,7 +560,7 @@ $('sgB').onclick=()=>{if(!months[cur])return;sgRender();$('sgv').classList.add('
 $('sgX').onclick=()=>$('sgv').classList.remove('on');
 $('sgNew').onclick=async()=>{const m=months[cur];if(!canSignM(m))return toast(roMsg());const P=signPlaces(m);
  if(P.req&&!P.list.length)return toast('مفيش جروب متوزع عليك تمضي عليه');
- const r=await JardSign.open({title:'إمضاء — '+lbl(cur),places:P.list,other:P.other,placeReq:P.req,placeWord:P.word,place:P.req&&P.list.length===1?P.list[0]:'',names:[...new Set(sigs(cur).map(g=>g.n))],toast});
+ const r=await JardSign.open({title:'إمضاء — '+lbl(cur),places:P.list,other:P.other,placeReq:P.req,placeWord:P.word,placeHead:IND(m)?'بيمضي بصفته':'الجروب',place:P.list.length===1?P.list[0]:'',names:[...new Set(sigs(cur).map(g=>g.n))],toast});
  if(!r||cur!==m.id)return;const g={id:newId(),n:r.name,p:r.place,img:r.img,t:new Date().toISOString(),u:ME()};
  const a=sigsAll(cur);a.push(g);if(!sigsPut(cur,a))return;qSign(cur,g);logH({k:'sign',x:g.n,p:g.p||''});sgRender();sgTile();toast('✓ اتحفظ إمضاء '+g.n)};
 $('sgL').onclick=async e=>{const b=e.target.closest('[data-sgd]');if(!b)return;const m=months[cur];const a=sigsAll(cur);const g=a.find(x=>x.id===b.dataset.sgd);if(!g||!canDelSig(m,g))return;
@@ -1063,14 +1063,13 @@ function qEntries(sid,k,prevE,newE){if(!onSrv(sid))return;const me=ME();
  kick()}
 /* ---------- signatures: the chef (or a group's responsible in the warehouse) signs on the phone. Kept per count under 'jard:sg:'+id,
    sent to the server, shown at the end of the PDF. Not on the assets count. A signature locks nothing: counting goes on as before ---------- */
-const SG_PLACES=['المطبخ','الشواية','التلاجات','المخزن'];
 function sigsAll(id){try{return JSON.parse(ls?.getItem('jard:sg:'+id)||'[]')}catch(e){return []}}
 const sigs=id=>sigsAll(id).filter(s=>!s.d).sort((a,b)=>String(a.t).localeCompare(String(b.t)));
 function sigsPut(id,a){try{ls?.setItem('jard:sg:'+id,JSON.stringify(a));return true}catch(e){toast('مساحة التخزين مش كفاية');return false}}
 function qSign(sid,g){if(!onSrv(sid))return;CL.enqueue({key:'g:'+g.id,table:'signs',mode:'upsert',row:{id:g.id,sheet_id:sid,name:g.n,place:g.p||null,img:g.img,t:g.t,user_id:g.u||ME()}});kick()}
 const canSignM=m=>!!m&&!m.as&&canWrite(m);
 /* where it can be signed: a place in the branch (optional), a group in the warehouse (the ones this person can record in) */
-function signPlaces(m){if(IND(m))return {list:SG_PLACES,other:true,req:false};
+function signPlaces(m){if(IND(m))return {list:m.kind==='eq'?JardPDF.SIGN_EQ:JardPDF.SIGN_BR,other:false,req:true,word:'مين اللي بيمضي'};
  const gs=[...new Set(m.items.map(i=>i.g).filter(Boolean))];const mine=grpLimited(m)?myGroups(m.id):null;return {list:mine?gs.filter(g=>mine.has(g)):gs,other:false,req:true,word:'الجروب'}}
 const canDelSig=(m,g)=>canSignM(m)&&(IND(m)||!grpLimited(m)||myGroups(m.id).has(g.p));
 function sgTile(){const m=months[cur];$('sgB').hidden=!m||!!m.as;if(!m||m.as)return;const n=sigs(cur).length;

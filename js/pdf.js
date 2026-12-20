@@ -122,7 +122,7 @@ const lr=t=>'\u202A'+t+'\u202C';
 const kindOf=m=>m.as?'as':m.kind==='eq'?'eq':m.kind==='br'?'br':'wh';
 /* branch: the chefs and the accountant; equipment: the one person who counted it; warehouse: whoever is responsible for each group,
    assets: for each location, and the accountant */
-const SIGN_BR=['شيف المطبخ','شيف الشواية','مسئول التيك اوي','مسئول الصالة','المحاسب'],SIGN_EQ=['مسئول الجرد'];
+const SIGN_BR=['شيف المطبخ','شيف الشواية','مسئول التيك اوي','مسئول الصالة','مسئول جرد اللحوم الفريش','المحاسب'],SIGN_EQ=['مسئول الجرد'];
 /* a signature made on the phone for one of these places fills that box instead of adding one */
 const BOX_OF={'المطبخ':'شيف المطبخ','الشواية':'شيف الشواية','التيك اوي':'مسئول التيك اوي','الصالة':'مسئول الصالة'};
 const when=t=>{const d=new Date(t);return isNaN(d)?'':lr(ymd(d)+' '+d.toTimeString().slice(0,5))};
@@ -147,7 +147,7 @@ function sheet(o){const m=o.m,k=kindOf(m),sec=secOf(m),wh=k==='wh',as=k==='as';
  const S=(o.signs||[]).filter(g=>g&&g.img);let sign=null;
  if(!o.tag){
   if(k==='br'||k==='eq'){if(!o.part){
-   const e=S.map(g=>eBox(g.p?(BOX_OF[g.p]||g.p):'إمضاء',g));const done=new Set(S.map(g=>BOX_OF[g.p]).filter(Boolean));
+   const e=S.map(g=>eBox(g.p?(BOX_OF[g.p]||g.p):'إمضاء',g));const done=new Set(S.map(g=>BOX_OF[g.p]||g.p).filter(Boolean));
    sign=[...e,...(k==='eq'?(S.length?[]:SIGN_EQ):SIGN_BR.filter(l=>!done.has(l))).map(l=>({l,name:''}))]}}
   else{const gs=o.part?[o.part]:groups.map(G=>G.g);sign=[];
    for(const g of gs){const e=S.filter(x=>x.p===g);if(e.length)e.forEach(x=>sign.push(eBox('مسئول '+g,x)));else sign.push({l:'مسئول '+g,name:wh?(o.names?.['@g|'+g]||''):''})}
@@ -156,5 +156,5 @@ function sheet(o){const m=o.m,k=kindOf(m),sec=secOf(m),wh=k==='wh',as=k==='as';
  return {title:title(m)+(extra?' — '+extra:''),tag:'',sub:(k==='br'||k==='eq')?'الموظف: '+(m.by||'—'):'تاريخ الجرد: '+(m.date?lr(m.date):'—'),info:'',
   cols:wh?COLS_WH:as?COLS_AS:COLS_BR,groups,sign,foot:'اتطبع '+lr(ymd(now)+' '+now.toTimeString().slice(0,5))}}
 
-window.JardPDF={make:async d=>toPdf(await build(d),d.title),pages:build,sheet,title,kindOf,secOf,expr};
+window.JardPDF={SIGN_BR,SIGN_EQ,make:async d=>toPdf(await build(d),d.title),pages:build,sheet,title,kindOf,secOf,expr};
 })();
