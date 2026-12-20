@@ -100,7 +100,8 @@ window.Cloud = (() => {
       try { await api('/storage/v1/object/' + bucket + '/' + path, { method: 'POST', body: blob, headers: { 'x-upsert': 'false' } }); return true; }
       catch (e) { const m = String(e.body?.statusCode || '') + ' ' + String(e.body?.error || '') + ' ' + String(e.body?.message || ''); if (/409|Duplicate|already exists/i.test(m)) return true; throw e; }
     },
-    get: (bucket, path) => api('/storage/v1/object/authenticated/' + bucket + '/' + path, { blob: true })
+    get: (bucket, path) => api('/storage/v1/object/authenticated/' + bucket + '/' + path, { blob: true }),
+    rm: (bucket, paths) => api('/storage/v1/object/' + bucket, { method: 'DELETE', body: { prefixes: paths } })
   };
 
   /* ---------- outbox: ops waiting to be uploaded ----------

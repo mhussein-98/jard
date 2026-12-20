@@ -1120,7 +1120,23 @@ async function phSync(){if(phBusy||!CLOUD||!navigator.onLine||!CL.signedIn())ret
   for(const p of wait){const b=await JardPhotos.get(p.id);if(!b)continue;
    try{await CL.storage.up('photos',phPath(sid,p.id),b)}catch(e){if(e.net)return;if(e.status!==401)console.warn('photo upload',e);continue}
    const a2=phAll(sid);const q=a2.find(x=>x.id===p.id);if(!q)continue;q.up=1;phPut(sid,a2);qPhoto(sid,q);if(sid===cur&&$('phv').classList.contains('on'))phRender()}}}
- finally{phBusy=false}}
+ finally{phBusy=false}
+ phTrash()}
+/* admin: files of counts deleted for good (60 days after deleting / approving) get removed from Storage too. Twice a day at most */
+async function phTrash(){if(!isAdmin()||!navigator.onLine||!CL.signedIn())return;const last=+(ls?.getItem('jard:ptr')||0);if(Date.now()-last<12*3600e3)return;
+ try{for(let i=0;i<10;i++){const r=await CL.rest.sel('photo_trash','select=path&order=at.asc&limit=200');if(!r?.length)break;const ps=r.map(x=>x.path);
+   await CL.storage.rm('photos',ps);await CL.rest.del('photo_trash','path=in.('+ps.map(p=>'"'+p.replace(/"/g,'')+'"').map(enc).join(',')+')');if(r.length<200)break}
+  ls?.setItem('jard:ptr',String(Date.now()))}catch(e){}}
+/* this phone: a photo that's on the server and older than a month leaves the phone (it comes back from the server when opened);
+   deleted photos and photos of counts no longer here leave too. One that hasn't gone up yet always stays. Once a day */
+let phAdding=0;
+async function phClean(force){const last=+(ls?.getItem('jard:pcl')||0);if(!force&&Date.now()-last<24*3600e3)return;if(phAdding)return;
+ const meta=new Map();for(let i=0;i<(ls?.length||0);i++){const k=ls.key(i);if(k&&k.startsWith('jard:ph:'))for(const p of phAll(k.slice(8)))meta.set(p.id,p)}
+ const old=Date.now()-30*864e5;let n=0;
+ for(const id of await JardPhotos.keys()){if(phAdding)return;const p=meta.get(id);
+  if(!p||p.d||(p.up&&Date.parse(p.t)<old)){await JardPhotos.del(id);const u=PHU.get(id);if(u){URL.revokeObjectURL(u);PHU.delete(id)}n++}}
+ try{ls?.setItem('jard:pcl',String(Date.now()))}catch(e){}return n}
+
 const PHU=new Map();/* photo id -> object URL */
 async function phURL(sid,p){if(PHU.has(p.id))return PHU.get(p.id);let b=await JardPhotos.get(p.id);
  if(!b&&p.up&&CLOUD&&navigator.onLine&&CL.signedIn()){try{b=await CL.storage.get('photos',phPath(sid,p.id));if(b)await JardPhotos.put(p.id,b).catch(()=>{})}catch(e){}}
@@ -1134,7 +1150,8 @@ function phRender(){const m=months[cur];if(!m)return;const it=phItem(m,phK);cons
  $('phG').innerHTML=L.length?L.map(p=>`<button class="phc" type="button" data-ph="${esc(p.id)}"><span class="phi"><img alt="" data-src="${esc(p.id)}"></span><span class="phcap">${esc(p.cap||'')}</span>${!p.up&&onSrv(cur)?'<span class="phw">لسه ماترفعتش</span>':''}</button>`).join('')
   :`<div class="empty">${phK?'مفيش صور للصنف ده لسه':'مفيش مرفقات للجرد ده لسه'}${can?'<br>صوّر أو اختار من المعرض':''}</div>`;
  $('phG').querySelectorAll('img[data-src]').forEach(async im=>{const p=L.find(x=>x.id===im.dataset.src);const u=p&&await phURL(cur,p);if(u)im.src=u;else im.closest('.phi').classList.add('miss')})}
-async function phAddFiles(files){const m=months[cur];const sid=cur,k=phK;const it=phItem(m,k);if(!canPhIt(m,it))return toast(roMsg());
+async function phAddFiles(files){phAdding++;try{return await phAdd2(files)}finally{phAdding--}}
+async function phAdd2(files){const m=months[cur];const sid=cur,k=phK;const it=phItem(m,k);if(!canPhIt(m,it))return toast(roMsg());
  files=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|heif|webp)$/i.test(f.name||''));if(!files.length)return;
  let n=0;toast(files.length>1?'بيتحفظ '+files.length+' صور…':'بتتحفظ الصورة…');
  for(const f of files){let b;try{b=await JardPhotos.shrink(f)}catch(e){toast('الصورة دي مش راضية تتفتح');continue}
@@ -1548,6 +1565,7 @@ else{try{navigator.storage?.persist?.()}catch(e){}
   users={profiles:async ids=>{const r=await CL.rest.sel('profiles','select=id,name&id=in.('+ids.map(enc).join(',')+')');const o={};(r||[]).forEach(p=>o[p.id]=p);return o}};
   if(/access_token=|error_description=/.test(location.hash+location.search)){showAuth('wait');CL.auth.fromRedirect().then(()=>afterLogin()).catch(e=>showAuth('login',authErr(e)))}
   else if(authGate()){migrateCheck();sync().finally(()=>setTimeout(tourMaybe,300))}else if(CL.signedIn()&&navigator.onLine)CL.loadProfile().then(()=>{ownApply();if(authGate())afterLogin()}).catch(()=>{});
+  setTimeout(()=>phClean(),20000);
   window.addEventListener('online',()=>sync());window.addEventListener('offline',qUI);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
   setInterval(()=>{if(document.visibilityState==='visible')sync()},30000);

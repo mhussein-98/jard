@@ -596,13 +596,38 @@ grant execute on function public.can_photo(text, text) to authenticated;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('photos', 'photos', false, 3145728, array['image/jpeg'])
 on conflict (id) do update set public = false, file_size_limit = 3145728, allowed_mime_types = array['image/jpeg'];
+create table if not exists public.photo_trash (
+  path text primary key,
+  at timestamptz not null default now()
+);
 drop policy if exists jard_photos_read on storage.objects;
 create policy jard_photos_read on storage.objects for select to authenticated
-  using (bucket_id = 'photos' and public.can_read_sheet((storage.foldername(name))[1]));
+  using (bucket_id = 'photos' and (public.can_read_sheet((storage.foldername(name))[1])
+    or (public.my_role() = 'admin' and exists (select 1 from public.photo_trash t where t.path = name))));
 drop policy if exists jard_photos_add on storage.objects;
 create policy jard_photos_add on storage.objects for insert to authenticated
   with check (bucket_id = 'photos' and public.can_write_sheet((storage.foldername(name))[1])
     and name ~ '^[^/]+/[a-z0-9]{6,40}\.jpg$');
+
+-- ---------- ملفات الصور بعد ما الجرد يتمسح نهائي ----------
+-- Supabase مابيسمحش بمسح الملفات من SQL، فلما صف صورة يتمسح (مع الجرد بعد الشهرين) مكانها بيتسجل هنا،
+-- وتطبيق الأدمن بيمسح الملفات دي من Storage لما يفتح. ومفيش ملف يتمسح غير لو مكتوب هنا.
+alter table public.photo_trash enable row level security;
+create or replace function public.photos_gone() returns trigger
+language plpgsql security definer set search_path = public as $$ begin
+  insert into public.photo_trash (path) values (old.path) on conflict do nothing; return null;
+end $$;
+drop trigger if exists photos_gone on public.photos;
+create trigger photos_gone after delete on public.photos for each row execute function public.photos_gone();
+drop policy if exists photo_trash_admin on public.photo_trash;
+create policy photo_trash_admin on public.photo_trash for all to authenticated
+  using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+grant select, delete on public.photo_trash to authenticated;
+revoke all on public.photo_trash from anon;
+drop policy if exists jard_photos_del on storage.objects;
+create policy jard_photos_del on storage.objects for delete to authenticated
+  using (bucket_id = 'photos' and public.my_role() = 'admin'
+    and exists (select 1 from public.photo_trash t where t.path = name));
 
 -- ---------- كود الطباعة: الجرد يتفتح على أي كمبيوتر (الفرع، مكتب المخزن) من غير حساب ----------
 -- اللي يقدر يشوف الجرد بيعمل كود سري (8 حروف تتكتب بالإيد، زي K7PM-3XQA) بيعيش ساعة واحدة من وقت ما اتعمل.
