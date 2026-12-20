@@ -72,8 +72,10 @@ async function build(d){
    x.strokeStyle=INK;x.lineWidth=2;x.strokeRect(r-bw,t,bw,bh);
    x.fillStyle=INK;f(x,700,27);txt(x,fit(x,s.l,bw-24),r-bw/2,t+30,'center');x.lineWidth=1.5;x.beginPath();x.moveTo(r-bw,t+58);x.lineTo(r,t+58);x.stroke();
    const im=imgs.get(s);
-   if(im){const aw=bw-40,ah=104,k=Math.min(aw/im.width,ah/im.height,2.2),w=im.width*k,h=im.height*k;x.drawImage(im,r-bw/2-w/2,t+66+(ah-h)/2,w,h);
-    f(x,700,24);x.fillStyle=INK;txt(x,fit(x,s.name||'',bw-40),r-18,t+196);if(s.when){f(x,400,20);x.fillStyle=MUTE;txt(x,s.when,r-18,t+218)}return}
+   /* signed: the name, then the signature under it, then the time at the bottom */
+   if(im){f(x,700,24);x.fillStyle=INK;txt(x,fit(x,s.name||'',bw-40),r-bw/2,t+90,'center');
+    const aw=bw-40,ah=96,k=Math.min(aw/im.width,ah/im.height,2.2),w=im.width*k,h=im.height*k;x.drawImage(im,r-bw/2-w/2,t+100+(ah-h)/2,w,h);
+    if(s.when){f(x,400,20);x.fillStyle=MUTE;ltr(x,s.when,r-bw/2,t+218)}return}
    f(x,400,23);x.fillStyle=MUTE;txt(x,'الاسم:',r-18,t+100);
    if(s.name){x.fillStyle=INK;f(x,700,24);txt(x,fit(x,s.name,bw-130),r-110,t+100)}
    else{x.strokeStyle=LINE;x.lineWidth=1.5;x.beginPath();x.moveTo(r-110,t+114);x.lineTo(r-bw+24,t+114);x.stroke()}

@@ -410,17 +410,20 @@ function parseLedger(rows){
 /* Fixed Asset Register (ERPNext) → one line per asset name in each location; the balance is how many assets, their numbers kept */
 const AS_OK=new Set(['partially depreciated','fully depreciated','submitted']);
 const asNorm=x=>String(x??'').replace(/\s+/g,' ').trim().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s*([*xX×\-\/])\s*/g,'$1').toLowerCase();
-const isAssetFile=rows=>{const H=(rows[0]||[]).map(h=>String(h??'').trim().toLowerCase());return H.includes('asset id')&&H.includes('location')};
+/* two exports work: the old register (Asset Id) and the Asset list (its id is in "Name", plus Docstatus) */
+const asHead=rows=>(rows[0]||[]).map(h=>String(h??'').trim().toLowerCase());
+const isAssetFile=rows=>{const H=asHead(rows);return H.includes('location')&&(H.includes('asset id')||(H.includes('name')&&H.includes('asset name')))};
 function parseAssets(rows){
- const H=(rows[0]||[]).map(h=>String(h??'').trim().toLowerCase());const col=n=>H.indexOf(n);
- const ci={id:col('asset id'),n:col('asset name'),g:col('asset category'),st:col('status'),w:col('location')};
+ const H=asHead(rows);const col=n=>H.indexOf(n);
+ const ci={id:col('asset id')>=0?col('asset id'):col('name'),n:col('asset name'),g:col('asset category'),st:col('status'),w:col('location'),ds:col('docstatus')};
  const miss=[['Asset Id',ci.id],['Asset Name',ci.n],['Status',ci.st],['Location',ci.w]].filter(x=>x[1]<0).map(x=>x[0]);
  if(miss.length)throw new Error('الأعمدة دي مش موجودة في ملف الأصول: '+miss.join('، '));
  const s=x=>String(x??'').replace(/\s+/g,' ').trim();
  const G=new Map(),bad=[];let read=0;
  rows.slice(1).forEach((r,ix)=>{if(!r||!r.some(v=>s(v)))return;read++;const row=ix+2;
   const id=s(r[ci.id]),n=s(r[ci.n]),w=s(r[ci.w]),st=s(r[ci.st]);
-  const why=!id?'من غير رقم أصل':!n?'من غير اسم':!w?'من غير موقع':!AS_OK.has(st.toLowerCase())?'حالته '+(st||'فاضية'):'';
+  const ds=ci.ds<0?'1':s(r[ci.ds]);
+  const why=!id?'من غير رقم أصل':!n?'من غير اسم':!w?'من غير موقع':ds!=='1'?(ds==='2'?'متلغي':'لسه مسودة'):!AS_OK.has(st.toLowerCase())?'حالته '+(st||'فاضية'):'';
   if(why){bad.push({row,why,t:n||id});return}
   const g=s(r[ci.g]).replace(/\s*category$/i,'')||'بدون فئة';
   const k=w+'|'+asNorm(n);let o=G.get(k);if(!o){o={w,nn:new Map(),gg:new Map(),ids:[]};G.set(k,o)}
@@ -462,7 +465,7 @@ function ipvAsk(m,fname,same){return new Promise(res=>{const I=m.info,d=new Date
  $('ipv').classList.add('on');ob.observe($('ipv'),{attributes:true,attributeFilter:['class']})})}
 /* the loading state shows on the tile that was used: warehouse (label) or assets */
 function upState(st,title,sub,which){const as=(which||upKind)==='as';[as?$('nkAs'):document.querySelector('label.upz')].forEach(z=>{if(!z)return;z.classList.remove('busy','done','err');if(st)z.classList.add(st);z.querySelector('b').textContent=title;z.querySelector('small').textContent=sub})}
-const upReset=()=>{upState('','جرد مخزن','ارفع كشف الرصيد (Stock Ledger)، وبعدها تختار مين يشتغل فيه','wh');upState('','جرد أصول','ارفع سجل الأصول (Fixed Asset Register)، وبعدها توزّع المواقع','as')};
+const upReset=()=>{upState('','جرد مخزن','ارفع كشف الرصيد (Stock Ledger)، وبعدها تختار مين يشتغل فيه','wh');upState('','جرد أصول','ارفع شيت الأصول (Asset) من السيستم، وبعدها توزّع المواقع','as')};
 document.addEventListener('keydown',e=>{const z=e.target.closest?.('.upz');if(z&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('file').click()}});
 let upKind='';
 $('nkAs').onclick=()=>{if(CLOUD&&!canWh())return toast('رفع سجل الأصول للأدمن والمشرف بس');upKind='as';$('file').click()};
@@ -473,7 +476,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
  upState('busy','جارٍ قراءة الملف…',f.name);await new Promise(r=>setTimeout(r,60));
  try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];
   const aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true});const asF=isAssetFile(aoa);
-  if(upKind==='as'&&!asF)throw new Error('ده مش سجل الأصول — محتاج Fixed Asset Register فيه Asset Id و Location');
+  if(upKind==='as'&&!asF)throw new Error('ده مش ملف الأصول — محتاج فيه Asset Name و Location ورقم الأصل (Name أو Asset Id)');
   if(upKind!=='as'&&asF)throw new Error('ده سجل الأصول — ارفعه من "جرد أصول"');
   const m=asF?parseAssets(aoa):parseLedger(aoa);
   upState('busy','لقيت '+m.items.length+' صنف…','شهر '+m.id+' · '+f.name);const info=m.info;delete m.info;
