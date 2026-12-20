@@ -198,13 +198,14 @@ function renderList(){
  const base=fQ.trim()?search(pool,fQ):pool;
  stChips(base);
  view=base.filter(i=>fS==='all'||status(i)===fS);
+ const PHN=phCounts();
  $('list').innerHTML=view.length?view.map((it,ix)=>{const s=status(it);const c=counts[key(it)];const d=c&&c.entries?.length?c.total-it.b:null;
   const dc=d==null?'':Math.abs(d)<EPS?'zero':d<0?'neg':'pos';
-  const nt=notes[key(it)];const has=c&&c.entries?.length;
-  if(isBr())return `<button class="it it1" data-i="${ix}"><span class="hd"><span class="nm">${esc(it.n)}<span class="meta">${esc([codeTxt(it),it.u].filter(Boolean).join(' · '))}</span>${nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}</span><span class="cv t-${s}">${!has?'<small>لم يُجرد</small>':s==='zero'?'رصيد صفر':`<span class="num">${fmt(c.total)}</span>`}</span></span></button>`;
+  const nt=notes[key(it)];const has=c&&c.entries?.length;const pn=PHN.get(key(it))||0;const pb=pn?`<span class="phb" aria-label="${pn} صورة"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>${pn}</span>`:'';
+  if(isBr())return `<button class="it it1" data-i="${ix}"><span class="hd"><span class="nm">${esc(it.n)}<span class="meta">${esc([codeTxt(it),it.u].filter(Boolean).join(' · '))}</span>${nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}${pb}</span><span class="cv t-${s}">${!has?'<small>لم يُجرد</small>':s==='zero'?'رصيد صفر':`<span class="num">${fmt(c.total)}</span>`}</span></span></button>`;
   const vals=isBr()?`<span>الوحدة<b class="u">${esc(it.u||'—')}</b></span><span>الجرد<b class="${s==='zero'?'pos':''}"><span class="num">${!has?'—':s==='zero'?'0':fmt(c.total)}</span></b></span>`
    :`<span>${months[cur]?.as?'الدفتري':'الرصيد'}<b><span class="num">${fmt(it.b)}</span></b></span><span>الجرد<b><span class="num">${d==null?'—':fmt(c.total)}</span></b></span><span>الفرق<b class="${dc}"><span class="num">${d==null?'—':(d>0?'+':'')+fmt(d)}</span></b></span>`;
-  return `<button class="it" data-i="${ix}"><span class="hd"><span class="nm">${esc(it.n)}</span><span class="tag t-${s}">${SL[s]}</span></span><span class="meta">${esc(codeTxt(it))}</span>${nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}<span class="vals">${vals}</span></button>`}).join(''):(fQ.trim()?`<div class="empty">مفيش صنف بالاسم ده<br><button class="addit" data-add="main">+ ضيف "${esc(fQ.trim())}" كصنف جديد</button></div>`:'<div class="empty">مفيش أصناف بالفلتر ده</div>');
+  return `<button class="it" data-i="${ix}"><span class="hd"><span class="nm">${esc(it.n)}</span><span class="tag t-${s}">${SL[s]}</span></span><span class="meta">${esc(codeTxt(it))}</span>${nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}${pb}<span class="vals">${vals}</span></button>`}).join(''):(fQ.trim()?`<div class="empty">مفيش صنف بالاسم ده<br><button class="addit" data-add="main">+ ضيف "${esc(fQ.trim())}" كصنف جديد</button></div>`:'<div class="empty">مفيش أصناف بالفلتر ده</div>');
  if(openKey)sheetFill();
 }
 /* ===== tabs: الجرد / المراجعة / التقارير / المزيد. Same data, just different views of it ===== */
@@ -274,6 +275,7 @@ function sheetFill(){
  if(months[cur]?.as){$('shBl').textContent='العدد الدفتري';$('shB').className='num';$('shB').textContent=fmt(it.b)}else if(isBr()){$('shBl').textContent='الوحدة';$('shB').textContent=it.u||'—';$('shB').className='u'}else{$('shBl').textContent='الرصيد الدفتري';$('shB').className='num';$('shB').textContent=fmt(it.b)}
  $('zB').classList.toggle('on',!!(c?.entries?.length===1&&c.entries[0].z));
  const pk=Array.isArray(it.p)?it.p:autoPacks(it);$('pk').innerHTML=''+(/اللحوم/.test(it.g||"")&&/^(kilo|kg|كيلو|كجم|ك)$/i.test(String(it.u||"").trim())?`<button class="tr" data-tr="6">سطوار</button>`:"")+pk.map((p,i)=>`<button data-f="${p.f}" data-l="${esc(p.l)}">${esc(p.l)}${p.h?'':` <span class="num">×${fmt(p.f)}</span>`}</button>`).join('');
+ {const pn=phCounts().get(openKey)||0;$('phSB').textContent=pn?'صور ('+pn+')':'صورة';}
  {const nv=notes[openKey]||'';const ed=document.activeElement===$('nt');if(!ed){$('nt').value=nv;if(sheetFill.k!==openKey)$('nt').hidden=true}sheetFill.k=openKey;$('ntV').hidden=!nv||!$('nt').hidden;$('ntV').textContent='ملاحظة: '+nv;$('ntB').classList.toggle('has',!!nv);$('ntB').textContent=nv?'تعديل الملاحظة':'ملاحظة'}$('shC').textContent=has?(isBr()&&Math.abs(c.total)<EPS?'0':fmt(c.total)):'—';
  const s=status(it);const d=has?c.total-it.b:null;
  $('shD').textContent=d==null?'—':(d>0?'+':'')+fmt(d);
@@ -475,26 +477,27 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
 function brSheet(m){
  const d=new Date(m.month+'-01T00:00:00');
  const R=respList(m).map(x=>x.l+': '+(notes[x.k]||'—')).join('   ·   ');
- const aoa=[[`${m.kind==='eq'?'جرد العدة':'الجرد الفعلي'} - فرع ${m.branch} - شهر ${d.getMonth()+1} ${d.getFullYear()} - الموظف: ${m.by||''}`],[R],['الكود','الصنف','الوحدة','كميات الجرد','الإجمالي','ملاحظات']];
- const merges=[{s:{r:0,c:0},e:{r:0,c:5}},{s:{r:1,c:0},e:{r:1,c:5}}];let g=null;
+ const PHN=phCounts();const aoa=[[`${m.kind==='eq'?'جرد العدة':'الجرد الفعلي'} - فرع ${m.branch} - شهر ${d.getMonth()+1} ${d.getFullYear()} - الموظف: ${m.by||''}`],[R],['الكود','الصنف','الوحدة','كميات الجرد','الإجمالي','ملاحظات','صور']];
+ const merges=[{s:{r:0,c:0},e:{r:0,c:6}},{s:{r:1,c:0},e:{r:1,c:6}}];let g=null;
  const gOrd=[...new Set(m.items.map(i=>i.g))];for(const it of [...m.items].sort((a,b)=>gOrd.indexOf(a.g)-gOrd.indexOf(b.g))){
-  if(it.g!==g){g=it.g;merges.push({s:{r:aoa.length,c:0},e:{r:aoa.length,c:5}});aoa.push([g||'بدون قسم'])}
+  if(it.g!==g){g=it.g;merges.push({s:{r:aoa.length,c:0},e:{r:aoa.length,c:6}});aoa.push([g||'بدون قسم'])}
   const c=counts[key(it)];const has=c?.entries?.length;const zero=has&&Math.abs(c.total)<EPS;
-  aoa.push([String(it.c).startsWith('x-')?'':it.c,it.n,it.u||'',has?(zero?'0':exprOf(c.entries)):'',has?c.total:'',[zero?'رصيد صفر':'',notes[key(it)]||''].filter(Boolean).join(' — ')]);
+  aoa.push([String(it.c).startsWith('x-')?'':it.c,it.n,it.u||'',has?(zero?'0':exprOf(c.entries)):'',has?c.total:'',[zero?'رصيد صفر':'',notes[key(it)]||''].filter(Boolean).join(' — '),PHN.get(key(it))||'']);
  }
- const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!merges']=merges;ws['!cols']=[10,30,24,22,11,30].map(w=>({wch:w}));return ws;
+ const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!merges']=merges;ws['!cols']=[10,30,24,22,11,30,6].map(w=>({wch:w}));return ws;
 }
 const expRun=async()=>{
  if(!window.XLSX)return toast('مكتبة الاكسيل لسه بتحمّل، جرّب تاني');
  const m=months[cur];if(!m)return toast('ابدأ جرد الأول');
  if(IND(m)){const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,brSheet(m),'الجرد');return saveX(wb)}
+ const PHN=phCounts();
  if(m.as){const rows=[...m.items].sort((a,b)=>a.w.localeCompare(b.w,'ar')||a.g.localeCompare(b.g,'ar')||a.n.localeCompare(b.n,'ar')).map(it=>{const c=counts[key(it)];const has=c&&c.entries?.length;const d=has?c.total-it.b:null;
-   return {'الموقع':it.w,'الفئة':it.g,'اسم الأصل':it.n,'العدد الدفتري':it.b,'الجرد الفعلي':has?c.total:'','الفرق':d??'','الحالة':SL[status(it)],'تفاصيل الإدخال':has?exprOf(c.entries):'','ملاحظات':notes[key(it)]||'','أرقام الأصول':(it.ids||[]).join('، ')}});
-  const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[18,22,34,12,12,9,10,24,26,60].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
+   return {'الموقع':it.w,'الفئة':it.g,'اسم الأصل':it.n,'العدد الدفتري':it.b,'الجرد الفعلي':has?c.total:'','الفرق':d??'','الحالة':SL[status(it)],'تفاصيل الإدخال':has?exprOf(c.entries):'','ملاحظات':notes[key(it)]||'','صور':PHN.get(key(it))||'','أرقام الأصول':(it.ids||[]).join('، ')}});
+  const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[18,22,34,12,12,9,10,24,26,6,60].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
   const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'جرد الأصول');return saveX(wb)}
  const rows=m.items.map(it=>{const c=counts[key(it)];const has=c&&c.entries?.length;const d=has?Math.round((c.total-it.b)*1e4)/1e4:null;
-  return {'التاريخ':m.date,'كود الصنف':it.c,'اسم الصنف':it.n,'المجموعة':it.g,'المخزن':it.w,'الوحدة':it.u,'الرصيد الدفتري':it.b,'الجرد الفعلي':has?c.total:'','الفرق':d??'','الحالة':SL[status(it)],'تفاصيل الإدخال':has?exprOf(c.entries):'','ملاحظات':notes[key(it)]||'','مسئول المجموعة':notes['@g|'+it.g]||''}});
- const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[12,12,34,26,20,9,14,13,11,10,30,30,18].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
+  return {'التاريخ':m.date,'كود الصنف':it.c,'اسم الصنف':it.n,'المجموعة':it.g,'المخزن':it.w,'الوحدة':it.u,'الرصيد الدفتري':it.b,'الجرد الفعلي':has?c.total:'','الفرق':d??'','الحالة':SL[status(it)],'تفاصيل الإدخال':has?exprOf(c.entries):'','ملاحظات':notes[key(it)]||'','صور':PHN.get(key(it))||'','مسئول المجموعة':notes['@g|'+it.g]||''}});
+ const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[12,12,34,26,20,9,14,13,11,10,30,30,6,18].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
  const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'الجرد');
  return saveX(wb)};
 async function saveX(wb){
@@ -555,6 +558,19 @@ $('pdfL').onclick=async()=>{const m=months[cur];if(!onSrv(cur))return;if(!naviga
  catch(e){toast(authErr?authErr(e):'معرفتش أعمل الرابط — جرّب تاني')}
  finally{b.disabled=false}};
 $('plX').onclick=()=>$('plD').classList.remove('on');
+/* photos */
+$('phSB').onclick=()=>{if(openKey)phOpen(openKey)};
+$('phB').onclick=()=>{if(months[cur])phOpen(null)};
+$('phX').onclick=()=>{$('phv').classList.remove('on');phK=undefined};
+$('phCamB').onclick=()=>$('phCam').click();$('phGalB').onclick=()=>$('phGal').click();
+$('phCam').onchange=$('phGal').onchange=e=>{const f=[...e.target.files];e.target.value='';phAddFiles(f)};
+$('phG').onclick=e=>{const b=e.target.closest('[data-ph]');if(b)phShow(b.dataset.ph)};
+const phClose=()=>{phCap();$('phBig').classList.remove('on');phCur=null};
+$('phBx').onclick=phClose;$('phBc').onchange=phCap;$('phBc').onkeydown=e=>{if(e.key==='Enter')$('phBc').blur()};
+$('phBd').onclick=async()=>{const id=phCur;const a=phAll(cur);const p=a.find(x=>x.id===id);if(!p)return;const m=months[cur];const it=phItem(m,p.k);if(!canPhIt(m,it))return toast(roMsg());
+ if(!(await confirmBox('تحذف الصورة دي؟',(it?'صورة '+it.n:'مرفق للجرد كله')+(p.cap?' — '+p.cap:'')+'. هتتشال من الجرد على كل الأجهزة.','احذفها')))return;
+ p.d=1;if(!phPut(cur,a))return;if(p.up)qPhoto(cur,p);else JardPhotos.del(p.id);
+ logH(it?{k:'unphoto',c:it.c,n:it.n,w:it.w,x:p.cap||''}:{k:'unphoto',x:p.cap||''});$('phBig').classList.remove('on');phCur=null;phRender();render();phTile();toast('اتحذفت الصورة')};
 /* signatures screen */
 $('sgB').onclick=()=>{if(!months[cur])return;sgRender();$('sgv').classList.add('on')};
 $('sgX').onclick=()=>$('sgv').classList.remove('on');
@@ -603,7 +619,7 @@ function logH(ev){
  try{const a=JSON.parse(ls?.getItem('jard:h')||'[]');a.push(e);ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}catch(x){}
  qHist(e);if(hOpen)hLocal();
 }
-const KT={sign:'إمضاء',unsign:'حذف إمضاء',add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',parts:'المشاركين'};
+const KT={photo:'صورة',unphoto:'حذف صورة',sign:'إمضاء',unsign:'حذف إمضاء',add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',parts:'المشاركين'};
 /* "from 12 to 14" when the event knows the total before (older events only had the total after) */
 const prTo=e=>e.pr!=null?`من <b class="num">${fmt(+e.pr)}</b> لـ <b class="num">${fmt(+e.tot)}</b>`:`<b class="num">${fmt(+e.tot)}</b>`;
 function evText(e){
@@ -624,6 +640,8 @@ function evText(e){
   case 'newbr':return `بدأ <b>${esc(e.ml||'')}</b>`;
   case 'cat':return `قايمة الأصناف: ${esc(e.x||'')}`;
   case 'asg':return `توزيع <b>${esc(e.x||'')}</b>: ${[e.add?.length?'ضاف '+esc(e.add.join('، ')):'',e.rm?.length?'شال '+esc(e.rm.join('، ')):''].filter(Boolean).join(' · ')||'—'}`;
+  case 'photo':return e.n?'ضاف صورة':'ضاف صورة للمرفقات';
+  case 'unphoto':return (e.n?'حذف صورة':'حذف صورة من المرفقات')+(e.x?` (${esc(e.x)})`:'');
   case 'sign':return `إمضاء <b>${esc(e.x||'')}</b>${e.p?' — '+esc(e.p):''}`;
   case 'unsign':return `حذف إمضاء <b>${esc(e.x||'')}</b>${e.p?' — '+esc(e.p):''}`;
   case 'parts':return e.x?`المشاركين في جرد المخزن بقوا <b class="num">${esc(e.x)}</b>`:'جرد المخزن بقى مفتوح لكل الموظفين';
@@ -776,7 +794,7 @@ $('delSheet').onclick=async()=>{if(!cur)return;$('menu').classList.remove('on');
  if(!(await confirmBox('مسح الشيت الحالي بالكامل؟','هيتمسح '+lbl(cur)+' ('+m.items.length+' صنف) وكل الجرد المسجّل عليه ('+n+' صنف)'+(CLOUD&&m.owner?' عند كل الناس. هتتحفظ منه نسخة احتياطية، والأدمن يقدر يرجّعه خلال 60 يوم.':'. لو محتاجه صدّر اكسيل الأول. الخطوة دي مش هترجع.'),'أيوه امسح الشيت')))return;
  const L=lbl(id);logH({k:'delsheet',x:String(m.items.length),mm:id,ml:L});
  await fx('trash',L);qSheetDelete(id);dropLocal(id);setMonth(latest());toast('اتمسح '+L)};
-function dropLocal(id){try{ls?.removeItem('jard:sg:'+id);ls?.removeItem('jard:a:'+id);delete ASG[id];ls?.removeItem('jard:c:'+id);ls?.removeItem('jard:m:'+id);ls?.removeItem('jard:n:'+id)}catch(e){}delete months[id];const sc=CL?.get('jard:sc',{})||{};if(sc[id]){delete sc[id];CL.put('jard:sc',sc)}}
+function dropLocal(id){try{ls?.removeItem('jard:ph:'+id);ls?.removeItem('jard:sg:'+id);ls?.removeItem('jard:a:'+id);delete ASG[id];ls?.removeItem('jard:c:'+id);ls?.removeItem('jard:m:'+id);ls?.removeItem('jard:n:'+id)}catch(e){}delete months[id];const sc=CL?.get('jard:sc',{})||{};if(sc[id]){delete sc[id];CL.put('jard:sc',sc)}}
 
 /* branch count */
 let nbT='br';
@@ -1072,11 +1090,66 @@ const canSignM=m=>!!m&&!m.as&&canWrite(m);
 function signPlaces(m){if(IND(m))return {list:m.kind==='eq'?JardPDF.SIGN_EQ:JardPDF.SIGN_BR,other:false,req:true,word:'مين اللي بيمضي'};
  const gs=[...new Set(m.items.map(i=>i.g).filter(Boolean))];const mine=grpLimited(m)?myGroups(m.id):null;return {list:mine?gs.filter(g=>mine.has(g)):gs,other:false,req:true,word:'الجروب'}}
 const canDelSig=(m,g)=>canSignM(m)&&(IND(m)||!grpLimited(m)||myGroups(m.id).has(g.p));
-function sgTile(){const m=months[cur];$('sgB').hidden=!m||!!m.as;if(!m||m.as)return;const n=sigs(cur).length;
+function phTile(){const m=months[cur];$('phB').hidden=!m;if(!m)return;const L=phLive(cur);const g=L.filter(p=>!p.k).length;
+ $('phBs').textContent=L.length?(g?g+' مرفق للجرد كله':'مفيش مرفقات عامة')+(L.length-g?' · '+(L.length-g)+' صورة على الأصناف':''):'صور للجرد كله (فاتورة، كشف، التلاجة…) — بتظهر هنا بس'}
+function sgTile(){phTile();const m=months[cur];$('sgB').hidden=!m||!!m.as;if(!m||m.as)return;const n=sigs(cur).length;
  $('sgBs').textContent=n?n+(n===1?' إمضاء':n<=10?' إمضاءات':' إمضاء')+' — بتظهر في آخر الـ PDF':canSignM(m)?'الشيف يمضي على الموبايل، والإمضاء يظهر في آخر الجرد':'مفيش إمضاءات لسه'}
 function sgRender(){const m=months[cur];const L=sigs(cur);const can=canSignM(m);$('sgNew').hidden=!can;$('sgS').textContent=m?lbl(cur):'';
  $('sgL').innerHTML=L.length?L.map(g=>`<div class="sgc"><img src="${esc(g.img)}" alt="إمضاء ${esc(g.n)}"><div class="sgi"><b>${esc(g.n)}</b><small>${esc([g.p,whenTxt(g.t)].filter(Boolean).join(' · '))}</small></div>${canDelSig(m,g)?`<button class="bt dng" data-sgd="${esc(g.id)}" type="button">احذف</button>`:''}</div>`).join('')
   :`<div class="empty">مفيش إمضاءات على الجرد ده لسه${can?'<br>دوس "إمضاء جديد" والشيف يمضي على الشاشة':''}</div>`}
+/* ---------- photos: on an item (k = its key) or general for the count (k = null, "المرفقات"). The list is kept per count under 'jard:ph:'+id
+   ({id,k,cap,t,u,d,up}); the picture itself in IndexedDB (JardPhotos). Uploaded when there's internet: the file first (Storage), then its row.
+   Shown only inside the app: not in the PDF, and Excel gets just how many. ---------- */
+function phAll(id){try{return JSON.parse(ls?.getItem('jard:ph:'+id)||'[]')}catch(e){return []}}
+const phLive=id=>phAll(id).filter(p=>!p.d).sort((a,b)=>String(a.t).localeCompare(String(b.t)));
+function phPut(id,a){try{ls?.setItem('jard:ph:'+id,JSON.stringify(a));PHC=null;return true}catch(e){toast('مساحة التخزين مش كفاية');return false}}
+let PHC=null;/* photo count per item key, for the cards */
+function phCounts(){if(PHC&&PHC.id===cur)return PHC.m;const m=new Map();for(const p of phLive(cur))if(p.k)m.set(p.k,(m.get(p.k)||0)+1);PHC={id:cur,m};return m}
+const phPath=(sid,id)=>sid+'/'+id+'.jpg';
+const canPhIt=(m,it)=>canWrite(m)&&(!it||!grpLimited(m)||myGroups(m.id).has(it.g));
+const phItem=(m,k)=>k?m.items.find(i=>key(i)===k):null;
+/* the row on the server: mine goes up whole (upsert); someone else's only changes caption / deleted */
+function qPhoto(sid,p){if(!onSrv(sid)||!p.up)return;const me=ME();
+ if(!p.u||p.u===me)CL.enqueue({key:'p:'+p.id,table:'photos',mode:'upsert',row:{id:p.id,sheet_id:sid,k:p.k||null,cap:p.cap||null,path:phPath(sid,p.id),t:p.t,user_id:me,deleted:!!p.d}});
+ else CL.enqueue({key:'p:'+p.id,table:'photos',mode:'patch',q:'id=eq.'+enc(p.id),row:{cap:p.cap||null,deleted:!!p.d}});kick()}
+/* upload the files waiting on this phone, one by one; a photo deleted before it went up just stays here */
+let phBusy=false;
+async function phSync(){if(phBusy||!CLOUD||!navigator.onLine||!CL.signedIn())return;phBusy=true;
+ try{for(const sid of Object.keys(months)){if(!onSrv(sid))continue;const a=phAll(sid);const wait=a.filter(p=>!p.up&&!p.d);
+  for(const p of wait){const b=await JardPhotos.get(p.id);if(!b)continue;
+   try{await CL.storage.up('photos',phPath(sid,p.id),b)}catch(e){if(e.net)return;if(e.status!==401)console.warn('photo upload',e);continue}
+   const a2=phAll(sid);const q=a2.find(x=>x.id===p.id);if(!q)continue;q.up=1;phPut(sid,a2);qPhoto(sid,q);if(sid===cur&&$('phv').classList.contains('on'))phRender()}}}
+ finally{phBusy=false}}
+const PHU=new Map();/* photo id -> object URL */
+async function phURL(sid,p){if(PHU.has(p.id))return PHU.get(p.id);let b=await JardPhotos.get(p.id);
+ if(!b&&p.up&&CLOUD&&navigator.onLine&&CL.signedIn()){try{b=await CL.storage.get('photos',phPath(sid,p.id));if(b)await JardPhotos.put(p.id,b).catch(()=>{})}catch(e){}}
+ if(!b)return null;const u=URL.createObjectURL(b);PHU.set(p.id,u);return u}
+/* the photos screen: one item's photos, or the general attachments */
+let phK=null;/* undefined = closed, null = general, else the item key */
+function phOpen(k){phK=k||null;phRender();$('phv').classList.add('on')}
+function phRender(){const m=months[cur];if(!m)return;const it=phItem(m,phK);const L=phLive(cur).filter(p=>(p.k||null)===phK);
+ $('phT').firstChild.textContent=phK?'صور الصنف':'المرفقات';$('phS').textContent=phK?(it?it.n:'')+' — '+lbl(cur):lbl(cur)+' — صور للجرد كله';
+ const can=canPhIt(m,it);$('phAdd').hidden=!can;
+ $('phG').innerHTML=L.length?L.map(p=>`<button class="phc" type="button" data-ph="${esc(p.id)}"><span class="phi"><img alt="" data-src="${esc(p.id)}"></span><span class="phcap">${esc(p.cap||'')}</span>${!p.up&&onSrv(cur)?'<span class="phw">لسه ماترفعتش</span>':''}</button>`).join('')
+  :`<div class="empty">${phK?'مفيش صور للصنف ده لسه':'مفيش مرفقات للجرد ده لسه'}${can?'<br>صوّر أو اختار من المعرض':''}</div>`;
+ $('phG').querySelectorAll('img[data-src]').forEach(async im=>{const p=L.find(x=>x.id===im.dataset.src);const u=p&&await phURL(cur,p);if(u)im.src=u;else im.closest('.phi').classList.add('miss')})}
+async function phAddFiles(files){const m=months[cur];const sid=cur,k=phK;const it=phItem(m,k);if(!canPhIt(m,it))return toast(roMsg());
+ files=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|heif|webp)$/i.test(f.name||''));if(!files.length)return;
+ let n=0;toast(files.length>1?'بيتحفظ '+files.length+' صور…':'بتتحفظ الصورة…');
+ for(const f of files){let b;try{b=await JardPhotos.shrink(f)}catch(e){toast('الصورة دي مش راضية تتفتح');continue}
+  const p={id:newId(),k:k||null,cap:'',t:new Date().toISOString(),u:ME()};
+  try{await JardPhotos.put(p.id,b)}catch(e){toast('مساحة التخزين مش كفاية');break}
+  const a=phAll(sid);a.push(p);if(!phPut(sid,a))break;n++;
+  logH(it?{k:'photo',c:it.c,n:it.n,w:it.w,mm:sid}:{k:'photo',mm:sid})}
+ if(!n)return;if(cur===sid){phRender();render();sgTile()}toast(n>1?'✓ اتحفظت '+n+' صور':'✓ اتحفظت الصورة');phSync()}
+/* one photo, big: caption and delete */
+let phCur=null;
+async function phShow(id){const p=phLive(cur).find(x=>x.id===id);if(!p)return;phCur=id;const m=months[cur];const it=phItem(m,p.k);const can=canPhIt(m,it);
+ $('phBi').removeAttribute('src');$('phBc').value=p.cap||'';$('phBc').readOnly=!can;$('phBd').hidden=!can;
+ $('phBm').textContent=[p.k?(it?.n||''):'مرفق للجرد كله',whenTxt(p.t),who(p.u)].filter(Boolean).join(' · ');
+ $('phBig').classList.add('on');const u=await phURL(cur,p);if(phCur===id){if(u)$('phBi').src=u;else $('phBm').textContent+=' · الصورة مش على الموبايل ده ومفيش نت'}}
+function phCap(){const id=phCur;if(!id)return;const a=phAll(cur);const p=a.find(x=>x.id===id);if(!p)return;const v=$('phBc').value.replace(/\s+/g,' ').trim().slice(0,200);
+ if((p.cap||'')===v)return;p.cap=v;if(!phPut(cur,a))return;qPhoto(cur,p);phRender()}
 function qNote(sid,k,txt){if(!onSrv(sid))return;CL.enqueue({key:'n:'+sid+'|'+k,table:'notes',mode:'upsert',conflict:'sheet_id,k',row:{sheet_id:sid,k,txt:txt||'',user_id:ME()}});kick()}
 function qItem(sid,it){if(!onSrv(sid))return;const id=sid+':'+it.id;CL.enqueue({key:'i:'+id,table:'sheet_items',mode:'upsert',row:{id,sheet_id:sid,item:cleanIt(it),user_id:ME()}});kick()}
 function sheetData(m){const d=clean(m);['srv','foreign','ownerName','owner','parts','lo','closed','approved'].forEach(x=>delete d[x]);d.items=d.items.filter(i=>!i.xi);delete d.grp;return d}
@@ -1091,7 +1164,7 @@ let kt=null,netDown=false;
 /* the server refused something (the group or location was taken away, or the count got approved meanwhile): say so instead of losing it quietly */
 function badNote(r){const n=r?.bad||0;if(!n)return;const L=CL.get('jard:qbad',[]).slice(-n);const e=L.filter(x=>x.op?.table==='entries').length;
  toast((e?e+' إدخال':n+' تعديل')+' مااتقبلش من السيرفر — غالباً الجزء ده اتشال منك أو الجرد اتعمد. كلّم المشرف',7000)}
-function kick(){if(!CLOUD)return;qUI();clearTimeout(kt);kt=setTimeout(()=>{if(navigator.onLine&&CL.signedIn())CL.flush().then(r=>{netDown=false;badNote(r)},e=>{if(e.net)netDown=true}).finally(qUI)},1200)}
+function kick(){if(!CLOUD)return;qUI();setTimeout(phSync,1500);clearTimeout(kt);kt=setTimeout(()=>{if(navigator.onLine&&CL.signedIn())CL.flush().then(r=>{netDown=false;badNote(r)},e=>{if(e.net)netDown=true}).finally(qUI)},1200)}
 function qUI(){if(!CLOUD)return;const n=CL.pendingEntries(),all=CL.pending(),x=n||all,w=n?'إدخال':'تعديل';
  $('qn').textContent=all?`· ${x} ${w} لسه مترفعش`:'';
 const off=!navigator.onLine||netDown;
@@ -1128,6 +1201,7 @@ async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{
  const I=await selAll('sheet_items',`select=id,item,updated_at&${q}&updated_at=gte.${enc(back(c.i||T0))}&order=updated_at.asc`);
  const H=await selAll('history',`select=id,user_id,ev,created_at&${q}&created_at=gte.${enc(back(c.h||T0))}&order=created_at.asc`);
  /* signatures: a server without the table yet (SQL not run) mustn't stop the rest of the sync */
+ const PR=await selAll('photos',`select=id,k,cap,t,user_id,deleted,updated_at&${q}&updated_at=gte.${enc(back(c.p||T0))}&order=updated_at.asc`).catch(()=>[]);
  const G=await selAll('signs',`select=id,name,place,img,t,user_id,deleted,updated_at&${q}&updated_at=gte.${enc(back(c.g||T0))}&order=updated_at.asc`).catch(()=>[]);
  const m=months[id];if(!m)return false;
  const A=m.grp?await selAll('assign',`select=g,user_id,active,set_by,updated_at&${q}&updated_at=gte.${enc(back(c.a||T0))}&order=updated_at.asc`):[];
@@ -1148,6 +1222,10 @@ async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{
  if(N.length){const pn=CL.pendingKeys('notes');const nn=isCur?notes:(()=>{try{return JSON.parse(ls?.getItem('jard:n:'+id)||'{}')}catch(e){return {}}})();
   for(const r of N){if(pn.has('n:'+id+'|'+r.k))continue;if(r.txt)nn[r.k]=r.txt;else delete nn[r.k];ch=true}
   try{ls?.setItem('jard:n:'+id,JSON.stringify(nn))}catch(e){}}
+ if(PR.length){const pp=CL.pendingKeys('photos');const a=phAll(id);let x=false;
+  for(const r of PR){if(pp.has('p:'+r.id))continue;const v={id:r.id,k:r.k||null,cap:r.cap||'',t:r.t,u:r.user_id,up:1};if(r.deleted)v.d=1;
+   const i=a.findIndex(y=>y.id===r.id);if(i<0)a.push(v);else if(!!a[i].d!==!!v.d||(a[i].cap||'')!==v.cap||!a[i].up)a[i]={...a[i],...v};else continue;x=true}
+  if(x){phPut(id,a);ch=true;if(id===cur&&$('phv').classList.contains('on'))phRender()}}
  if(G.length){const pg=CL.pendingKeys('signs');const a=sigsAll(id);let x=false;
   for(const r of G){if(pg.has('g:'+r.id))continue;const v={id:r.id,n:r.name,p:r.place||null,img:r.img,t:r.t,u:r.user_id};if(r.deleted)v.d=1;
    const i=a.findIndex(y=>y.id===r.id);if(i<0)a.push(v);else if(!!a[i].d!==!!v.d||a[i].img!==v.img)a[i]=v;else continue;x=true}
@@ -1157,7 +1235,7 @@ async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{
    for(const r of H)if(!seen.has(r.id)){a.push({...r.ev,id:r.id,by:r.user_id});add++}
    if(add){a.sort((x,y)=>String(x.t).localeCompare(String(y.t)));ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}}catch(e){}}
  const mx=(L,f,o)=>L.reduce((a,r)=>r[f]>a?r[f]:a,o||T0);
- sc[id]={g:mx(G,'updated_at',c.g),e:mx(E,'updated_at',c.e),n:mx(N,'updated_at',c.n),i:mx(I,'updated_at',c.i),h:mx(H,'created_at',c.h),a:mx(A,'updated_at',c.a)};CL.put('jard:sc',sc);
+ sc[id]={p:mx(PR,'updated_at',c.p),g:mx(G,'updated_at',c.g),e:mx(E,'updated_at',c.e),n:mx(N,'updated_at',c.n),i:mx(I,'updated_at',c.i),h:mx(H,'created_at',c.h),a:mx(A,'updated_at',c.a)};CL.put('jard:sc',sc);
  return ch}
 async function pullCatalog(){const rows=(await CL.rest.sel('catalog','select=id,v,items,at,by&id=in.(branch,eq)'))||[];
  for(const t of ['br','eq']){const x=rows.find(r=>r.id===(t==='eq'?'eq':'branch'));const C=getCat(t);const pend=catPend(t);
@@ -1432,11 +1510,14 @@ $('admB').onclick=admOpen;$('admX').onclick=()=>$('adm').classList.remove('on');
 const cleanIt=i=>{const o={c:i.c,n:i.n,g:i.g,u:i.u};if(i.w!=null)o.w=i.w;if(i.b!=null)o.b=i.b;if(i.o!=null)o.o=i.o;if(i.id)o.id=i.id;if(Array.isArray(i.p))o.p=i.p;if(i.local)o.local=1;if(i.xi)o.xi=1;if(i.a!=null)o.a=i.a;if(Array.isArray(i.ids))o.ids=i.ids;if(i.k)o.k=i.k;return o};
 const clean=m=>({...m,items:m.items.map(cleanIt)});
 const saveMonth=id=>{try{ls?.setItem('jard:m:'+id,JSON.stringify(clean(months[id])))}catch(e){toast('مساحة التخزين مش كفاية')}qSheet(id)};
-function lsAll(){const o={v:1,at:new Date().toISOString(),months:{},counts:{},notes:{},sg:{},hist:[],cat:getCat('br'),catEq:getCat('eq')};
- for(const id of Object.keys(months)){o.months[id]=clean(months[id]);try{o.counts[id]=JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}catch(e){o.counts[id]={}}try{o.notes[id]=JSON.parse(ls?.getItem('jard:n:'+id)||'{}')}catch(e){}o.sg[id]=sigsAll(id)}
- try{o.hist=JSON.parse(ls?.getItem('jard:h')||'[]')}catch(e){}return o}
+async function lsAll(){const o={v:1,at:new Date().toISOString(),months:{},counts:{},notes:{},sg:{},ph:{},phf:{},hist:[],cat:getCat('br'),catEq:getCat('eq')};
+ for(const id of Object.keys(months)){o.months[id]=clean(months[id]);try{o.counts[id]=JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}catch(e){o.counts[id]={}}try{o.notes[id]=JSON.parse(ls?.getItem('jard:n:'+id)||'{}')}catch(e){}o.sg[id]=sigsAll(id);o.ph[id]=phAll(id)}
+ try{o.hist=JSON.parse(ls?.getItem('jard:h')||'[]')}catch(e){}
+ /* the pictures themselves, so a backup brings them back on a new phone */
+ for(const id of Object.keys(o.ph))for(const p of o.ph[id])if(!p.d){const b=await JardPhotos.get(p.id);if(b)try{o.phf[p.id]=await JardPhotos.toData(b)}catch(e){}}
+ return o}
 $('bkOut').onclick=async()=>{if(!Object.keys(months).length)return toast('مفيش بيانات تتحفظ لسه');
- const o=lsAll();const name='نسخة_جرد_'+ymd(new Date())+'.json';const blob=new Blob([JSON.stringify(o)],{type:'application/json'});
+ const o=await lsAll();const name='نسخة_جرد_'+ymd(new Date())+'.json';const blob=new Blob([JSON.stringify(o)],{type:'application/json'});
  if(!saveFile(name,blob))return toast('التنزيل مش متاح هنا');
  try{ls?.setItem('jard:bk',o.at)}catch(e){}bkInfo();toast('اتنزلت النسخة الاحتياطية')};
 $('bkIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -1446,7 +1527,9 @@ $('bkIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
  try{for(const id of ids){const m=o.months[id];if(!m||!Array.isArray(m.items))continue;
    const mm={...m,id:String(id),items:m.items.map(i=>{const x={c:String(i.c),n:String(i.n),g:String(i.g??''),w:String(i.w??''),u:String(i.u??'')};if(i.b!=null)x.b=+i.b||0;if(i.o!=null)x.o=+i.o;if(i.id)x.id=String(i.id);if(Array.isArray(i.p))x.p=i.p.map(p=>({l:String(p.l),f:+p.f})).filter(p=>p.f>0);if(i.local)x.local=1;return x})};
    ['srv','foreign','ownerName','lo','owner'].forEach(x=>delete mm[x]);
-   months[mm.id]=mm;ls?.setItem('jard:m:'+mm.id,JSON.stringify(mm));ls?.setItem('jard:c:'+mm.id,JSON.stringify(o.counts?.[id]||{}));ls?.setItem('jard:n:'+mm.id,JSON.stringify(o.notes?.[id]||{}));if(Array.isArray(o.sg?.[id]))ls?.setItem('jard:sg:'+mm.id,JSON.stringify(o.sg[id]))}
+   months[mm.id]=mm;ls?.setItem('jard:m:'+mm.id,JSON.stringify(mm));ls?.setItem('jard:c:'+mm.id,JSON.stringify(o.counts?.[id]||{}));ls?.setItem('jard:n:'+mm.id,JSON.stringify(o.notes?.[id]||{}));if(Array.isArray(o.sg?.[id]))ls?.setItem('jard:sg:'+mm.id,JSON.stringify(o.sg[id]));
+   if(Array.isArray(o.ph?.[id])){const pa=o.ph[id].filter(p=>p&&p.id).map(p=>({...p,up:0}));ls?.setItem('jard:ph:'+mm.id,JSON.stringify(pa));
+    for(const p of pa){const d=o.phf?.[p.id];if(d&&!(await JardPhotos.get(p.id)))try{await JardPhotos.put(p.id,await JardPhotos.fromData(d))}catch(e){}}}}
   for(const [t,x] of [['br',o.cat],['eq',o.catEq]])if(x&&Array.isArray(x.items)&&(+x.v||0)>getCat(t).v){CATS[t]=normCat(x);ls?.setItem(catLS(t),JSON.stringify(CATS[t]))}
   if(Array.isArray(o.hist)){const cur0=JSON.parse(ls?.getItem('jard:h')||'[]');const seen=new Set(cur0.map(x=>x.t+x.k+x.c));const merged=cur0.concat(o.hist.filter(x=>!seen.has(x.t+x.k+x.c)));merged.sort((a,b)=>String(a.t).localeCompare(String(b.t)));ls?.setItem('jard:h',JSON.stringify(merged.slice(-5000)))}
  }catch(x){return toast('مساحة التخزين مش كفاية')}

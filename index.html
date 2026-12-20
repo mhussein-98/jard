@@ -60,6 +60,7 @@
  <button class="tile pri expw" id="closeB" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="expx"><span>قفل الجرد</span><small id="closeS">لما تخلص — هتفضل تقدر تعدّل لحد ما الأدمن يعتمده</small></span></button>
  <button class="tile pri expw" id="exp" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span><span class="expx"><span id="expT">تصدير اكسيل</span><small id="expS">الجرد والفروق كلها</small></span></button>
 <button class="tile expw" id="pdfB" type="button" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg></span><span class="expx"><span>PDF للطباعة</span><small>تبعته لحد أو تطبعه على طول، وفي آخره خانات الإمضاء</small></span></button>
+<button class="tile expw" id="phB" type="button" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span class="expx"><span>المرفقات</span><small id="phBs"></small></span></button>
 <button class="tile expw" id="sgB" type="button" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-1 4-9 7-9 2 0-1 9 2 9 2 0 2-4 4-4 1.5 0 1.5 3 5 3"/><path d="M3 21h18"/></svg></span><span class="expx"><span>الإمضاءات</span><small id="sgBs"></small></span></button>
 <div id="repG"></div>
 </section>
@@ -108,7 +109,7 @@
   <div class="log" id="log"></div>
   <div class="ntv" id="ntV" hidden></div>
   <textarea class="ntx" id="nt" rows="2" placeholder="اكتب الملاحظة…" hidden></textarea>
-  <div class="nav"><button id="ntB">ملاحظة</button><button id="ihist">سجل الصنف</button><button class="clr" id="clr">مسح الجرد</button></div>
+  <div class="nav"><button id="ntB">ملاحظة</button><button id="phSB">صورة</button><button id="ihist">سجل الصنف</button><button class="clr" id="clr">مسح الجرد</button></div>
  </div>
 </div>
 
@@ -238,6 +239,17 @@
  <div class="row2"><button class="bt" id="ieX">إلغاء</button><button class="bt dng" id="ieD">شيل الصنف</button></div>
 </div></div>
 <div class="dlg" id="cf"><div><h3 id="cfT"></h3><p id="cfP"></p><button class="bt dng" id="cfY">تأكيد</button><button class="bt" id="cfN">إلغاء</button></div></div>
+<div class="hist" id="phv" role="dialog" aria-modal="true" aria-labelledby="phT">
+ <div class="hh"><h3 id="phT">المرفقات<small id="phS"></small></h3><button class="x" id="phX" aria-label="إغلاق">✕</button></div>
+ <div class="hf" id="phAdd"><div class="row2"><button class="bt pri" id="phCamB" type="button">صوّر</button><button class="bt" id="phGalB" type="button">من المعرض</button></div>
+  <input type="file" id="phCam" accept="image/*" capture="environment" hidden><input type="file" id="phGal" accept="image/*" multiple hidden></div>
+ <div class="hl"><div class="phg" id="phG"></div></div>
+</div>
+<div class="phbig" id="phBig" role="dialog" aria-modal="true" aria-label="الصورة">
+ <div class="phbh"><span id="phBm"></span><button class="x" id="phBx" aria-label="إغلاق">✕</button></div>
+ <div class="phbw"><img id="phBi" alt=""></div>
+ <div class="phbf"><input class="srch" id="phBc" placeholder="وصف قصير (اختياري)" maxlength="200" enterkeyhint="done"><button class="bt dng" id="phBd" type="button">احذف</button></div>
+</div>
 <div class="hist" id="sgv" role="dialog" aria-modal="true" aria-labelledby="sgT">
  <div class="hh"><h3 id="sgT">الإمضاءات<small id="sgS"></small></h3><button class="x" id="sgX" aria-label="إغلاق">✕</button></div>
  <div class="hf"><button class="bt pri" id="sgNew" type="button">إمضاء جديد</button><p class="sgNote">الإمضاء مابيقفلش حاجة: التسجيل والتعديل شغالين عادي قبله وبعده. والإمضاءات بتظهر في آخر الـ PDF.</p></div>
@@ -296,6 +308,7 @@
 <script src="js/areas.js"></script>
 <script src="js/pdf.js"></script>
 <script src="js/sign.js"></script>
+<script src="js/photos.js"></script>
 <script src="js/app.js"></script>
 <script src="js/pwa.js"></script>
 </body>

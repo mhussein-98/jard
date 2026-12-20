@@ -20,12 +20,14 @@ window.Cloud = (() => {
   const listeners = { signout: [], queue: [] };
   const emit = (n, x) => listeners[n].forEach(f => { try { f(x); } catch (e) { } });
 
-  async function raw(path, { method = 'GET', body, headers = {}, auth = true } = {}) {
-    const h = { apikey: key, 'Content-Type': 'application/json', ...headers };
+  async function raw(path, { method = 'GET', body, headers = {}, auth = true, blob = false } = {}) {
+    const bin = typeof Blob !== 'undefined' && body instanceof Blob;
+    const h = { apikey: key, 'Content-Type': bin ? (body.type || 'application/octet-stream') : 'application/json', ...headers };
     if (auth && ses?.access_token) h.Authorization = 'Bearer ' + ses.access_token;
     let r;
-    try { r = await fetch(url + path, { method, headers: h, body: body == null ? undefined : JSON.stringify(body), cache: 'no-store' }); }
+    try { r = await fetch(url + path, { method, headers: h, body: body == null ? undefined : bin ? body : JSON.stringify(body), cache: 'no-store' }); }
     catch (e) { throw new NetErr(); }
+    if (blob && r.ok) return r.blob();
     const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { }
     if (!r.ok) throw new ApiErr(r.status, j);
     return j;
@@ -90,6 +92,15 @@ window.Cloud = (() => {
     patch: (table, q, body) => api('/rest/v1/' + table + '?' + q, { method: 'PATCH', body, headers: { Prefer: 'return=minimal' } }),
     del: (table, q) => api('/rest/v1/' + table + '?' + q, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }),
     rpc: (fn, args) => api('/rest/v1/rpc/' + fn, { method: 'POST', body: args })
+  };
+
+  /* ---------- files (Supabase Storage, private bucket): upload once, never replaced; read with the session ---------- */
+  const storage = {
+    async up(bucket, path, blob) {
+      try { await api('/storage/v1/object/' + bucket + '/' + path, { method: 'POST', body: blob, headers: { 'x-upsert': 'false' } }); return true; }
+      catch (e) { const m = String(e.body?.statusCode || '') + ' ' + String(e.body?.error || '') + ' ' + String(e.body?.message || ''); if (/409|Duplicate|already exists/i.test(m)) return true; throw e; }
+    },
+    get: (bucket, path) => api('/storage/v1/object/authenticated/' + bucket + '/' + path, { blob: true })
   };
 
   /* ---------- outbox: ops waiting to be uploaded ----------
@@ -159,7 +170,7 @@ window.Cloud = (() => {
     uid: () => ses?.user?.id || prof?.id || null,
     signedIn: () => !!ses,
     on_: (n, f) => listeners[n].push(f),
-    auth, loadProfile, api, rest,
+    auth, loadProfile, api, rest, storage,
     enqueue, flush, pending, pendingEntries, pendingKeys,
     clearQueue() { Q = []; saveQ(); }
   };

@@ -546,6 +546,64 @@ revoke all on public.signs from anon;
 revoke execute on function public.can_sign(text, text) from public, anon;
 grant execute on function public.can_sign(text, text) to authenticated;
 
+-- ---------- الصور: صورة على صنف (k) أو مرفق عام للجرد (k فاضي). الملف نفسه في Storage (photos/<sheet>/<id>.jpg) ----------
+-- اللي يقدر يسجّل في الصنف يقدر يصوّره، والمرفق العام لأي حد يقدر يكتب في الجرد. والصورة بعد ما تترفع مابتتغيرش:
+-- الوصف بس اللي يتعدّل، والحذف علامة (deleted) والملف بيفضل.
+create table if not exists public.photos (
+  id text primary key check (id ~ '^[a-z0-9]{6,40}$'),
+  sheet_id text not null references public.sheets (id) on delete cascade,
+  k text check (k is null or length(k) <= 300),
+  cap text check (cap is null or length(cap) <= 200),
+  path text not null,
+  t timestamptz not null default now(),
+  user_id uuid not null default auth.uid() references public.profiles (id),
+  deleted boolean not null default false,
+  updated_at timestamptz not null default now(),
+  check (path = sheet_id || '/' || id || '.jpg')
+);
+create index if not exists photos_sheet_upd on public.photos (sheet_id, updated_at);
+alter table public.photos enable row level security;
+
+create or replace function public.can_photo(sid text, key text) returns boolean
+language sql stable security definer set search_path = public as
+$$ select case when key is null then public.can_write_sheet(sid) else public.can_write_item(sid, key) end $$;
+
+create or replace function public.photos_guard() returns trigger
+language plpgsql as $$ begin
+  if tg_op = 'UPDATE' then
+    new.id := old.id; new.sheet_id := old.sheet_id; new.k := old.k; new.path := old.path; new.t := old.t; new.user_id := old.user_id;
+    if old.deleted then new.deleted := true; end if;
+  end if;
+  new.updated_at := now(); return new;
+end $$;
+drop trigger if exists photos_guard on public.photos;
+create trigger photos_guard before insert or update on public.photos for each row execute function public.photos_guard();
+
+drop policy if exists photos_sel on public.photos;
+create policy photos_sel on public.photos for select to authenticated using (public.can_read_sheet(sheet_id));
+drop policy if exists photos_ins on public.photos;
+create policy photos_ins on public.photos for insert to authenticated
+  with check (user_id = auth.uid() and public.can_photo(sheet_id, k));
+drop policy if exists photos_upd on public.photos;
+create policy photos_upd on public.photos for update to authenticated
+  using (public.can_photo(sheet_id, k)) with check (public.can_photo(sheet_id, k));
+grant select, insert, update on public.photos to authenticated;
+revoke all on public.photos from anon;
+revoke execute on function public.can_photo(text, text) from public, anon;
+grant execute on function public.can_photo(text, text) to authenticated;
+
+-- مكان الملفات: خاص (مش public)، JPEG بس، 3 ميجا للصورة. اللي يقرا الجرد يشوف صوره، واللي يكتب فيه يرفع، ومفيش مسح ولا تبديل
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('photos', 'photos', false, 3145728, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = 3145728, allowed_mime_types = array['image/jpeg'];
+drop policy if exists jard_photos_read on storage.objects;
+create policy jard_photos_read on storage.objects for select to authenticated
+  using (bucket_id = 'photos' and public.can_read_sheet((storage.foldername(name))[1]));
+drop policy if exists jard_photos_add on storage.objects;
+create policy jard_photos_add on storage.objects for insert to authenticated
+  with check (bucket_id = 'photos' and public.can_write_sheet((storage.foldername(name))[1])
+    and name ~ '^[^/]+/[a-z0-9]{6,40}\.jpg$');
+
 -- ---------- كود الطباعة: الجرد يتفتح على أي كمبيوتر (الفرع، مكتب المخزن) من غير حساب ----------
 -- اللي يقدر يشوف الجرد بيعمل كود سري (8 حروف تتكتب بالإيد، زي K7PM-3XQA) بيعيش ساعة واحدة من وقت ما اتعمل.
 -- 32 حرف ممكن في كل خانة = أكتر من تريليون احتمال، فتخمين كود شغال من بين الكام كود اللي شغالين مش عملي.
