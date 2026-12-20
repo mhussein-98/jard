@@ -35,7 +35,7 @@ function load(p){const d=p.data||{};const m={...d,kind:p.kind==='br'||p.kind==='
  const items=(d.items||[]).map(i=>({...i,w:i.w??w}));
  for(const x of p.extra||[]){const it={...x,w:x.w??w};if(!items.some(i=>key(i)===key(it)))items.push(it)}
  const C={};for(const e of p.entries||[]){(C[e.k]=C[e.k]||[]).push(e)}
- return {m,k:JardPDF.kindOf(m),items,C,names:p.names||{},scope:p.scope||null,exp:p.expires_at?new Date(p.expires_at):null}}
+ return {m,k:JardPDF.kindOf(m),items,C,names:p.names||{},signs:(p.signs||[]).map(g=>({n:g.name,p:g.place,img:g.img,t:g.t})),scope:p.scope||null,exp:p.expires_at?new Date(p.expires_at):null}}
 
 /* the parts you can print on their own */
 function parts(){const k=S.k;
@@ -55,7 +55,7 @@ function page(){const P=parts(),k=S.k,unit=k==='as'?'أصل':'صنف';
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go(b.dataset.p,b))}
 
 function data(part){
- return JardPDF.sheet({m:S.m,all:S.items,items:part?S.items.filter(i=>inPart(part,i)):S.items,names:S.names,part,label:S.scope?S.scope.join('، '):'',
+ return JardPDF.sheet({m:S.m,all:S.items,items:part?S.items.filter(i=>inPart(part,i)):S.items,names:S.names,signs:S.signs,part,label:S.scope?S.scope.join('، '):'',
   get:it=>{const en=S.C[key(it)];if(!en||!en.length)return null;const t=en.reduce((s,e)=>s+(e.z?0:+e.v||0),0);return {en,t:Math.abs(t)<EPS?0:t}}})}
 
 async function go(part,b){

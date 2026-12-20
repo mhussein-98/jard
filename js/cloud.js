@@ -95,7 +95,7 @@ window.Cloud = (() => {
   /* ---------- outbox: ops waiting to be uploaded ----------
      op = {key, table, mode:'upsert'|'insert'|'patch'|'rpc', row, conflict, q, n}
      same key => the newer op replaces the older one. Upload order by table so parents go first. */
-  const ORDER = ['catalog', 'sheets', 'assign', 'sheet_items', 'entries', 'notes', 'history', 'profiles'];
+  const ORDER = ['catalog', 'sheets', 'assign', 'sheet_items', 'entries', 'notes', 'signs', 'photos', 'history', 'profiles'];
   let Q = get('jard:q', []);
   let seq = get('jard:qs', 0);
   const saveQ = () => { put('jard:q', Q); put('jard:qs', seq); emit('queue', Q); };

@@ -494,6 +494,58 @@ revoke execute on function public.purge_old(), public.restore_sheet(text), publi
 grant execute on function public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) to authenticated;
 revoke all on public.allowed, public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog, public.assign from anon;
 
+-- ---------- الإمضاءات: الشيف أو مسئول الجروب بيمضي على الموبايل، والإمضاء بيظهر في آخر الجرد ----------
+-- جرد الفرع والعدة: اللي يقدر يسجّل في الجرد. جرد المخزن: الإمضاء على جروب (place)، واللي يقدر يسجّل في الجروب ده بس.
+-- مفيش إمضاء على جرد الأصول. الإمضاء مايتعدّلش بعد ما يتحفظ (الصورة والاسم والوقت)، بيتحذف بس (deleted).
+create table if not exists public.signs (
+  id text primary key,
+  sheet_id text not null references public.sheets (id) on delete cascade,
+  name text not null check (length(btrim(name)) between 1 and 80),
+  place text check (place is null or length(place) <= 80),
+  img text not null check (img like 'data:image/png;base64,%' and length(img) <= 400000),
+  t timestamptz not null default now(),
+  user_id uuid not null default auth.uid() references public.profiles (id),
+  deleted boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+create index if not exists signs_sheet_upd on public.signs (sheet_id, updated_at);
+alter table public.signs enable row level security;
+
+create or replace function public.can_sign(sid text, plc text) returns boolean
+language sql stable security definer set search_path = public as
+$$ select public.can_write_sheet(sid) and exists (
+  select 1 from public.sheets s where s.id = sid and (
+    s.kind in ('br','eq')
+    or (s.kind = 'wh' and coalesce(s.data->>'as', '') <> 'true' and plc is not null
+        and public.can_write_group(sid, plc)
+        and (exists (select 1 from jsonb_array_elements(coalesce(s.data->'items', '[]'::jsonb)) i where i->>'g' = plc)
+          or exists (select 1 from public.sheet_items si where si.sheet_id = sid and si.item->>'g' = plc))))) $$;
+
+-- بعد الحفظ: الحذف بس (deleted) بيتغير، وباقي الإمضاء بيفضل زي ما هو
+create or replace function public.signs_guard() returns trigger
+language plpgsql as $$ begin
+  if tg_op = 'UPDATE' then
+    new.id := old.id; new.sheet_id := old.sheet_id; new.name := old.name; new.place := old.place;
+    new.img := old.img; new.t := old.t; new.user_id := old.user_id;
+  end if;
+  new.updated_at := now(); return new;
+end $$;
+drop trigger if exists signs_guard on public.signs;
+create trigger signs_guard before insert or update on public.signs for each row execute function public.signs_guard();
+
+drop policy if exists signs_sel on public.signs;
+create policy signs_sel on public.signs for select to authenticated using (public.can_read_sheet(sheet_id));
+drop policy if exists signs_ins on public.signs;
+create policy signs_ins on public.signs for insert to authenticated
+  with check (user_id = auth.uid() and public.can_sign(sheet_id, place));
+drop policy if exists signs_upd on public.signs;
+create policy signs_upd on public.signs for update to authenticated
+  using (public.can_sign(sheet_id, place)) with check (public.can_sign(sheet_id, place));
+grant select, insert, update on public.signs to authenticated;
+revoke all on public.signs from anon;
+revoke execute on function public.can_sign(text, text) from public, anon;
+grant execute on function public.can_sign(text, text) to authenticated;
+
 -- ---------- كود الطباعة: الجرد يتفتح على أي كمبيوتر (الفرع، مكتب المخزن) من غير حساب ----------
 -- اللي يقدر يشوف الجرد بيعمل كود سري (8 حروف تتكتب بالإيد، زي K7PM-3XQA) بيعيش ساعة واحدة من وقت ما اتعمل.
 -- 32 حرف ممكن في كل خانة = أكتر من تريليون احتمال، فتخمين كود شغال من بين الكام كود اللي شغالين مش عملي.
@@ -564,6 +616,9 @@ $$ with l as (
     'entries', coalesce((select json_agg(json_build_object('k', e.k, 'e', e.e, 'v', e.v, 'z', e.z) order by e.t, e.id)
                          from public.entries e where e.sheet_id = l.id and not e.deleted
                            and (l.scope is null or e.k in (select k from ks))), '[]'::json),
+    'signs', coalesce((select json_agg(json_build_object('name', g.name, 'place', g.place, 'img', g.img, 't', g.t) order by g.t)
+                       from public.signs g where g.sheet_id = l.id and not g.deleted
+                         and (l.scope is null or g.place = any (l.scope))), '[]'::json),
     'names', coalesce((select json_object_agg(n.k, n.txt) from public.notes n where n.sheet_id = l.id and n.k like '@g|%'
                          and (l.scope is null or substr(n.k, 4) = any (l.scope))), '{}'::json))
   from l $$;

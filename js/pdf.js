@@ -62,7 +62,8 @@ async function build(d){
    X.strokeStyle=LINE;X.lineWidth=2;X.beginPath();X.moveTo(M,y+h);X.lineTo(PW-M,y+h);
    for(const [r0] of colX.slice(1)){X.moveTo(r0,y);X.lineTo(r0,y+h)}X.stroke();
    y+=h}}
- /* signatures at the very end */
+ /* signatures at the very end: a signed box shows the picture, the name and when; an empty one has lines to sign on paper */
+ const imgs=new Map();await Promise.all((d.sign||[]).filter(s=>s.img).map(s=>new Promise(r=>{const i=new Image();i.onload=()=>{imgs.set(s,i);r()};i.onerror=r;i.src=s.img})));
  if(d.sign&&d.sign.length){
   const bw=(PW-2*M-2*30)/3,bh=230,rows=Math.ceil(d.sign.length/3),need=70+rows*(bh+30);
   if(y+need>bottom)start(false);
@@ -70,6 +71,9 @@ async function build(d){
   d.sign.forEach((s,i)=>{const col=i%3,row=Math.floor(i/3);const r=PW-M-col*(bw+30),t=y+row*(bh+30);
    x.strokeStyle=INK;x.lineWidth=2;x.strokeRect(r-bw,t,bw,bh);
    x.fillStyle=INK;f(x,700,27);txt(x,fit(x,s.l,bw-24),r-bw/2,t+30,'center');x.lineWidth=1.5;x.beginPath();x.moveTo(r-bw,t+58);x.lineTo(r,t+58);x.stroke();
+   const im=imgs.get(s);
+   if(im){const aw=bw-40,ah=104,k=Math.min(aw/im.width,ah/im.height,2.2),w=im.width*k,h=im.height*k;x.drawImage(im,r-bw/2-w/2,t+66+(ah-h)/2,w,h);
+    f(x,700,24);x.fillStyle=INK;txt(x,fit(x,s.name||'',bw-40),r-18,t+196);if(s.when){f(x,400,20);x.fillStyle=MUTE;txt(x,s.when,r-18,t+218)}return}
    f(x,400,23);x.fillStyle=MUTE;txt(x,'الاسم:',r-18,t+100);
    if(s.name){x.fillStyle=INK;f(x,700,24);txt(x,fit(x,s.name,bw-130),r-110,t+100)}
    else{x.strokeStyle=LINE;x.lineWidth=1.5;x.beginPath();x.moveTo(r-110,t+114);x.lineTo(r-bw+24,t+114);x.stroke()}
@@ -119,13 +123,18 @@ const kindOf=m=>m.as?'as':m.kind==='eq'?'eq':m.kind==='br'?'br':'wh';
 /* branch: the chefs and the accountant; equipment: the one person who counted it; warehouse: whoever is responsible for each group,
    assets: for each location, and the accountant */
 const SIGN_BR=['شيف المطبخ','شيف الشواية','مسئول التيك اوي','مسئول الصالة','المحاسب'],SIGN_EQ=['مسئول الجرد'];
+/* a signature made on the phone for one of these places fills that box instead of adding one */
+const BOX_OF={'المطبخ':'شيف المطبخ','الشواية':'شيف الشواية','التيك اوي':'مسئول التيك اوي','الصالة':'مسئول الصالة'};
+const when=t=>{const d=new Date(t);return isNaN(d)?'':lr(ymd(d)+' '+d.toTimeString().slice(0,5))};
+const eBox=(l,g)=>({l,name:g.n,img:g.img,when:when(g.t)});
 function title(m){const k=kindOf(m);const d=new Date(((k==='br'||k==='eq')?m.month+'-01':m.date)+'T00:00:00');const mo=isNaN(d)?'':MON[d.getMonth()]+' '+d.getFullYear();
  return k==='br'?'جرد فرع '+(m.branch||'')+' — '+mo:k==='eq'?'جرد عدة فرع '+(m.branch||'')+' — '+mo:k==='as'?'جرد الأصول — '+mo:'جرد المخزن — '+mo}
 /* sections: groups (g), or locations (w) for assets */
 const secOf=m=>m.as?(i=>i.w||'بدون موقع'):(i=>i.g||'بدون قسم');
 /* o = {m, all: every item of the count, items: what to print, get: item -> {en, t} | null, names: notes ('@g|group' -> name),
         part: one group / location / area printed on its own, tag: what the screen filter shows (no signatures then),
-        label: added to the title only (what an employee's print code covers) } */
+        label: added to the title only (what an employee's print code covers),
+        signs: [{n, p, img, t}] signatures made on the phone } */
 function sheet(o){const m=o.m,k=kindOf(m),sec=secOf(m),wh=k==='wh',as=k==='as';
  const pos=new Map(o.all.map((it,i)=>[it,i]));const sOrd=[...new Set(o.all.map(sec))];
  const its=[...o.items].sort((a,b)=>sOrd.indexOf(sec(a))-sOrd.indexOf(sec(b))||(pos.get(a)??0)-(pos.get(b)??0));
@@ -135,9 +144,14 @@ function sheet(o){const m=o.m,k=kindOf(m),sec=secOf(m),wh=k==='wh',as=k==='as';
   const row={c:String(it.c||'').startsWith('x-')||as?'':it.c,n:it.n+(manyW&&it.w?' · '+it.w:''),u:as?(it.g||''):(it.u||''),ex:has?expr(c.en):'',v:has?num(t):''};
   if(wh||as){row.b=num(+it.b||0);const d=has?t-(+it.b||0):null;row.d=d==null?'':Math.abs(d)<EPS?'0':(d>0?'+':'')+num(d)}
   G.rows.push(row)}
- const by=p=>({l:'مسئول '+p,name:wh?(o.names?.['@g|'+p]||''):''});
- const sign=o.tag?null:k==='br'||k==='eq'?(o.part?null:(k==='eq'?SIGN_EQ:SIGN_BR).map(l=>({l,name:''})))
-  :[...(o.part?[o.part]:groups.map(G=>G.g)).map(by),{l:'المحاسب',name:''}];
+ const S=(o.signs||[]).filter(g=>g&&g.img);let sign=null;
+ if(!o.tag){
+  if(k==='br'||k==='eq'){if(!o.part){
+   const e=S.map(g=>eBox(g.p?(BOX_OF[g.p]||g.p):'إمضاء',g));const done=new Set(S.map(g=>BOX_OF[g.p]).filter(Boolean));
+   sign=[...e,...(k==='eq'?(S.length?[]:SIGN_EQ):SIGN_BR.filter(l=>!done.has(l))).map(l=>({l,name:''}))]}}
+  else{const gs=o.part?[o.part]:groups.map(G=>G.g);sign=[];
+   for(const g of gs){const e=S.filter(x=>x.p===g);if(e.length)e.forEach(x=>sign.push(eBox('مسئول '+g,x)));else sign.push({l:'مسئول '+g,name:wh?(o.names?.['@g|'+g]||''):''})}
+   sign.push({l:'المحاسب',name:''})}}
  const now=new Date();const extra=o.part||o.tag||o.label||'';
  return {title:title(m)+(extra?' — '+extra:''),tag:'',sub:(k==='br'||k==='eq')?'الموظف: '+(m.by||'—'):'تاريخ الجرد: '+(m.date?lr(m.date):'—'),info:'',
   cols:wh?COLS_WH:as?COLS_AS:COLS_BR,groups,sign,foot:'اتطبع '+lr(ymd(now)+' '+now.toTimeString().slice(0,5))}}

@@ -518,7 +518,7 @@ function saveFile(name,blob){
 function fltLabel(){const p=[];if(hasAreas()&&fA)p.push(fA==='-'?'من غير تصنيف':fA);if(fG)p.push(fG);
  const st={none:'لم يُجرد',done:'اتجرد',zero:'رصيد صفر',short:'عجز',over:'زيادة',ok:'مطابق'}[fS];if(st)p.push(st);if(fQ.trim())p.push('بحث: '+fQ.trim());return p.join(' · ')}
 function pdfData(m,filtered){
- return JardPDF.sheet({m,all:m.items,items:filtered?view:itemsOf(cur),names:notes,tag:filtered?(fltLabel()||'اللي متفلتر'):'',
+ return JardPDF.sheet({m,all:m.items,items:filtered?view:itemsOf(cur),names:notes,tag:filtered?(fltLabel()||'اللي متفلتر'):'',signs:sigs(cur),
   get:it=>{const c=counts[key(it)];return c?.entries?.length?{en:c.entries,t:c.total}:null}})}
 async function pdfGo(filtered){const m=months[cur];if(!m)return;$('pdfD').classList.remove('on');
  if(filtered&&!view.length)return toast('مفيش أصناف بالفلتر ده');
@@ -555,6 +555,18 @@ $('pdfL').onclick=async()=>{const m=months[cur];if(!onSrv(cur))return;if(!naviga
  catch(e){toast(authErr?authErr(e):'معرفتش أعمل الرابط — جرّب تاني')}
  finally{b.disabled=false}};
 $('plX').onclick=()=>$('plD').classList.remove('on');
+/* signatures screen */
+$('sgB').onclick=()=>{if(!months[cur])return;sgRender();$('sgv').classList.add('on')};
+$('sgX').onclick=()=>$('sgv').classList.remove('on');
+$('sgNew').onclick=async()=>{const m=months[cur];if(!canSignM(m))return toast(roMsg());const P=signPlaces(m);
+ if(P.req&&!P.list.length)return toast('مفيش جروب متوزع عليك تمضي عليه');
+ const r=await JardSign.open({title:'إمضاء — '+lbl(cur),places:P.list,other:P.other,placeReq:P.req,placeWord:P.word,place:P.req&&P.list.length===1?P.list[0]:'',names:[...new Set(sigs(cur).map(g=>g.n))],toast});
+ if(!r||cur!==m.id)return;const g={id:newId(),n:r.name,p:r.place,img:r.img,t:new Date().toISOString(),u:ME()};
+ const a=sigsAll(cur);a.push(g);if(!sigsPut(cur,a))return;qSign(cur,g);logH({k:'sign',x:g.n,p:g.p||''});sgRender();sgTile();toast('✓ اتحفظ إمضاء '+g.n)};
+$('sgL').onclick=async e=>{const b=e.target.closest('[data-sgd]');if(!b)return;const m=months[cur];const a=sigsAll(cur);const g=a.find(x=>x.id===b.dataset.sgd);if(!g||!canDelSig(m,g))return;
+ if(!(await confirmBox('تحذف الإمضاء ده؟','إمضاء '+g.n+(g.p?' ('+g.p+')':'')+' هيتشال من الجرد ومن الـ PDF.','احذفه')))return;
+ g.d=1;if(!sigsPut(cur,a))return;if(onSrv(cur)){CL.enqueue({key:'g:'+g.id,table:'signs',mode:'patch',q:'id=eq.'+enc(g.id),row:{deleted:true}});kick()}
+ logH({k:'unsign',x:g.n,p:g.p||''});sgRender();sgTile();toast('اتحذف الإمضاء')};
 $('pdfA').onclick=()=>pdfGo(false);$('pdfF').onclick=()=>pdfGo(true);$('pdfX').onclick=()=>$('pdfD').classList.remove('on');
 const expUI=(st,a,b)=>{const x=$('exp');x.classList.remove('busy','done');if(st)x.classList.add(st);$('expT').textContent=a;$('expS').textContent=b};
 $('exp').onclick=async()=>{if(!months[cur])return toast('ابدأ جرد الأول، وبعدين صدّر');expUI('busy','بيجهّز الملف…',fname());await new Promise(r=>setTimeout(r,80));
@@ -591,7 +603,7 @@ function logH(ev){
  try{const a=JSON.parse(ls?.getItem('jard:h')||'[]');a.push(e);ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}catch(x){}
  qHist(e);if(hOpen)hLocal();
 }
-const KT={add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',parts:'المشاركين'};
+const KT={sign:'إمضاء',unsign:'حذف إمضاء',add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',parts:'المشاركين'};
 /* "from 12 to 14" when the event knows the total before (older events only had the total after) */
 const prTo=e=>e.pr!=null?`من <b class="num">${fmt(+e.pr)}</b> لـ <b class="num">${fmt(+e.tot)}</b>`:`<b class="num">${fmt(+e.tot)}</b>`;
 function evText(e){
@@ -612,6 +624,8 @@ function evText(e){
   case 'newbr':return `بدأ <b>${esc(e.ml||'')}</b>`;
   case 'cat':return `قايمة الأصناف: ${esc(e.x||'')}`;
   case 'asg':return `توزيع <b>${esc(e.x||'')}</b>: ${[e.add?.length?'ضاف '+esc(e.add.join('، ')):'',e.rm?.length?'شال '+esc(e.rm.join('، ')):''].filter(Boolean).join(' · ')||'—'}`;
+  case 'sign':return `إمضاء <b>${esc(e.x||'')}</b>${e.p?' — '+esc(e.p):''}`;
+  case 'unsign':return `حذف إمضاء <b>${esc(e.x||'')}</b>${e.p?' — '+esc(e.p):''}`;
   case 'parts':return e.x?`المشاركين في جرد المخزن بقوا <b class="num">${esc(e.x)}</b>`:'جرد المخزن بقى مفتوح لكل الموظفين';
  }return esc(e.k)}
 function who(id,e){if(e?.nm)return e.nm;if(id===(actor||devId))return 'انت';return names[id]||(String(id).startsWith('dev-')?'جهاز '+String(id).slice(4,8):'مستخدم')}
@@ -762,7 +776,7 @@ $('delSheet').onclick=async()=>{if(!cur)return;$('menu').classList.remove('on');
  if(!(await confirmBox('مسح الشيت الحالي بالكامل؟','هيتمسح '+lbl(cur)+' ('+m.items.length+' صنف) وكل الجرد المسجّل عليه ('+n+' صنف)'+(CLOUD&&m.owner?' عند كل الناس. هتتحفظ منه نسخة احتياطية، والأدمن يقدر يرجّعه خلال 60 يوم.':'. لو محتاجه صدّر اكسيل الأول. الخطوة دي مش هترجع.'),'أيوه امسح الشيت')))return;
  const L=lbl(id);logH({k:'delsheet',x:String(m.items.length),mm:id,ml:L});
  await fx('trash',L);qSheetDelete(id);dropLocal(id);setMonth(latest());toast('اتمسح '+L)};
-function dropLocal(id){try{ls?.removeItem('jard:a:'+id);delete ASG[id];ls?.removeItem('jard:c:'+id);ls?.removeItem('jard:m:'+id);ls?.removeItem('jard:n:'+id)}catch(e){}delete months[id];const sc=CL?.get('jard:sc',{})||{};if(sc[id]){delete sc[id];CL.put('jard:sc',sc)}}
+function dropLocal(id){try{ls?.removeItem('jard:sg:'+id);ls?.removeItem('jard:a:'+id);delete ASG[id];ls?.removeItem('jard:c:'+id);ls?.removeItem('jard:m:'+id);ls?.removeItem('jard:n:'+id)}catch(e){}delete months[id];const sc=CL?.get('jard:sc',{})||{};if(sc[id]){delete sc[id];CL.put('jard:sc',sc)}}
 
 /* branch count */
 let nbT='br';
@@ -1020,7 +1034,7 @@ function ownApply(){isOwnerF=isAdmin();const b=document.body.classList;b.toggle(
  b.toggle('cloud',CLOUD);b.toggle('canwh',!CLOUD||canWh());b.toggle('isadm',CLOUD&&isAdmin());acInfo()}
 const roMsg=()=>{const m=months[cur];if(!m)return 'ابدأ جرد الأول';if(m.approved)return 'الجرد ده اتعمد — للمشاهدة والتصدير بس';if(IND(m))return 'ده جرد '+(m.by||m.ownerName||'موظف تاني')+' — للمشاهدة بس';return 'انت مش من المشاركين في جرد المخزن ده'};
 function roApply(){const m=months[cur];const ro=!!m&&!canWrite(m);document.body.classList.toggle('ro',ro);document.body.classList.toggle('canman',!!m&&canManage(m));
- $('roNote').textContent=ro?roMsg():'';$('closeB').hidden=!(m&&!m.closed&&canManage(m));$('exp').hidden=!(m&&(m.closed||isAdmin()));$('pdfB').hidden=!m;
+ $('roNote').textContent=ro?roMsg():'';$('closeB').hidden=!(m&&!m.closed&&canManage(m));$('exp').hidden=!(m&&(m.closed||isAdmin()));$('pdfB').hidden=!m;sgTile();
  $('delSheet').hidden=!m||(CLOUD&&m.closed&&canManage(m)&&!isAdmin());$('ppB').hidden=!(CLOUD&&m&&!IND(m)&&m.owner&&canManage(m));
  if(m&&!IND(m)){$('ppBt').textContent=m.grp?'توزيع '+UW(m).many:'المشاركين في جرد المخزن';$('ppBs').textContent=m.grp?'مين يجرد كل '+UW(m).one:'مين يقدر يشوف الجرد ده ويسجّل فيه'}}
 const ROLES={pending:'مش مفعّل',counter:'موظف',super:'مشرف',admin:'أدمن'};
@@ -1047,6 +1061,23 @@ function qEntries(sid,k,prevE,newE){if(!onSrv(sid))return;const me=ME();
   if(!e.u||e.u===me)CL.enqueue({key:'e:'+e.id,table:'entries',mode:'upsert',row:entryRow(sid,k,e,true)});
   else CL.enqueue({key:'e:'+e.id,table:'entries',mode:'patch',q:'id=eq.'+enc(e.id),row:{deleted:true}})}
  kick()}
+/* ---------- signatures: the chef (or a group's responsible in the warehouse) signs on the phone. Kept per count under 'jard:sg:'+id,
+   sent to the server, shown at the end of the PDF. Not on the assets count. A signature locks nothing: counting goes on as before ---------- */
+const SG_PLACES=['المطبخ','الشواية','التلاجات','المخزن'];
+function sigsAll(id){try{return JSON.parse(ls?.getItem('jard:sg:'+id)||'[]')}catch(e){return []}}
+const sigs=id=>sigsAll(id).filter(s=>!s.d).sort((a,b)=>String(a.t).localeCompare(String(b.t)));
+function sigsPut(id,a){try{ls?.setItem('jard:sg:'+id,JSON.stringify(a));return true}catch(e){toast('مساحة التخزين مش كفاية');return false}}
+function qSign(sid,g){if(!onSrv(sid))return;CL.enqueue({key:'g:'+g.id,table:'signs',mode:'upsert',row:{id:g.id,sheet_id:sid,name:g.n,place:g.p||null,img:g.img,t:g.t,user_id:g.u||ME()}});kick()}
+const canSignM=m=>!!m&&!m.as&&canWrite(m);
+/* where it can be signed: a place in the branch (optional), a group in the warehouse (the ones this person can record in) */
+function signPlaces(m){if(IND(m))return {list:SG_PLACES,other:true,req:false};
+ const gs=[...new Set(m.items.map(i=>i.g).filter(Boolean))];const mine=grpLimited(m)?myGroups(m.id):null;return {list:mine?gs.filter(g=>mine.has(g)):gs,other:false,req:true,word:'الجروب'}}
+const canDelSig=(m,g)=>canSignM(m)&&(IND(m)||!grpLimited(m)||myGroups(m.id).has(g.p));
+function sgTile(){const m=months[cur];$('sgB').hidden=!m||!!m.as;if(!m||m.as)return;const n=sigs(cur).length;
+ $('sgBs').textContent=n?n+(n===1?' إمضاء':n<=10?' إمضاءات':' إمضاء')+' — بتظهر في آخر الـ PDF':canSignM(m)?'الشيف يمضي على الموبايل، والإمضاء يظهر في آخر الجرد':'مفيش إمضاءات لسه'}
+function sgRender(){const m=months[cur];const L=sigs(cur);const can=canSignM(m);$('sgNew').hidden=!can;$('sgS').textContent=m?lbl(cur):'';
+ $('sgL').innerHTML=L.length?L.map(g=>`<div class="sgc"><img src="${esc(g.img)}" alt="إمضاء ${esc(g.n)}"><div class="sgi"><b>${esc(g.n)}</b><small>${esc([g.p,whenTxt(g.t)].filter(Boolean).join(' · '))}</small></div>${canDelSig(m,g)?`<button class="bt dng" data-sgd="${esc(g.id)}" type="button">احذف</button>`:''}</div>`).join('')
+  :`<div class="empty">مفيش إمضاءات على الجرد ده لسه${can?'<br>دوس "إمضاء جديد" والشيف يمضي على الشاشة':''}</div>`}
 function qNote(sid,k,txt){if(!onSrv(sid))return;CL.enqueue({key:'n:'+sid+'|'+k,table:'notes',mode:'upsert',conflict:'sheet_id,k',row:{sheet_id:sid,k,txt:txt||'',user_id:ME()}});kick()}
 function qItem(sid,it){if(!onSrv(sid))return;const id=sid+':'+it.id;CL.enqueue({key:'i:'+id,table:'sheet_items',mode:'upsert',row:{id,sheet_id:sid,item:cleanIt(it),user_id:ME()}});kick()}
 function sheetData(m){const d=clean(m);['srv','foreign','ownerName','owner','parts','lo','closed','approved'].forEach(x=>delete d[x]);d.items=d.items.filter(i=>!i.xi);delete d.grp;return d}
@@ -1097,6 +1128,8 @@ async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{
  const N=await selAll('notes',`select=k,txt,updated_at&${q}&updated_at=gte.${enc(back(c.n||T0))}&order=updated_at.asc`);
  const I=await selAll('sheet_items',`select=id,item,updated_at&${q}&updated_at=gte.${enc(back(c.i||T0))}&order=updated_at.asc`);
  const H=await selAll('history',`select=id,user_id,ev,created_at&${q}&created_at=gte.${enc(back(c.h||T0))}&order=created_at.asc`);
+ /* signatures: a server without the table yet (SQL not run) mustn't stop the rest of the sync */
+ const G=await selAll('signs',`select=id,name,place,img,t,user_id,deleted,updated_at&${q}&updated_at=gte.${enc(back(c.g||T0))}&order=updated_at.asc`).catch(()=>[]);
  const m=months[id];if(!m)return false;
  const A=m.grp?await selAll('assign',`select=g,user_id,active,set_by,updated_at&${q}&updated_at=gte.${enc(back(c.a||T0))}&order=updated_at.asc`):[];
  const isCur=id===cur;let ch=false;
@@ -1116,12 +1149,16 @@ async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{
  if(N.length){const pn=CL.pendingKeys('notes');const nn=isCur?notes:(()=>{try{return JSON.parse(ls?.getItem('jard:n:'+id)||'{}')}catch(e){return {}}})();
   for(const r of N){if(pn.has('n:'+id+'|'+r.k))continue;if(r.txt)nn[r.k]=r.txt;else delete nn[r.k];ch=true}
   try{ls?.setItem('jard:n:'+id,JSON.stringify(nn))}catch(e){}}
+ if(G.length){const pg=CL.pendingKeys('signs');const a=sigsAll(id);let x=false;
+  for(const r of G){if(pg.has('g:'+r.id))continue;const v={id:r.id,n:r.name,p:r.place||null,img:r.img,t:r.t,u:r.user_id};if(r.deleted)v.d=1;
+   const i=a.findIndex(y=>y.id===r.id);if(i<0)a.push(v);else if(!!a[i].d!==!!v.d||a[i].img!==v.img)a[i]=v;else continue;x=true}
+  if(x){sigsPut(id,a);ch=true}}
  if(I.length){let a=false;for(const r of I){const it={...r.item,xi:1};if(!it.id)it.id=r.id;if(addExtra(m,it))a=true}if(a){saveMonthRaw(id);ch=true}}
  if(H.length){try{const a=JSON.parse(ls?.getItem('jard:h')||'[]');const seen=new Set(a.map(e=>e.id).filter(Boolean));let add=0;
    for(const r of H)if(!seen.has(r.id)){a.push({...r.ev,id:r.id,by:r.user_id});add++}
    if(add){a.sort((x,y)=>String(x.t).localeCompare(String(y.t)));ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}}catch(e){}}
  const mx=(L,f,o)=>L.reduce((a,r)=>r[f]>a?r[f]:a,o||T0);
- sc[id]={e:mx(E,'updated_at',c.e),n:mx(N,'updated_at',c.n),i:mx(I,'updated_at',c.i),h:mx(H,'created_at',c.h),a:mx(A,'updated_at',c.a)};CL.put('jard:sc',sc);
+ sc[id]={g:mx(G,'updated_at',c.g),e:mx(E,'updated_at',c.e),n:mx(N,'updated_at',c.n),i:mx(I,'updated_at',c.i),h:mx(H,'created_at',c.h),a:mx(A,'updated_at',c.a)};CL.put('jard:sc',sc);
  return ch}
 async function pullCatalog(){const rows=(await CL.rest.sel('catalog','select=id,v,items,at,by&id=in.(branch,eq)'))||[];
  for(const t of ['br','eq']){const x=rows.find(r=>r.id===(t==='eq'?'eq':'branch'));const C=getCat(t);const pend=catPend(t);
@@ -1177,6 +1214,7 @@ async function migrate(){if(!navigator.onLine)return toast('محتاج نت عش
    for(const [k,x] of Object.entries(cc)){(x.entries||[]).forEach(e=>{if(!e.id)e.id=newId();if(!e.u)e.u=me});qEntries(m.id,k,[],x.entries||[])}
    try{ls?.setItem('jard:c:'+m.id,JSON.stringify(cc))}catch(e){}
    const nn=(()=>{try{return JSON.parse(ls?.getItem('jard:n:'+m.id)||'{}')}catch(e){return {}}})();for(const [k,t] of Object.entries(nn))qNote(m.id,k,t);
+   for(const g of sigsAll(m.id))if(!g.d){if(!g.u)g.u=me;qSign(m.id,g)}
    try{const a=JSON.parse(ls?.getItem('jard:h')||'[]');let ch=false;for(const e of a)if(e.m===m.id){if(!e.id){e.id=newId();ch=true}qHist(e)}if(ch)ls?.setItem('jard:h',JSON.stringify(a))}catch(e){}
    up++}
  }catch(e){toast(e.net?'النت فصل — كمّل بعدين':'حصلت مشكلة — جرّب تاني')}
@@ -1395,8 +1433,8 @@ $('admB').onclick=admOpen;$('admX').onclick=()=>$('adm').classList.remove('on');
 const cleanIt=i=>{const o={c:i.c,n:i.n,g:i.g,u:i.u};if(i.w!=null)o.w=i.w;if(i.b!=null)o.b=i.b;if(i.o!=null)o.o=i.o;if(i.id)o.id=i.id;if(Array.isArray(i.p))o.p=i.p;if(i.local)o.local=1;if(i.xi)o.xi=1;if(i.a!=null)o.a=i.a;if(Array.isArray(i.ids))o.ids=i.ids;if(i.k)o.k=i.k;return o};
 const clean=m=>({...m,items:m.items.map(cleanIt)});
 const saveMonth=id=>{try{ls?.setItem('jard:m:'+id,JSON.stringify(clean(months[id])))}catch(e){toast('مساحة التخزين مش كفاية')}qSheet(id)};
-function lsAll(){const o={v:1,at:new Date().toISOString(),months:{},counts:{},notes:{},hist:[],cat:getCat('br'),catEq:getCat('eq')};
- for(const id of Object.keys(months)){o.months[id]=clean(months[id]);try{o.counts[id]=JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}catch(e){o.counts[id]={}}try{o.notes[id]=JSON.parse(ls?.getItem('jard:n:'+id)||'{}')}catch(e){}}
+function lsAll(){const o={v:1,at:new Date().toISOString(),months:{},counts:{},notes:{},sg:{},hist:[],cat:getCat('br'),catEq:getCat('eq')};
+ for(const id of Object.keys(months)){o.months[id]=clean(months[id]);try{o.counts[id]=JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}catch(e){o.counts[id]={}}try{o.notes[id]=JSON.parse(ls?.getItem('jard:n:'+id)||'{}')}catch(e){}o.sg[id]=sigsAll(id)}
  try{o.hist=JSON.parse(ls?.getItem('jard:h')||'[]')}catch(e){}return o}
 $('bkOut').onclick=async()=>{if(!Object.keys(months).length)return toast('مفيش بيانات تتحفظ لسه');
  const o=lsAll();const name='نسخة_جرد_'+ymd(new Date())+'.json';const blob=new Blob([JSON.stringify(o)],{type:'application/json'});
@@ -1409,7 +1447,7 @@ $('bkIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
  try{for(const id of ids){const m=o.months[id];if(!m||!Array.isArray(m.items))continue;
    const mm={...m,id:String(id),items:m.items.map(i=>{const x={c:String(i.c),n:String(i.n),g:String(i.g??''),w:String(i.w??''),u:String(i.u??'')};if(i.b!=null)x.b=+i.b||0;if(i.o!=null)x.o=+i.o;if(i.id)x.id=String(i.id);if(Array.isArray(i.p))x.p=i.p.map(p=>({l:String(p.l),f:+p.f})).filter(p=>p.f>0);if(i.local)x.local=1;return x})};
    ['srv','foreign','ownerName','lo','owner'].forEach(x=>delete mm[x]);
-   months[mm.id]=mm;ls?.setItem('jard:m:'+mm.id,JSON.stringify(mm));ls?.setItem('jard:c:'+mm.id,JSON.stringify(o.counts?.[id]||{}));ls?.setItem('jard:n:'+mm.id,JSON.stringify(o.notes?.[id]||{}))}
+   months[mm.id]=mm;ls?.setItem('jard:m:'+mm.id,JSON.stringify(mm));ls?.setItem('jard:c:'+mm.id,JSON.stringify(o.counts?.[id]||{}));ls?.setItem('jard:n:'+mm.id,JSON.stringify(o.notes?.[id]||{}));if(Array.isArray(o.sg?.[id]))ls?.setItem('jard:sg:'+mm.id,JSON.stringify(o.sg[id]))}
   for(const [t,x] of [['br',o.cat],['eq',o.catEq]])if(x&&Array.isArray(x.items)&&(+x.v||0)>getCat(t).v){CATS[t]=normCat(x);ls?.setItem(catLS(t),JSON.stringify(CATS[t]))}
   if(Array.isArray(o.hist)){const cur0=JSON.parse(ls?.getItem('jard:h')||'[]');const seen=new Set(cur0.map(x=>x.t+x.k+x.c));const merged=cur0.concat(o.hist.filter(x=>!seen.has(x.t+x.k+x.c)));merged.sort((a,b)=>String(a.t).localeCompare(String(b.t)));ls?.setItem('jard:h',JSON.stringify(merged.slice(-5000)))}
  }catch(x){return toast('مساحة التخزين مش كفاية')}
