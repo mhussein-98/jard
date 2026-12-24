@@ -425,7 +425,7 @@ function latest(){const ks=Object.keys(months).filter(k=>!months[k].closed&&!vie
 /* counts list: tap the title in the header. Open counts first, then closed ones (export lives here) */
 function doneOf(id){const cc=id===cur?counts:(()=>{try{return JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}catch(e){return {}}})();
  const ks=new Set(itemsOf(id).map(key));let n=0;for(const [k,x] of Object.entries(cc))if(ks.has(k)&&x?.entries?.length)n++;return n}
-function monthSel(){const n=Object.values(months).filter(m=>!viewing(m)).length;$('clS').textContent=n?n+' جرد على الجهاز ده — افتح أو صدّر اكسيل':'لسه مفيش جرد';if($('cl').classList.contains('on'))clRender()}
+function monthSel(){const n=Object.values(months).filter(m=>!viewing(m)).length;$('clBg').hidden=!n;$('clBg').textContent=(n===1?'جرد واحد':n===2?'جردين':n<11?n+' جرود':n+' جرد')+' على الجهاز';$('clS').textContent=n?'افتح أو صدّر ملف إكسيل':'لسه مفيش جرد';if($('cl').classList.contains('on'))clRender()}
 function clRow(m){const n=itemsOf(m.id).length,d=doneOf(m.id),p=n?Math.floor(d/n*100):0;
  const tag=m.approved?'<span class="tag t-appr">اتعمد ✓</span>':m.closed?'<span class="tag t-lock">مقفول</span>':`<span class="tag ${p>=100?'t-done':p?'t-over':'t-none'}">${p>=100?'خلص':p?'شغال':'لسه'}</span>`;
  const locs=IND(m)?0:new Set(m.items.map(i=>i.w)).size;
@@ -1056,7 +1056,7 @@ function normCat(c){return {v:Math.max(1,+c.v||1),at:c.at||null,by:c.by||'',item
 function getCat(t){t=catT(t);if(CATS[t])return CATS[t];let c=null;try{c=JSON.parse(ls?.getItem(catLS(t))||'null')}catch(e){}
  if(c&&Array.isArray(c.items))c.items.forEach(i=>{if(i.n==='مميار مجهز')i.n='ممبار مجهز'});
  CATS[t]=c&&Array.isArray(c.items)?normCat(c):{v:1,at:null,by:'',items:(t==='eq'?EQ_TPL.map(i=>({...i,id:'e'+i.o})):BR_TPL.map(i=>({...i,id:'i'+i.o})).concat(FRESH.map(i=>({...i}))))};return CATS[t]}
-function catInfo(){const C=getCat(mgT);const B=getCat('br'),E=getCat('eq');$('mgV').textContent=''+fmtV(B.v);$('mgVV').textContent=''+fmtV(C.v);$('mgS').textContent='الفروع '+B.items.length+' صنف · العدة '+E.items.length+' صنف';
+function catInfo(){const C=getCat(mgT);const B=getCat('br'),E=getCat('eq');$('mgV').textContent='v'+String(fmtV(B.v)).replace(/^v/i,'');$('mgVV').textContent=''+fmtV(C.v);$('mgS').textContent='الفروع: '+B.items.length+' صنف · العدة: '+E.items.length+' صنف';
  document.querySelectorAll('#mgK [data-k]').forEach(b=>b.setAttribute('aria-checked',b.dataset.k===mgT));
  const d=C.at?new Date(C.at):null;$('mgI').textContent='النسخة '+fmtV(C.v)+' · '+catView(mgT).length+' صنف'+(d&&!isNaN(d)?' · آخر تعديل '+ymd(d)+(C.by?' بواسطة '+C.by:''):(mgT==='eq'?' · القايمة الأصلية من شيت جرد الصيني':' · القايمة الأصلية من شيت الميرغني'))}
 function saveCat(desc,noSync,t){t=catT(t||mgT);const C=getCat(t);C.v++;C.at=new Date().toISOString();C.by=meName();
@@ -1225,7 +1225,7 @@ function roApply(){const m=months[cur];const ro=!!m&&!canWrite(m);document.body.
  {const v=viewing(m);$('vwb').hidden=!v;if(v){$('vwT').textContent=m.bk?'نسخة احتياطية بتاريخ '+ymd(new Date(m.bk))+' — للمشاهدة بس':'بتتفرج على جرد '+(m.by||m.ownerName||'موظف تاني')+(m.approved?' · اتعمد':m.closed?' · مقفول':'');$('vwX').textContent=m.bk?'اقفل النسخة':'ارجع للوحة الأدمن'}}
  $('roNote').textContent=ro?roMsg():'';$('closeB').hidden=!(m&&!m.closed&&canManage(m)&&(!m.grp||!CLOUD||isAdmin()));$('closeT').textContent=m?.grp?'قفل الجرد بالكامل':'قفل الجرد';$('closeS').textContent=m?.grp?'جميع '+UW(m).many+' دفعة واحدة (يتطلب تأكيد)':'لما تخلص — هتفضل تقدر تعدّل لحد ما الأدمن يعتمده';finRender();$('exp').hidden=!(m&&(m.closed||isAdmin()));$('pdfB').hidden=!m;sgTile();
  $('delSheet').hidden=!m||viewing(m)||(CLOUD&&m.closed&&canManage(m)&&!isAdmin());$('ppB').hidden=!(CLOUD&&m&&!IND(m)&&m.owner&&canManage(m));
- if(m&&!IND(m)){$('ppBt').textContent=m.grp?'توزيع '+UW(m).many:'المشاركين في جرد المخزن';$('ppBs').textContent=m.grp?'مين يجرد كل '+UW(m).one:'مين يقدر يشوف الجرد ده ويسجّل فيه'}}
+ if(m&&!IND(m)){$('ppBt').textContent=m.grp?'توزيع '+UW(m).many:'المشاركين في جرد المخزن';$('ppBs').textContent=m.grp?'حدّد مين يجرد كل '+UW(m).one:'مين يقدر يشوف الجرد ده ويسجّل فيه'}}
 const ROLES={pending:'مش مفعّل',counter:'موظف',super:'مشرف',admin:'أدمن'};
 function acInfo(){if(!CLOUD)return;const p=CL.profile;$('acN').textContent=p?.name||'';$('acE').textContent=p?.email||CL.session?.user?.email||'';$('acR').textContent=ROLES[p?.role]||''}
 
@@ -1984,7 +1984,7 @@ $('bkIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
  }catch(x){return toast('مساحة التخزين مش كفاية')}
  $('menu').classList.remove('on');setMonth(latest());migrateCheck();toast(CLOUD?'اترجّعت النسخة — ارفعها لحسابك من الشريط اللي فوق':'اترجّعت النسخة')};
 function bkInfo(){let at='';try{at=ls?.getItem('jard:bk')||''}catch(e){}const d=at?new Date(at):null;
- $('bkS').textContent=d&&!isNaN(d)?'آخر نسخة: '+ymd(d)+' '+d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'لسه متنزلتش نسخة'}
+ $('bkS').textContent=d&&!isNaN(d)?'آخر نسخة: '+ymd(d)+' '+d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'لسه متنزلتش نسخة';$('bkBg').hidden=!!d&&!isNaN(d)&&Date.now()-d<30*864e5}
 
 /* boot */
 try{for(let i=0;i<(ls?.length||0);i++){const k=ls.key(i);if(k.startsWith('jard:m:')){const m=JSON.parse(ls.getItem(k));if(m?.items){m.items.forEach(x=>{if(x.n==='مميار مجهز')x.n='ممبار مجهز'});months[m.id]=m}}}}catch(e){}
