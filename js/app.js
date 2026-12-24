@@ -1424,7 +1424,7 @@ $('authEm').onclick=()=>{$('auth').classList.add('pwopen');setTimeout(()=>$('aut
 $('authRe').onclick=async()=>{const b=$('authRe');busy(b,true,'بيشوف…');try{await CL.loadProfile();if(authGate())await afterLogin();else toast('لسه مش مفعّل — كلّم المسؤول')}catch(e){toast(authErr(e))}finally{busy(b,false,'حدّث')}};
 document.querySelectorAll('[data-out]').forEach(b=>b.onclick=async()=>{await CL.auth.signOut();clearLocal();location.reload()});
 /* a different person signing in on this phone doesn't see the last one's data */
-function clearLocal(){const keep=new Set(['jard:theme','jard:ui','jard:dev','jard:tour','jard:erp']);const ks=[];for(let i=0;i<(ls?.length||0);i++){const k=ls.key(i);if(k.startsWith('jard:')&&!keep.has(k))ks.push(k)}ks.forEach(k=>ls.removeItem(k));for(const k of Object.keys(months))delete months[k];cur=null;CATS={}}
+function clearLocal(){const keep=new Set(['jard:theme','jard:ui','jard:dev','jard:tour','jard:erp']);const ks=[];for(let i=0;i<(ls?.length||0);i++){const k=ls.key(i);if(k.startsWith('jard:')&&!keep.has(k))ks.push(k)}ks.forEach(k=>ls.removeItem(k));for(const k of Object.keys(months))delete months[k];cur=null;CATS={};erpAll=null}
 async function afterLogin(){const uid=ME();const prev=CL.get('jard:uid',null);
  if(prev&&prev!==uid){const q=CL.get('jard:q',[]);clearLocal();CL.clearQueue();CL.put('jard:auth',CL.session);CL.put('jard:prof',CL.profile);if(q.length)console.warn('dropped queue of previous user',q.length)}
  CL.put('jard:uid',uid);actor=uid;ownApply();
@@ -1605,6 +1605,7 @@ $('admB').onclick=admOpen;$('admX').onclick=()=>$('adm').classList.remove('on');
 /* backup */
 /* ---------- ERP file: the branch count into the sheet downloaded from ERPNext (the work itself is in js/erp.js) ----------
    The sheet lives in memory only. What is remembered on this device: item -> ERP code, and warehouse name -> branch */
+let erpAll=null;/* admin / supervisor: every branch count, or only mine (null: not chosen yet) */
 let erp=null;/* {me,step,S,file,L,m,items,P} */
 const erpMem=()=>{let o=null;try{o=JSON.parse(ls?.getItem('jard:erp')||'null')}catch(e){}return {wh:o?.wh||{},it:o?.it||{}}};
 const erpKeep=o=>{try{ls.setItem('jard:erp',JSON.stringify(o))}catch(e){toast('الربط متحفظش على الجهاز')}};
@@ -1622,14 +1623,14 @@ function erpClose(){$('erp').classList.remove('on')}
 async function erpFile(f){try{erp.S=JardERP.parse(await f.arrayBuffer());erp.file=f.name}
  catch(e){if(!e?.erp)console.error(e);erp={me:ME(),step:1,err:e?.erp?e.message:'معرفتش أقرا الملف'};return erpDraw()}
  erp.err='';await erpList()}
-/* branch counts to choose from: mine on this phone; the admin also gets everyone's from the server */
+/* branch counts to choose from: mine on this phone; the admin and supervisors also get everyone's from the server */
 async function erpList(){erp.step=2;erp.L=null;erp.note='';erpDraw();const me=erp;
  if(CLOUD&&navigator.onLine)await sync().catch(()=>{});
- const M=new Map();for(const m of Object.values(months))if(m.kind==='br'&&!viewing(m))M.set(m.id,{id:m.id,br:m.branch,mo:m.month,by:m.by||m.ownerName||'',d:doneOf(m.id),n:m.items.length,closed:m.closed,appr:m.approved,own:1});
- if(CLOUD&&isAdmin()){if(navigator.onLine)try{for(const r of await selAll('sheet_list','select=*&kind=eq.br&deleted=eq.false&order=id.asc',500))if(!M.has(r.id))M.set(r.id,{id:r.id,br:r.branch,mo:r.month,by:r.by||r.owner_name||'',d:+r.n_done||0,n:+r.n_items||0,closed:r.closed_at,appr:r.approved_at})}catch(e){me.note='معرفتش أجيب جرود باقي الموظفين. جرّب تاني.'}
+ const M=new Map();for(const m of Object.values(months))if(m.kind==='br'&&!viewing(m))M.set(m.id,{id:m.id,br:m.branch,mo:m.month,by:m.by||m.ownerName||'',d:doneOf(m.id),n:m.items.length,closed:m.closed,appr:m.approved,own:1,me:true});
+ if(CLOUD&&canWh()){if(navigator.onLine)try{for(const r of await selAll('sheet_list','select=*&kind=eq.br&deleted=eq.false&order=id.asc',500))if(!M.has(r.id))M.set(r.id,{id:r.id,me:r.owner===ME(),br:r.branch,mo:r.month,by:r.by||r.owner_name||'',d:+r.n_done||0,n:+r.n_items||0,closed:r.closed_at,appr:r.approved_at})}catch(e){me.note='معرفتش أجيب جرود باقي الموظفين. جرّب تاني.'}
   else me.note='من غير نت بيظهر الجرد اللي على الجهاز ده بس.'}
  if(erp!==me||erp.step!==2)return;
- const w=erpWh();erp.L=[...M.values()].sort((a,b)=>(b.br===w)-(a.br===w)||String(b.mo).localeCompare(String(a.mo))||String(a.br).localeCompare(String(b.br),'ar'));erpDraw()}
+ const w=erpWh();erp.L=[...M.values()].sort((a,b)=>(b.br===w)-(a.br===w)||String(b.mo).localeCompare(String(a.mo))||String(a.br).localeCompare(String(b.br),'ar'));if(CLOUD&&canWh()&&erpAll==null&&!erp.L.some(r=>r.me)&&erp.L.length)erpAll=true;erpDraw()}
 async function erpPick(id){const r=erp.L?.find(x=>x.id===id);if(!r||erp.busy)return;const mem=erpMem(),wh=erp.S.wh,was=mem.wh[wh];
  if(was&&was!==r.br){if(!(await confirmBox('الفرع مختلف','الشيت بتاع المخزن "'+wh+'" ومربوط بفرع '+was+'، وانت اخترت فرع '+r.br+'. متأكد إنك عايز تكمّل بفرع '+r.br+'؟','كمّل بفرع '+r.br)))return}
  else if(!was){const o=Object.keys(mem.wh).filter(k=>mem.wh[k]===r.br);
@@ -1656,9 +1657,10 @@ function erpDraw(){const e=erp,st=e.step;
  $('erpF').hidden=st===1;$('erpGo').hidden=st===2;$('erpBack').textContent=st===2?'شيت تاني':st===3?'جرد تاني':'خلصت';$('erpGo').textContent=st===4?'نزّله تاني':'نزّل الملف';
  let h='';
  if(st===1)h=(e.err?'<p class="ewarn red" role="alert">'+esc(e.err)+'</p>':'')+'<label class="upz big" for="erpIn" role="button" tabindex="0" id="erpUp"><span class="upi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><span class="upt"><b>ارفع شيت ERP</b><small>ملف الـ CSV زي ما نزل من ERP، من غير ما تفتحه في Excel</small></span><span class="upa">‹</span></label><p class="ehint">لجرد الفروع بس. رصيد السيستم اللي في الشيت مش بيتحسب جرد: كله بيتصفّر، وبعدين بتتحط كميات الجرد. والشيت نفسه مش بيتحفظ في التطبيق.</p>';
- if(st===2){const w=erpWh();h='<div class="hs"><span>المخزن <b>'+esc(e.S.wh)+'</b></span><span>أصناف <b class="num">'+e.S.rows.length+'</b></span><span>Batch <b class="num">'+e.S.batch+'</b></span></div>'
+ if(st===2){const w=erpWh(),two=CLOUD&&canWh(),L=!e.L?null:two&&!erpAll?e.L.filter(r=>r.me):e.L;h='<div class="hs"><span>المخزن <b>'+esc(e.S.wh)+'</b></span><span>أصناف <b class="num">'+e.S.rows.length+'</b></span><span>Batch <b class="num">'+e.S.batch+'</b></span></div>'
    +(w?'<div class="hs"><span>مربوط بفرع <b>'+esc(w)+'</b></span><button class="bt sm2" id="erpUn" type="button">فك الربط</button></div>':'')+(e.note?'<p class="ewarn">'+esc(e.note)+'</p>':'')
-   +(!e.L?'<div class="empty">جارٍ التحميل…</div>':!e.L.length?'<div class="empty">مفيش جرد فروع</div>':e.L.map(r=>{const p=r.n?Math.min(100,Math.floor(r.d/r.n*100)):0;
+   +(two&&e.L?'<div class="seg erpk" role="radiogroup" aria-label="الجرود">'+[['0','جرودي',e.L.filter(r=>r.me).length],['1','كل الجرود',e.L.length]].map(([v,t,n])=>'<button type="button" role="radio" data-all="'+v+'" aria-checked="'+((v==='1')===!!erpAll)+'">'+t+' <span class="num">'+n+'</span></button>').join('')+'</div>':'')
+   +(!L?'<div class="empty">جارٍ التحميل…</div>':!L.length?'<div class="empty">'+(two&&!erpAll&&e.L.length?'مفيش جرد فروع باسمك. شوف "كل الجرود".':'مفيش جرد فروع')+'</div>':L.map(r=>{const p=r.n?Math.min(100,Math.floor(r.d/r.n*100)):0;
     return '<div class="cr"><div class="arh"><b>فرع '+esc(r.br)+' · '+esc(moLbl(r.mo))+'</b>'+(r.br===w?'<span class="tag t-cur">فرع الشيت</span>':'')+(r.appr?'<span class="tag t-appr">اتعمد ✓</span>':r.closed?'<span class="tag t-lock">مقفول</span>':'')+'</div>'+(r.by?'<small>'+esc(r.by)+'</small>':'')+'<div class="crp"><div class="bar"><i style="width:'+p+'%"></i></div><b class="num">'+p+'%</b></div><small>اتجرد <b class="num">'+r.d+'</b> من <span class="num">'+r.n+'</span></small><button class="bt'+(r.br===w?' pri':'')+'" data-erp="'+esc(r.id)+'" type="button"'+(e.busy?' disabled':'')+'>'+(e.busy===r.id?'بيتفتح…':'اختار')+'</button></div>'}).join(''))}
  if(st===3){const P=e.P,q=i=>fmt(i.total),mem=erpMem().it;const sub=(i,x)=>[i.c?'كود '+i.c:'من غير كود',i.g,x].filter(Boolean).join(' · ');
   const inList=new Map(e.items.filter(i=>i.c).map(i=>[i.c,i]));
@@ -1702,6 +1704,7 @@ $('erpIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)erpFile
 $('erpBack').onclick=()=>{if(erp.step===2){erp={me:ME(),step:1};erpDraw()}else if(erp.step===3)erpList();else{erp=null;erpClose()}};
 $('erpGo').onclick=()=>{if(erp.step===4)return saveFile(erp.out,new Blob([erp.bytes],{type:'text/csv;charset=utf-8'}));erpDown()};
 $('erpL').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.all){if(!erp.busy){erpAll=b.dataset.all==='1';erpDraw()}return}
  if(b.dataset.erp)return erpPick(b.dataset.erp);if(b.dataset.lk)return erpLink(erp.P.left[+b.dataset.lk]);if(b.id==='erpX')return erpXls();
  if(b.dataset.un){const o=erpMem();delete o.it[b.dataset.un];erpKeep(o);return erpPlan()}
  if(b.id==='erpUn'){const o=erpMem();delete o.wh[erp.S.wh];erpKeep(o);erpList()}};

@@ -140,6 +140,7 @@ $$ select exists (
   where s.id = sid and public.is_active() and (
     s.owner = auth.uid()
     or public.my_role() = 'admin'
+    or (s.kind = 'br' and not s.deleted and public.my_role() = 'super') -- المشرف بيشوف جرود كل الفروع (لملف ERP)، من غير كتابة
     or (s.kind = 'wh' and (public.my_role() = 'super'
         or (not s.grp and (s.parts is null or auth.uid() = any (s.parts)))
         or (s.grp and public.has_asg(s.id))))
@@ -422,6 +423,7 @@ create policy sheets_sel on public.sheets for select to authenticated
   using (public.is_active() and (
     owner = auth.uid()
     or public.my_role() = 'admin'
+    or (kind = 'br' and not deleted and public.my_role() = 'super')
     or (kind = 'wh' and (public.my_role() = 'super'
         or (not grp and (parts is null or auth.uid() = any (parts)))
         or (grp and public.has_asg(id))))));
