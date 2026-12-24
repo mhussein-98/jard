@@ -1260,9 +1260,9 @@ const canSignM=m=>!!m&&canWrite(m);
 function signPlaces(m){if(IND(m))return {list:m.kind==='eq'?JardPDF.SIGN_EQ:JardPDF.SIGN_BR,other:false,req:true,word:'مين اللي بيمضي'};
  const gs=[...new Set(m.items.map(unitOf).filter(Boolean))];const mine=grpLimited(m)?myGroups(m.id):null;return {list:mine?gs.filter(g=>mine.has(g)):gs,other:false,req:true,word:m.as?'الموقع':'الجروب'}}
 const canDelSig=(m,g)=>canSignM(m)&&(IND(m)||!grpLimited(m)||myGroups(m.id).has(g.p));
-function phTile(){const m=months[cur];$('phB').hidden=!m;if(!m)return;const L=phLive(cur);const g=L.filter(p=>!p.k).length;
- $('phBs').textContent=L.length?(g?g+' مرفق للجرد كله':'مفيش مرفقات عامة')+(L.length-g?' · '+(L.length-g)+' صورة على الأصناف':''):'صور للجرد كله (فاتورة، كشف، التلاجة…) — بتظهر هنا بس'}
-function sgTile(){phTile();const m=months[cur];$('sgB').hidden=!m;if(!m)return;const n=sigs(cur).length;
+function phTile(){const m=months[cur];$('phB').hidden=!m;if(!m)return;const L=phLive(cur);const g=L.filter(p=>!p.k).length;$('phBn').hidden=!L.length;$('phBn').textContent=L.length>99?'99+':L.length;
+ $('phBs').textContent=L.length?(g?g+(g>1&&g<11?' مرفقات':' مرفق')+' للجرد كله':'مفيش مرفقات عامة')+(L.length-g?' · '+(L.length-g)+(L.length-g>1&&L.length-g<11?' صور':' صورة')+' على الأصناف':''):'صور للجرد كله (فاتورة، كشف، التلاجة…) — بتظهر هنا بس'}
+function sgTile(){phTile();const m=months[cur];$('sgB').hidden=!m;if(!m)return;const n=sigs(cur).length;$('sgBn').hidden=!n;
  $('sgBs').textContent=n?n+(n===1?' إمضاء':n<=10?' إمضاءات':' إمضاء')+' — بتظهر في آخر الـ PDF':canSignM(m)?(IND(m)?'الشيف':'المسئول')+' يمضي على الموبايل، والإمضاء يظهر في آخر الجرد':'مفيش إمضاءات لسه'}
 function sgRender(){const m=months[cur];const L=sigs(cur);const can=canSignM(m);$('sgNew').hidden=!can;$('sgS').textContent=m?lbl(cur):'';
  $('sgL').innerHTML=L.length?L.map(g=>`<div class="sgc"><img src="${esc(g.img)}" alt="إمضاء ${esc(g.n)}"><div class="sgi"><b>${esc(g.n)}</b><small>${esc([g.p,whenTxt(g.t)].filter(Boolean).join(' · '))}</small></div>${canDelSig(m,g)?`<button class="bt dng" data-sgd="${esc(g.id)}" type="button">احذف</button>`:''}</div>`).join('')
