@@ -356,8 +356,10 @@ function subscribe(){
  counts={};notes={};if(cur)lsLoad();roApply();render();
 }
 const sortKey=m=>IND(m)?(m.created||m.month):(m.date+'T99');
-/* someone else's branch / equipment count opened by the admin to look at: on this phone only while it's the open one */
+/* someone else's branch / equipment count opened by the admin to look at: here only while it's the open one,
+   never in the counts list and not remembered as the last open count (that one is what we go back to) */
 const viewing=m=>!!m&&m.srv===1&&m.foreign===1;
+const backId=()=>{let k=null;try{k=ls?.getItem('jard:cur')}catch(e){}return k&&months[k]&&!viewing(months[k])?k:latest()};
 function dropViewed(){for(const m of Object.values(months))if(viewing(m)&&m.id!==cur)dropLocal(m.id)}
 function latest(){const ks=Object.keys(months).filter(k=>!months[k].closed&&!viewing(months[k]));return ks.sort((a,b)=>String(sortKey(months[b])).localeCompare(String(sortKey(months[a]))))[0]||null}
 /* counts list: tap the title in the header. Open counts first, then closed ones (export lives here) */
@@ -368,23 +370,22 @@ function clRow(m){const n=itemsOf(m.id).length,d=doneOf(m.id),p=n?Math.floor(d/n
  const tag=m.approved?'<span class="tag t-appr">اتعمد ✓</span>':m.closed?'<span class="tag t-lock">مقفول</span>':`<span class="tag ${p>=100?'t-done':p?'t-over':'t-none'}">${p>=100?'خلص':p?'شغال':'لسه'}</span>`;
  const locs=IND(m)?0:new Set(m.items.map(i=>i.w)).size;
  const info=[IND(m)?(m.by||m.ownerName||''):(m.by||m.ownerName?'رفعه '+(m.by||m.ownerName):''),IND(m)?'أصناف V'+(m.cv||1):'',locs?(locs===1?'موقع واحد':locs+(locs<=10?' مواقع':' موقع')):'',
-  m.closed?'اتقفل '+ymd(new Date(m.closed)):'',CLOUD&&!m.closed&&!canWrite(m)&&!viewing(m)?'للمشاهدة':''].filter(Boolean).join(' · ');
+  m.closed?'اتقفل '+ymd(new Date(m.closed)):'',CLOUD&&!m.closed&&!canWrite(m)?'للمشاهدة':''].filter(Boolean).join(' · ');
  return `<div class="cr${m.id===cur?' cur':''}"><div class="arh"><b>${esc(hdrName(m))}</b>${m.id===cur?'<span class="tag t-cur">مفتوح</span>':''}${tag}</div>
   ${info?`<small>${esc(info)}</small>`:''}
   <div class="crp"><div class="bar"><i style="width:${p}%"></i></div><b class="num">${p}%</b></div><small>اتجرد <b class="num">${d}</b> من <span class="num">${n}</span></small>
-  <div class="row2">${viewing(m)?'<button class="bt" data-clv="1" type="button">اقفل المشاهدة</button>':`<button class="bt" data-clo="${esc(m.id)}" type="button">${m.id===cur?'كمّل':'افتح'}</button>`}${m.closed||isAdmin()?`<button class="bt pri" data-clx="${esc(m.id)}" type="button">صدّر اكسيل</button>`:`<button class="bt" disabled type="button">التصدير بعد القفل</button>`}</div></div>`}
+  <div class="row2"><button class="bt" data-clo="${esc(m.id)}" type="button">${m.id===cur?'كمّل':'افتح'}</button>${m.closed||isAdmin()?`<button class="bt pri" data-clx="${esc(m.id)}" type="button">صدّر اكسيل</button>`:`<button class="bt" disabled type="button">التصدير بعد القفل</button>`}</div></div>`}
 /* all the counts on this phone, by type: warehouse, branches (and their equipment), assets. Open ones first */
-function clRender(){const all=Object.values(months).sort((a,b)=>(!!a.closed-!!b.closed)||String(sortKey(b)).localeCompare(String(sortKey(a))));
- const G=[['مفتوح للمشاهدة',all.filter(viewing)],['المخزن',all.filter(m=>!IND(m)&&!m.as)],['الفروع',all.filter(m=>IND(m)&&!viewing(m))],['الأصول',all.filter(m=>m.as)]].filter(g=>g[1].length);
+function clRender(){const all=Object.values(months).filter(m=>!viewing(m)).sort((a,b)=>(!!a.closed-!!b.closed)||String(sortKey(b)).localeCompare(String(sortKey(a))));
+ const G=[['المخزن',all.filter(m=>!IND(m)&&!m.as)],['الفروع',all.filter(IND)],['الأصول',all.filter(m=>m.as)]].filter(g=>g[1].length);
  $('clL').innerHTML=(!all.length?'<div class="empty">لسه مفيش جرد — ابدأ واحد جديد</div>':G.map(([t,L])=>`<div class="cg">${t}<em class="num">${L.length}</em></div>`+L.map(clRow).join('')).join('')
   +(all.some(m=>m.closed)?'<p class="clN">الجرد المقفول بيراجعه الأدمن، وبعد ما يعتمده بـ 60 يوم بيتمسح لوحده.</p>':''))}
 function clOpen(){$('menu').classList.remove('on');clRender();$('cl').classList.add('on')}
 $('ttlB').onclick=clOpen;$('clB').onclick=clOpen;$('clX').onclick=()=>$('cl').classList.remove('on');
-$('clL').onclick=async e=>{if(e.target.closest('[data-clv]')){$('cl').classList.remove('on');setMonth(latest());setTab('inv');return toast('اتقفلت المشاهدة')}
- const o=e.target.closest('[data-clo]'),x=e.target.closest('[data-clx]');const id=o?.dataset.clo||x?.dataset.clx;if(!id||!months[id])return;
+$('clL').onclick=async e=>{const o=e.target.closest('[data-clo]'),x=e.target.closest('[data-clx]');const id=o?.dataset.clo||x?.dataset.clx;if(!id||!months[id])return;
  if(id!==cur)setMonth(id);if(o){$('cl').classList.remove('on');setTab('inv');return}
  busy(x,true,'بيجهّز…');try{const r=await expRun();if(r!=='copy')toast('اتصدّر '+lbl(id))}finally{busy(x,false,'صدّر اكسيل');clRender()}};
-function setMonth(k){cur=k;try{k?ls?.setItem('jard:cur',k):ls?.removeItem('jard:cur')}catch(e){}closeSheet();dropViewed();head();filters();monthSel();subscribe();
+function setMonth(k){cur=k;if(!viewing(months[k]))try{k?ls?.setItem('jard:cur',k):ls?.removeItem('jard:cur')}catch(e){}closeSheet();dropViewed();head();filters();monthSel();subscribe();
  /* opening a branch/equipment count whose item list got a newer version meanwhile: bring it up to date */
  const m=months[k];if(IND(m)&&!m.closed&&canWrite(m)&&(m.cv||1)<getCat(m.kind).v)syncSession()}
 
@@ -1117,8 +1118,9 @@ function ownApply(){isOwnerF=isAdmin();const b=document.body.classList;b.toggle(
  b.toggle('cloud',CLOUD);b.toggle('canwh',!CLOUD||canWh());b.toggle('isadm',CLOUD&&isAdmin());acInfo()}
 const roMsg=()=>{const m=months[cur];if(!m)return 'ابدأ جرد الأول';if(m.approved)return 'الجرد ده اتعمد — للمشاهدة والتصدير بس';if(IND(m))return 'ده جرد '+(m.by||m.ownerName||'موظف تاني')+' — للمشاهدة بس';return 'انت مش من المشاركين في جرد المخزن ده'};
 function roApply(){const m=months[cur];const ro=!!m&&!canWrite(m);document.body.classList.toggle('ro',ro);document.body.classList.toggle('canman',!!m&&canManage(m));
+ {const v=viewing(m);$('vwb').hidden=!v;if(v)$('vwT').textContent='بتتفرج على جرد '+(m.by||m.ownerName||'موظف تاني')+(m.approved?' · اتعمد':m.closed?' · مقفول':'')}
  $('roNote').textContent=ro?roMsg():'';$('closeB').hidden=!(m&&!m.closed&&canManage(m));$('exp').hidden=!(m&&(m.closed||isAdmin()));$('pdfB').hidden=!m;sgTile();
- $('delSheet').hidden=!m||(CLOUD&&m.closed&&canManage(m)&&!isAdmin());$('ppB').hidden=!(CLOUD&&m&&!IND(m)&&m.owner&&canManage(m));
+ $('delSheet').hidden=!m||viewing(m)||(CLOUD&&m.closed&&canManage(m)&&!isAdmin());$('ppB').hidden=!(CLOUD&&m&&!IND(m)&&m.owner&&canManage(m));
  if(m&&!IND(m)){$('ppBt').textContent=m.grp?'توزيع '+UW(m).many:'المشاركين في جرد المخزن';$('ppBs').textContent=m.grp?'مين يجرد كل '+UW(m).one:'مين يقدر يشوف الجرد ده ويسجّل فيه'}}
 const ROLES={pending:'مش مفعّل',counter:'موظف',super:'مشرف',admin:'أدمن'};
 function acInfo(){if(!CLOUD)return;const p=CL.profile;$('acN').textContent=p?.name||'';$('acE').textContent=p?.email||CL.session?.user?.email||'';$('acR').textContent=ROLES[p?.role]||''}
@@ -1357,6 +1359,8 @@ function whNotice(){if(!CLOUD)return;const seen=new Set(whSeen());
  $('whn').hidden=!m;if(m){$('whn').dataset.id=m.id;$('whnT').textContent='📦 '+(m.grp?'اتوزعلك '+myGroups(m.id).size+' '+UW(m).one+' في جرد '+(m.as?'الأصول':'المخزن'):m.parts?'اتضفت لجرد المخزن':'جرد المخزن اتفتح')+' — '+lbl(m.id).replace('مخزن · ','')}}
 const whDone=()=>{const id=$('whn').dataset.id;CL.put('jard:whseen',[...whSeen(),id]);$('whn').hidden=true;return id};
 $('dgnGo').onclick=()=>distOpen();
+/* done looking: back to my own count, and the admin's list opens again */
+$('vwX').onclick=()=>{setMonth(backId());admOpen()};
 $('whnGo').onclick=async()=>{const id=whDone();if(months[id]){setMonth(id);setTab('inv');window.scrollTo({top:0});await fx('open',lbl(id));toast('اتفتح '+lbl(id))}whNotice()};
 $('whnX').onclick=()=>{whDone();whNotice()};
 
@@ -1586,8 +1590,8 @@ $('admL').onclick=async e=>{const o=e.target.closest('[data-open]'),x=e.target.c
  const apv=e.target.closest('[data-approve]');if(apv)return admApprove(apv.dataset.approve,apv);
  const ap=e.target.closest('[data-addp]');if(ap)return allowAdd(ap.dataset.addp,'counter',ap.dataset.n);
  const id=o?.dataset.open||x?.dataset.xls;if(!id)return;const b=o||x;busy(b,true,'…');
- const was=cur;
- try{await admSheet(id);setMonth(id);if(x){const L=lbl(id);try{await expRun();toast('اتصدّر '+L)}finally{if(was!==id)setMonth(months[was]?was:latest())}}else{$('adm').classList.remove('on');toast('اتفتح '+lbl(id))}}
+ const was=viewing(months[cur])?null:cur;
+ try{await admSheet(id);setMonth(id);if(x){const L=lbl(id);try{await expRun();toast('اتصدّر '+L)}finally{if(was!==id)setMonth(months[was]?was:backId())}}else{$('adm').classList.remove('on');toast('اتفتح '+lbl(id))}}
  catch(err){dropViewed();toast(err.net?'محتاج نت':err.message||'حصلت مشكلة')}finally{busy(b,false,o?'افتح':'صدّر اكسيل')}};
 $('admL').onchange=e=>{if(e.target.id==='admM'){admMonth=e.target.value;admRender()}else if(e.target.dataset.re)allowRole(e.target.dataset.re,e.target.value)};
 $('admL').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='auE'||e.target.id==='auN')){e.preventDefault();$('auGo').click()}});
