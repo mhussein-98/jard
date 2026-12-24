@@ -686,7 +686,7 @@ function logH(ev){
  try{const a=JSON.parse(ls?.getItem('jard:h')||'[]');a.push(e);ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}catch(x){}
  qHist(e);if(hOpen)hLocal();
 }
-const KT={photo:'صورة',unphoto:'حذف صورة',sign:'إمضاء',unsign:'حذف إمضاء',add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',parts:'المشاركين'};
+const KT={photo:'صورة',unphoto:'حذف صورة',sign:'إمضاء',unsign:'حذف إمضاء',add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',erp:'ملف ERP',parts:'المشاركين'};
 /* "from 12 to 14" when the event knows the total before (older events only had the total after) */
 const prTo=e=>e.pr!=null?`من <b class="num">${fmt(+e.pr)}</b> لـ <b class="num">${fmt(+e.tot)}</b>`:`<b class="num">${fmt(+e.tot)}</b>`;
 function evText(e){
@@ -705,6 +705,7 @@ function evText(e){
   case 'note':return e.x?`ملاحظة: <b>${esc(e.x)}</b>`:'مسح الملاحظة';
   case 'additem':return `ضاف صنف جديد للقايمة${e.u?' — الوحدة '+esc(e.u):''}`;
   case 'newbr':return `بدأ <b>${esc(e.ml||'')}</b>`;
+  case 'erp':return `جهّز ملف ERP: <b>${esc(e.x||'')}</b> — اتنقل <b>${esc(erpIt(+e.y||0))}</b>${+e.z?`، ومتنقلش <b class="num">${esc(e.z)}</b>`:''}`;
   case 'cat':return `قايمة الأصناف: ${esc(e.x||'')}`;
   case 'asg':return `توزيع <b>${esc(e.x||'')}</b>: ${[e.add?.length?'ضاف '+esc(e.add.join('، ')):'',e.rm?.length?'شال '+esc(e.rm.join('، ')):''].filter(Boolean).join(' · ')||'—'}`;
   case 'photo':return e.n?'ضاف صورة':'ضاف صورة للمرفقات';
@@ -1423,7 +1424,7 @@ $('authEm').onclick=()=>{$('auth').classList.add('pwopen');setTimeout(()=>$('aut
 $('authRe').onclick=async()=>{const b=$('authRe');busy(b,true,'بيشوف…');try{await CL.loadProfile();if(authGate())await afterLogin();else toast('لسه مش مفعّل — كلّم المسؤول')}catch(e){toast(authErr(e))}finally{busy(b,false,'حدّث')}};
 document.querySelectorAll('[data-out]').forEach(b=>b.onclick=async()=>{await CL.auth.signOut();clearLocal();location.reload()});
 /* a different person signing in on this phone doesn't see the last one's data */
-function clearLocal(){const keep=new Set(['jard:theme','jard:ui','jard:dev','jard:tour']);const ks=[];for(let i=0;i<(ls?.length||0);i++){const k=ls.key(i);if(k.startsWith('jard:')&&!keep.has(k))ks.push(k)}ks.forEach(k=>ls.removeItem(k));for(const k of Object.keys(months))delete months[k];cur=null;CATS={}}
+function clearLocal(){const keep=new Set(['jard:theme','jard:ui','jard:dev','jard:tour','jard:erp']);const ks=[];for(let i=0;i<(ls?.length||0);i++){const k=ls.key(i);if(k.startsWith('jard:')&&!keep.has(k))ks.push(k)}ks.forEach(k=>ls.removeItem(k));for(const k of Object.keys(months))delete months[k];cur=null;CATS={}}
 async function afterLogin(){const uid=ME();const prev=CL.get('jard:uid',null);
  if(prev&&prev!==uid){const q=CL.get('jard:q',[]);clearLocal();CL.clearQueue();CL.put('jard:auth',CL.session);CL.put('jard:prof',CL.profile);if(q.length)console.warn('dropped queue of previous user',q.length)}
  CL.put('jard:uid',uid);actor=uid;ownApply();
@@ -1602,6 +1603,110 @@ $('admC').onclick=e=>{const b=e.target.closest('[data-t]');if(b){admTab=b.datase
 $('admB').onclick=admOpen;$('admX').onclick=()=>$('adm').classList.remove('on');$('admR').onclick=admLoad;
 
 /* backup */
+/* ---------- ERP file: the branch count into the sheet downloaded from ERPNext (the work itself is in js/erp.js) ----------
+   The sheet lives in memory only. What is remembered on this device: item -> ERP code, and warehouse name -> branch */
+let erp=null;/* {me,step,S,file,L,m,items,P} */
+const erpMem=()=>{let o=null;try{o=JSON.parse(ls?.getItem('jard:erp')||'null')}catch(e){}return {wh:o?.wh||{},it:o?.it||{}}};
+const erpKeep=o=>{try{ls.setItem('jard:erp',JSON.stringify(o))}catch(e){toast('الربط متحفظش على الجهاز')}};
+const erpCode=i=>{const c=String(i.c??'').trim();return c.startsWith('x-')?'':c};
+const erpFresh=i=>i.k==='f'||i.g==='21 - لحوم فريش';
+const erpId=i=>{const c=erpCode(i);return c?'c:'+c+(erpFresh(i)?'|f':''):'n:'+norm(i.n)};
+const erpWh=()=>erpMem().wh[erp.S.wh]||'';
+function erpItems(m,C){const L=m.items.map(i=>{const x=C[key(i)];return {id:erpId(i),c:erpCode(i),n:i.n,g:i.g||'',u:i.u||'',fresh:erpFresh(i),counted:!!x?.entries?.length,total:+x?.total||0}});
+ /* a quantity whose item is no longer in the list: shown, never dropped quietly */
+ const ks=new Set(m.items.map(key));for(const [k,x] of Object.entries(C))if(!ks.has(k)&&x?.entries?.length)L.push({id:'o:'+k,c:k.split('|')[0].replace(/^x-.*/,''),n:'صنف اتشال من القايمة',g:'',u:'',orphan:1,counted:true,total:+x.total||0});
+ return L}
+function erpOpen(){if(!erp||erp.step===4||erp.me!==ME())erp={me:ME(),step:1};else if(erp.step===3)erp.step=2;
+ $('erp').classList.add('on');if(erp.step===2)erpList();else erpDraw()}
+function erpClose(){$('erp').classList.remove('on')}
+async function erpFile(f){try{erp.S=JardERP.parse(await f.arrayBuffer());erp.file=f.name}
+ catch(e){if(!e?.erp)console.error(e);erp={me:ME(),step:1,err:e?.erp?e.message:'معرفتش أقرا الملف'};return erpDraw()}
+ erp.err='';await erpList()}
+/* branch counts to choose from: mine on this phone; the admin also gets everyone's from the server */
+async function erpList(){erp.step=2;erp.L=null;erp.note='';erpDraw();const me=erp;
+ if(CLOUD&&navigator.onLine)await sync().catch(()=>{});
+ const M=new Map();for(const m of Object.values(months))if(m.kind==='br'&&!viewing(m))M.set(m.id,{id:m.id,br:m.branch,mo:m.month,by:m.by||m.ownerName||'',d:doneOf(m.id),n:m.items.length,closed:m.closed,appr:m.approved,own:1});
+ if(CLOUD&&isAdmin()){if(navigator.onLine)try{for(const r of await selAll('sheet_list','select=*&kind=eq.br&deleted=eq.false&order=id.asc',500))if(!M.has(r.id))M.set(r.id,{id:r.id,br:r.branch,mo:r.month,by:r.by||r.owner_name||'',d:+r.n_done||0,n:+r.n_items||0,closed:r.closed_at,appr:r.approved_at})}catch(e){me.note='معرفتش أجيب جرود باقي الموظفين. جرّب تاني.'}
+  else me.note='من غير نت بيظهر الجرد اللي على الجهاز ده بس.'}
+ if(erp!==me||erp.step!==2)return;
+ const w=erpWh();erp.L=[...M.values()].sort((a,b)=>(b.br===w)-(a.br===w)||String(b.mo).localeCompare(String(a.mo))||String(a.br).localeCompare(String(b.br),'ar'));erpDraw()}
+async function erpPick(id){const r=erp.L?.find(x=>x.id===id);if(!r||erp.busy)return;const mem=erpMem(),wh=erp.S.wh,was=mem.wh[wh];
+ if(was&&was!==r.br){if(!(await confirmBox('الفرع مختلف','الشيت بتاع المخزن "'+wh+'" ومربوط بفرع '+was+'، وانت اخترت فرع '+r.br+'. متأكد إنك عايز تكمّل بفرع '+r.br+'؟','كمّل بفرع '+r.br)))return}
+ else if(!was){const o=Object.keys(mem.wh).filter(k=>mem.wh[k]===r.br);
+  if(!(await confirmBox('تربط المخزن بالفرع؟','المخزن "'+wh+'" في ERP هو فرع '+r.br+'؟ هيتحفظ على الجهاز ده ومش هسألك تاني.'+(o.length?' خلي بالك: فرع '+r.br+' مربوط كمان بمخزن "'+o.join('، ')+'".':''),'أيوه، اربطهم')))return;
+  mem.wh[wh]=r.br;erpKeep(mem)}
+ const me=erp;me.busy=id;erpDraw();
+ try{let m,C;
+  if(r.own&&months[id]){m=months[id];C=id===cur?counts:JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}
+  else{const q='sheet_id=eq.'+enc(id);const [R,I,E]=await Promise.all([CL.rest.sel('sheets','select=id,kind,owner,parts,closed_at,approved_at,updated_at,grp,data&deleted=eq.false&id=eq.'+enc(id)),selAll('sheet_items','select=id,item&'+q+'&order=id.asc'),selAll('entries','select=id,k,v&deleted=eq.false&'+q+'&order=id.asc')]);
+   if(!R?.[0])throw new Error('gone');m=fromRow(R[0]);for(const x of I){const it={...x.item,xi:1};if(!it.id)it.id=x.id;addExtra(m,it)}
+   C={};for(const e of E){const x=C[e.k]||(C[e.k]={entries:[],total:0});x.entries.push(e);x.total+=+e.v}}
+  if(erp!==me)return;me.m={id,branch:r.br,month:r.mo};me.items=erpItems(m,C);me.step=3;me.busy='';erpPlan()}
+ catch(e){me.busy='';if(!e?.net)console.error(e);toast(e?.net?'النت فصل — جرّب تاني':'معرفتش أفتح الجرد ده — جرّب تاني');if(erp===me)erpDraw()}}
+function erpPlan(){erp.P=JardERP.plan(erp.S,erp.items,erpMem().it);erpDraw()}
+const erpTtl=()=>'فرع '+erp.m.branch+' · '+moLbl(erp.m.month);
+const erpName=()=>('ERP_فرع_'+erp.m.branch+'_'+erp.m.month+'.csv').replace(/[\s\\/:*?"<>|]+/g,'_');
+const erpWhy=x=>{const l=x.lk?'الكود المربوط ('+x.lk+') ':'الكود ';return {miss:l+'مش في الشيت',nocode:'من غير كود',batch:l+'بتاع Batch',dup:l+'متكرر في الشيت',orphan:'الصنف اتشال من قايمة الجرد'}[x.why]};
+const erpN=(n,one,few,many)=>n===1?one:n===2?few[0]:n>=3&&n<=10?n+' '+few[1]:n+' '+many;
+const erpIt=n=>erpN(n,'صنف واحد',['صنفين','أصناف'],'صنف');
+const erpRow=(n,sub,q,btn)=>'<div class="erow"><span><b>'+esc(n)+'</b><small>'+esc(sub)+'</small></span><b class="num">'+q+'</b>'+(btn||'')+'</div>';
+const erpBox=(t,n,rows,o={})=>'<details class="prg'+(o.cls?' '+o.cls:'')+'"'+(o.open?' open':'')+'><summary class="prh"><b>'+t+'</b><em class="num">'+n+'</em>'+(o.d?'<small>'+o.d+'</small>':'')+'</summary>'+rows+'</details>';
+function erpDraw(){const e=erp,st=e.step;
+ $('erpS').textContent=st===1?'خطوة 1 من 4: ارفع الشيت':st===2?'خطوة 2 من 4: اختار جرد الفرع':st===3?'خطوة 3 من 4: راجع قبل التنزيل':'خطوة 4 من 4: الملف نزل';
+ $('erpF').hidden=st===1;$('erpGo').hidden=st===2;$('erpBack').textContent=st===2?'شيت تاني':st===3?'جرد تاني':'خلصت';$('erpGo').textContent=st===4?'نزّله تاني':'نزّل الملف';
+ let h='';
+ if(st===1)h=(e.err?'<p class="ewarn red" role="alert">'+esc(e.err)+'</p>':'')+'<label class="upz big" for="erpIn" role="button" tabindex="0" id="erpUp"><span class="upi"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><span class="upt"><b>ارفع شيت ERP</b><small>ملف الـ CSV زي ما نزل من ERP، من غير ما تفتحه في Excel</small></span><span class="upa">‹</span></label><p class="ehint">لجرد الفروع بس. رصيد السيستم اللي في الشيت مش بيتحسب جرد: كله بيتصفّر، وبعدين بتتحط كميات الجرد. والشيت نفسه مش بيتحفظ في التطبيق.</p>';
+ if(st===2){const w=erpWh();h='<div class="hs"><span>المخزن <b>'+esc(e.S.wh)+'</b></span><span>أصناف <b class="num">'+e.S.rows.length+'</b></span><span>Batch <b class="num">'+e.S.batch+'</b></span></div>'
+   +(w?'<div class="hs"><span>مربوط بفرع <b>'+esc(w)+'</b></span><button class="bt sm2" id="erpUn" type="button">فك الربط</button></div>':'')+(e.note?'<p class="ewarn">'+esc(e.note)+'</p>':'')
+   +(!e.L?'<div class="empty">جارٍ التحميل…</div>':!e.L.length?'<div class="empty">مفيش جرد فروع</div>':e.L.map(r=>{const p=r.n?Math.min(100,Math.floor(r.d/r.n*100)):0;
+    return '<div class="cr"><div class="arh"><b>فرع '+esc(r.br)+' · '+esc(moLbl(r.mo))+'</b>'+(r.br===w?'<span class="tag t-cur">فرع الشيت</span>':'')+(r.appr?'<span class="tag t-appr">اتعمد ✓</span>':r.closed?'<span class="tag t-lock">مقفول</span>':'')+'</div>'+(r.by?'<small>'+esc(r.by)+'</small>':'')+'<div class="crp"><div class="bar"><i style="width:'+p+'%"></i></div><b class="num">'+p+'%</b></div><small>اتجرد <b class="num">'+r.d+'</b> من <span class="num">'+r.n+'</span></small><button class="bt'+(r.br===w?' pri':'')+'" data-erp="'+esc(r.id)+'" type="button"'+(e.busy?' disabled':'')+'>'+(e.busy===r.id?'بيتفتح…':'اختار')+'</button></div>'}).join(''))}
+ if(st===3){const P=e.P,q=i=>fmt(i.total),mem=erpMem().it;const sub=(i,x)=>[i.c?'كود '+i.c:'من غير كود',i.g,x].filter(Boolean).join(' · ');
+  const inList=new Map(e.items.filter(i=>i.c).map(i=>[i.c,i]));
+  h='<div class="hd2">'+esc(erpTtl())+'</div>';
+  if(P.neg.length)h+=erpBox('أصناف إجماليها بالسالب',P.neg.length,P.neg.map(i=>erpRow(i.n,sub(i),q(i))).join(''),{open:1,cls:'red',d:P.negOut.length?'السالب مينفعش يترفع على ERP. صلّح الكمية في الجرد الأول وارجع هنا.':'مش هتتكتب بالسالب في الملف، بس راجعها.'});
+  h+=P.left.length?erpBox('أصناف متنقلتش',P.left.length,P.left.map((x,i)=>erpRow(x.it.n,sub(x.it,erpWhy(x)),q(x.it),x.it.orphan?'':'<button class="bt sm2" data-lk="'+i+'" type="button">اربط</button>')).join('')+'<div class="prm"><button class="bt sm2" id="erpX" type="button">نزّل القايمة اكسيل</button></div>',{open:1,cls:'amb',d:'عليها كمية في الجرد وملهاش مكان في الشيت. اربطها بكود ERP، أو هتفضل برّه الملف.'})
+   :'<div class="prg"><div class="prh"><b>كل الكميات لقت مكانها في الشيت ✓</b></div></div>';
+  h+='<div class="esum"><div><b class="num">'+P.counted.length+'</b><small>عليها كمية</small></div><i>=</i><div><b class="num">'+P.moved.length+'</b><small>اتنقلت</small></div><i>+</i><div><b class="num">'+P.left.length+'</b><small>متنقلتش</small></div>'+(P.skip.length?'<i>+</i><div><b class="num">'+P.skip.length+'</b><small>فريش متجاهل</small></div>':'')+'</div>';
+  if(P.none.length)h+=erpBox('أصناف متجردتش وهتبقى صفر',P.none.length,P.none.map(i=>erpRow(i.n,sub(i),'—')).join(''),{cls:'amb',d:'الجرد لسه مخلصش.'});
+  if(P.sum.length)h+=erpBox('أكواد اتجمع عليها أكتر من صنف',P.sum.length,P.sum.map(x=>erpRow('كود '+x.c,x.its.map(i=>i.n+' ('+q(i)+')').join(' + '),fmt(x.t))).join(''),{open:1,cls:'amb',d:'راجع إن الوحدة واحدة، لأن الكميات بتتجمع زي ما هي.'});
+  h+=erpBox('كان عليها رصيد في السيستم وهتبقى صفر',P.gone.length,P.gone.map(r=>{const i=inList.get(r.c);return erpRow(r.n||r.c,'كود '+r.c+' · '+(!i?'مش في قايمة الفروع':i.counted?'اتجرد ومفيش كمية اتنقلت':'متجردش'),fmt(r.q))}).join(''));
+  if(P.skip.length)h+=erpBox('فريش متجاهل',P.skip.length,P.skip.map(i=>erpRow(i.n,sub(i),q(i))).join(''),{d:'كوده نفس كود الصنف الخام، فبيتكتب الخام بس.'});
+  const L=P.moved.filter(x=>x.lk);if(L.length)h+=erpBox('أصناف مربوطة بكود ERP',L.length,L.map(x=>erpRow(x.it.n,sub(x.it)+' ← ERP '+x.lk+(mem[x.it.id]?.n?' '+mem[x.it.id].n:''),q(x.it),'<button class="bt sm2" data-un="'+esc(x.it.id)+'" type="button">فك</button>')).join(''));
+  h+='<p class="ehint">الـ Batch ('+e.S.batch+' صف) مش هيتلمس، والتغيير في عمود qty بس.</p>'}
+ if(st===4)h='<div class="prg"><div class="prh"><b>✓ الملف جاهز للرفع على ERP</b><small dir="auto">'+esc(e.out)+'</small></div></div><p class="ewarn"><b>متفتحش الملف في Excel وتحفظه قبل الرفع.</b><br>Excel بيبوّظ العربي والأكواد. ارفعه على ERP زي ما نزل.</p><p class="ehint">'+esc(erpTtl())+': اتنقل '+erpIt(e.P.moved.length)+(e.P.left.length?'، ومتنقلش '+erpIt(e.P.left.length):'')+'.</p>';
+ $('erpL').innerHTML=h}
+async function erpDown(){const P=erp.P;
+ if(!P.counted.length)return toast('الجرد ده مفيهوش ولا كمية');
+ if(P.negOut.length)return toast('فيه '+erpIt(P.negOut.length)+' بالسالب. صلّح الكمية في الجرد الأول',4000);
+ const a=[];if(P.left.length)a.push('أصناف عليها كمية ومش هتتنقل للملف: '+P.left.length+'.');if(P.none.length)a.push('أصناف متجردتش وهتبقى صفر: '+P.none.length+'.');
+ if(a.length&&!(await confirmBox('تكمّل برضه؟',a.join(' '),'كمّل ونزّل')))return;
+ let b;try{b=JardERP.build(erp.S,P)}catch(e){if(!e?.erp)console.error(e);return toast(e?.erp?e.message:'معرفتش أجهّز الملف',5000)}
+ const n=erpName();if(!saveFile(n,new Blob([b],{type:'text/csv;charset=utf-8'})))return toast('التنزيل مش متاح هنا');
+ const again=erp.step===4;erp.bytes=b;erp.out=n;erp.step=4;erpDraw();$('erpL').scrollTop=0;
+ if(!again)logH({k:'erp',x:n,y:P.moved.length,z:P.left.length,mm:erp.m.id,ml:'فرع '+erp.m.branch+' · '+moLbl(erp.m.month)})}
+function erpXls(){if(!window.XLSX)return toast('مكتبة الاكسيل لسه بتحمّل، جرّب تاني');
+ const ws=XLSX.utils.json_to_sheet(erp.P.left.map(x=>({'اسم الصنف':x.it.n,'الكود':x.it.c,'القسم':x.it.g,'الكمية':x.it.total,'الوحدة':x.it.u,'السبب':erpWhy(x)})));ws['!cols']=[36,14,28,12,18,34].map(w=>({wch:w}));
+ const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'متنقلتش');
+ if(!saveFile(erpName().replace(/^ERP/,'أصناف_متنقلتش').replace(/\.csv$/,'.xlsx'),new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})))toast('التنزيل مش متاح هنا')}
+/* pick the ERP code for an item, from the codes in this sheet (batch codes can't take a quantity) */
+let erpLk=null;
+function erpLink(x){erpLk=x.it;$('erpKT').textContent='اربط: '+x.it.n;$('erpKP').textContent='الكمية '+fmt(x.it.total)+(x.it.u?' '+x.it.u:'')+'. اختار الكود من الشيت، والربط هيتحفظ على الجهاز ده للمرات الجاية.';$('erpQ').value='';erpFind();$('erpK').classList.add('on');setTimeout(()=>$('erpQ').focus(),250)}
+function erpFind(){const q=norm($('erpQ').value);const ws=q.split(' ').filter(Boolean);
+ const R=q?erp.S.rows.filter(r=>!r.b&&!JardERP.why(erp.S,r.c)).filter(r=>{const t=norm(r.c+' '+r.n);return ws.every(w=>t.includes(w))}):[];
+ $('erpKL').innerHTML=!q?'<div class="empty">اكتب اسم الصنف أو الكود في ERP</div>':!R.length?'<div class="empty">مفيش صنف كده في الشيت</div>':R.slice(0,60).map(r=>{const p=erp.P.put.get(r.c);return '<button class="ckr" data-c="'+esc(r.c)+'" type="button">'+esc(r.n||r.c)+'<small>كود '+esc(r.c)+(p?' · عليه دلوقتي: '+esc(p.its.map(i=>i.n).join('، '))+' ('+fmt(p.t)+')':'')+'</small></button>'}).join('')+(R.length>60?'<div class="empty">فيه '+(R.length-60)+' كمان، اكتب أكتر</div>':'')}
+async function erpSet(c){const it=erpLk,r=erp.S.byCode.get(c)?.find(x=>!x.b);if(!it||!r)return;const p=erp.P.put.get(c);
+ if(p&&!(await confirmBox('الكود ده عليه صنف تاني','كود '+c+' عليه '+p.its.map(i=>i.n).join('، ')+' ('+fmt(p.t)+'). الكميات هتتجمع زي ما هي وتبقى '+fmt(p.t+it.total)+'. اتأكد إن الوحدة واحدة.','اجمعهم')))return;
+ const o=erpMem();o.it[it.id]={c,n:r.n};erpKeep(o);$('erpK').classList.remove('on');erpPlan();toast('✓ اتربط بكود '+c)}
+$('erpB').onclick=erpOpen;$('erpC').onclick=erpClose;
+$('erpIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)erpFile(f)};
+$('erpBack').onclick=()=>{if(erp.step===2){erp={me:ME(),step:1};erpDraw()}else if(erp.step===3)erpList();else{erp=null;erpClose()}};
+$('erpGo').onclick=()=>{if(erp.step===4)return saveFile(erp.out,new Blob([erp.bytes],{type:'text/csv;charset=utf-8'}));erpDown()};
+$('erpL').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.erp)return erpPick(b.dataset.erp);if(b.dataset.lk)return erpLink(erp.P.left[+b.dataset.lk]);if(b.id==='erpX')return erpXls();
+ if(b.dataset.un){const o=erpMem();delete o.it[b.dataset.un];erpKeep(o);return erpPlan()}
+ if(b.id==='erpUn'){const o=erpMem();delete o.wh[erp.S.wh];erpKeep(o);erpList()}};
+$('erpL').onkeydown=e=>{if(e.target.id==='erpUp'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('erpIn').click()}};
+$('erpQ').oninput=erpFind;$('erpKX').onclick=()=>$('erpK').classList.remove('on');$('erpKL').onclick=e=>{const b=e.target.closest('[data-c]');if(b)erpSet(b.dataset.c)};
 const cleanIt=i=>{const o={c:i.c,n:i.n,g:i.g,u:i.u};if(i.w!=null)o.w=i.w;if(i.b!=null)o.b=i.b;if(i.o!=null)o.o=i.o;if(i.id)o.id=i.id;if(Array.isArray(i.p))o.p=i.p;if(i.local)o.local=1;if(i.xi)o.xi=1;if(i.gone)o.gone=1;if(i.a!=null)o.a=i.a;if(Array.isArray(i.ids))o.ids=i.ids;if(i.k)o.k=i.k;return o};
 const clean=m=>({...m,items:m.items.map(cleanIt)});
 const saveMonth=id=>{try{ls?.setItem('jard:m:'+id,JSON.stringify(clean(months[id])))}catch(e){toast('مساحة التخزين مش كفاية')}qSheet(id)};

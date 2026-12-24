@@ -1,6 +1,6 @@
 /* Service Worker: يخلّي التطبيق يتفتح ويشتغل من غير نت.
    مع كل نشر لنسخة جديدة من الكود زوّد رقم VERSION (1.1 ← 1.2 ← 1.3 …) عشان الموبايلات تاخد الملفات الجديدة. */
-const VERSION = '3.10';
+const VERSION = '3.11';
 const CACHE = 'jard-' + VERSION;
 const SHELL = [
   './',
@@ -10,6 +10,7 @@ const SHELL = [
   'js/cloud.js',
   'js/app.js',
   'js/pdf.js',
+  'js/erp.js',
   'js/areas.js',
   'js/sign.js',
   'js/photos.js',

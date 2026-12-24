@@ -648,3 +648,17 @@ header .bar i{border-radius:3px;background:light-dark(#7a3a0a,#ff9a4d)}
 .pdg .bt{margin:0;height:auto;min-height:56px;line-height:1.35;padding:8px 12px;text-align:start}.pdg b{display:block;font-size:14px;overflow-wrap:anywhere}.pdg small{display:block;color:var(--mute);font-size:12px;font-weight:400}
 /* backup: the admin only (or no accounts at all) */
 body.cloud:not(.isadm) .bkonly{display:none!important}
+/* ERP file */
+#erp small#erpS{display:block;font-size:13px;font-weight:400;color:var(--mute);margin-top:2px}
+#erpF[hidden],#erpGo[hidden]{display:none}
+#erp summary{cursor:pointer;list-style:none}#erp summary::-webkit-details-marker{display:none}
+#erp summary::after{content:"⌄";color:var(--mute);font-weight:700}#erp details[open]>summary::after{transform:scaleY(-1)}
+#erp .prg{margin:12px 0 0}#erp .prg.red{border-color:var(--red)}#erp .prg.red em{background:var(--redBg);color:var(--red)}#erp .prg.amb em{background:var(--ambBg);color:var(--amb)}
+#erp .prh small{order:1}
+.erow{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line)}.erow>span{flex:1;min-width:0}.erow span b{display:block;font-size:15px;overflow-wrap:anywhere}.erow small{display:block;color:var(--mute);font-size:12.5px;overflow-wrap:anywhere}.erow>b{flex:none}.erow .bt{flex:none}
+.esum{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 0;padding:12px 8px;border-radius:16px;background:var(--card);text-align:center}.esum div{min-width:0}.esum b{display:block;font-size:20px}.esum small{font-size:12px;color:var(--mute)}.esum i{font-style:normal;color:var(--mute)}
+.ewarn{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:var(--ambBg);color:var(--ink);font-size:14.5px}.ewarn.red{background:var(--redBg);color:var(--red);font-weight:700}
+.ehint{color:var(--mute);font-size:13px;margin:12px 2px}
+#erpL .upz.big{margin-top:16px}#erpL .hs .bt{margin-inline-start:auto}
+#erpL .cr .bt{display:block;width:100%;margin-top:10px;border:1.5px solid var(--line);border-radius:12px;font-weight:700}#erpL .cr .bt.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#erpKL{max-height:46dvh;overflow-y:auto;margin-top:8px}#cf{z-index:32}
