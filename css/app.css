@@ -643,3 +643,6 @@ header .bar i{border-radius:3px;background:light-dark(#7a3a0a,#ff9a4d)}
 .prf{display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
 .prf .bt{flex:1;height:50px;border-radius:12px;border:1.5px solid var(--line);font-weight:700}.prf .bt.pri{flex:1.4;background:var(--ink);color:var(--bg);border-color:var(--ink)}
 @media (min-width:900px){.cntB{max-width:560px}}
+/* PDF box: one group / location / area */
+.pdg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:6px}
+.pdg .bt{margin:0;height:auto;min-height:56px;line-height:1.35;padding:8px 12px;text-align:start}.pdg b{display:block;font-size:14px;overflow-wrap:anywhere}.pdg small{display:block;color:var(--mute);font-size:12px;font-weight:400}

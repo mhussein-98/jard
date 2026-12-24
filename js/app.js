@@ -356,31 +356,35 @@ function subscribe(){
  counts={};notes={};if(cur)lsLoad();roApply();render();
 }
 const sortKey=m=>IND(m)?(m.created||m.month):(m.date+'T99');
-function latest(){const ks=Object.keys(months).filter(k=>!months[k].closed);return ks.sort((a,b)=>String(sortKey(months[b])).localeCompare(String(sortKey(months[a]))))[0]||null}
+/* someone else's branch / equipment count opened by the admin to look at: on this phone only while it's the open one */
+const viewing=m=>!!m&&m.srv===1&&m.foreign===1;
+function dropViewed(){for(const m of Object.values(months))if(viewing(m)&&m.id!==cur)dropLocal(m.id)}
+function latest(){const ks=Object.keys(months).filter(k=>!months[k].closed&&!viewing(months[k]));return ks.sort((a,b)=>String(sortKey(months[b])).localeCompare(String(sortKey(months[a]))))[0]||null}
 /* counts list: tap the title in the header. Open counts first, then closed ones (export lives here) */
 function doneOf(id){const cc=id===cur?counts:(()=>{try{return JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}catch(e){return {}}})();
  const ks=new Set(itemsOf(id).map(key));let n=0;for(const [k,x] of Object.entries(cc))if(ks.has(k)&&x?.entries?.length)n++;return n}
-function monthSel(){const n=Object.keys(months).length;$('clS').textContent=n?n+' جرد على الموبايل ده — افتح أو صدّر اكسيل':'لسه مفيش جرد';if($('cl').classList.contains('on'))clRender()}
+function monthSel(){const n=Object.values(months).filter(m=>!viewing(m)).length;$('clS').textContent=n?n+' جرد على الموبايل ده — افتح أو صدّر اكسيل':'لسه مفيش جرد';if($('cl').classList.contains('on'))clRender()}
 function clRow(m){const n=itemsOf(m.id).length,d=doneOf(m.id),p=n?Math.floor(d/n*100):0;
  const tag=m.approved?'<span class="tag t-appr">اتعمد ✓</span>':m.closed?'<span class="tag t-lock">مقفول</span>':`<span class="tag ${p>=100?'t-done':p?'t-over':'t-none'}">${p>=100?'خلص':p?'شغال':'لسه'}</span>`;
  const locs=IND(m)?0:new Set(m.items.map(i=>i.w)).size;
  const info=[IND(m)?(m.by||m.ownerName||''):(m.by||m.ownerName?'رفعه '+(m.by||m.ownerName):''),IND(m)?'أصناف V'+(m.cv||1):'',locs?(locs===1?'موقع واحد':locs+(locs<=10?' مواقع':' موقع')):'',
-  m.closed?'اتقفل '+ymd(new Date(m.closed)):'',CLOUD&&!m.closed&&!canWrite(m)?'للمشاهدة':''].filter(Boolean).join(' · ');
+  m.closed?'اتقفل '+ymd(new Date(m.closed)):'',CLOUD&&!m.closed&&!canWrite(m)&&!viewing(m)?'للمشاهدة':''].filter(Boolean).join(' · ');
  return `<div class="cr${m.id===cur?' cur':''}"><div class="arh"><b>${esc(hdrName(m))}</b>${m.id===cur?'<span class="tag t-cur">مفتوح</span>':''}${tag}</div>
   ${info?`<small>${esc(info)}</small>`:''}
   <div class="crp"><div class="bar"><i style="width:${p}%"></i></div><b class="num">${p}%</b></div><small>اتجرد <b class="num">${d}</b> من <span class="num">${n}</span></small>
-  <div class="row2"><button class="bt" data-clo="${esc(m.id)}" type="button">${m.id===cur?'كمّل':'افتح'}</button>${m.closed||isAdmin()?`<button class="bt pri" data-clx="${esc(m.id)}" type="button">صدّر اكسيل</button>`:`<button class="bt" disabled type="button">التصدير بعد القفل</button>`}</div></div>`}
+  <div class="row2">${viewing(m)?'<button class="bt" data-clv="1" type="button">اقفل المشاهدة</button>':`<button class="bt" data-clo="${esc(m.id)}" type="button">${m.id===cur?'كمّل':'افتح'}</button>`}${m.closed||isAdmin()?`<button class="bt pri" data-clx="${esc(m.id)}" type="button">صدّر اكسيل</button>`:`<button class="bt" disabled type="button">التصدير بعد القفل</button>`}</div></div>`}
 /* all the counts on this phone, by type: warehouse, branches (and their equipment), assets. Open ones first */
 function clRender(){const all=Object.values(months).sort((a,b)=>(!!a.closed-!!b.closed)||String(sortKey(b)).localeCompare(String(sortKey(a))));
- const G=[['المخزن',all.filter(m=>!IND(m)&&!m.as)],['الفروع',all.filter(IND)],['الأصول',all.filter(m=>m.as)]].filter(g=>g[1].length);
+ const G=[['مفتوح للمشاهدة',all.filter(viewing)],['المخزن',all.filter(m=>!IND(m)&&!m.as)],['الفروع',all.filter(m=>IND(m)&&!viewing(m))],['الأصول',all.filter(m=>m.as)]].filter(g=>g[1].length);
  $('clL').innerHTML=(!all.length?'<div class="empty">لسه مفيش جرد — ابدأ واحد جديد</div>':G.map(([t,L])=>`<div class="cg">${t}<em class="num">${L.length}</em></div>`+L.map(clRow).join('')).join('')
   +(all.some(m=>m.closed)?'<p class="clN">الجرد المقفول بيراجعه الأدمن، وبعد ما يعتمده بـ 60 يوم بيتمسح لوحده.</p>':''))}
 function clOpen(){$('menu').classList.remove('on');clRender();$('cl').classList.add('on')}
 $('ttlB').onclick=clOpen;$('clB').onclick=clOpen;$('clX').onclick=()=>$('cl').classList.remove('on');
-$('clL').onclick=async e=>{const o=e.target.closest('[data-clo]'),x=e.target.closest('[data-clx]');const id=o?.dataset.clo||x?.dataset.clx;if(!id||!months[id])return;
+$('clL').onclick=async e=>{if(e.target.closest('[data-clv]')){$('cl').classList.remove('on');setMonth(latest());setTab('inv');return toast('اتقفلت المشاهدة')}
+ const o=e.target.closest('[data-clo]'),x=e.target.closest('[data-clx]');const id=o?.dataset.clo||x?.dataset.clx;if(!id||!months[id])return;
  if(id!==cur)setMonth(id);if(o){$('cl').classList.remove('on');setTab('inv');return}
  busy(x,true,'بيجهّز…');try{const r=await expRun();if(r!=='copy')toast('اتصدّر '+lbl(id))}finally{busy(x,false,'صدّر اكسيل');clRender()}};
-function setMonth(k){cur=k;try{k?ls?.setItem('jard:cur',k):ls?.removeItem('jard:cur')}catch(e){}closeSheet();head();filters();monthSel();subscribe();
+function setMonth(k){cur=k;try{k?ls?.setItem('jard:cur',k):ls?.removeItem('jard:cur')}catch(e){}closeSheet();dropViewed();head();filters();monthSel();subscribe();
  /* opening a branch/equipment count whose item list got a newer version meanwhile: bring it up to date */
  const m=months[k];if(IND(m)&&!m.closed&&canWrite(m)&&(m.cv||1)<getCat(m.kind).v)syncSession()}
 
@@ -573,24 +577,28 @@ function saveFile(name,blob){
  try{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';a.style.display='none';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return true}
  catch(e){return false}}
-/* PDF for printing / sending: the whole count with signatures, or what is filtered on screen (no signatures). Built by JardPDF.sheet */
-function fltLabel(){const p=[];if(hasAreas()&&fA)p.push(fA==='-'?'من غير تصنيف':fA);if(fG)p.push(fG);
- const st={none:'لم يُجرد',done:'اتجرد',zero:'رصيد صفر',short:'عجز',over:'زيادة',ok:'مطابق'}[fS];if(st)p.push(st);if(fQ.trim())p.push('بحث: '+fQ.trim());return p.join(' · ')}
-function pdfData(m,filtered){
- return JardPDF.sheet({m,all:m.items,items:filtered?view:itemsOf(cur),names:notes,tag:filtered?(fltLabel()||'اللي متفلتر'):'',signs:sigs(cur),
+/* PDF for printing / sending: the whole count with signatures, or one group / location / area picked in the box. Built by JardPDF.sheet */
+/* what can be printed on its own, in the order of the count: groups; locations for assets; areas and groups for a branch */
+function pdfParts(m){const all=itemsOf(m.id),sec=JardPDF.secOf(m),M=new Map();for(const i of all){const g=sec(i);if(!M.has(g))M.set(g,[]);M.get(g).push(i)}
+ const P=[...M].map(([l,its])=>({l,its}));
+ return [m.kind==='br'?{h:'مكان واحد',P:AREAS.map(a=>({l:a,its:all.filter(i=>areasOf(i).includes(a))})).filter(p=>p.its.length)}:null,
+  {h:m.as?'موقع واحد':IND(m)?'قسم واحد':'جروب واحد',P}].filter(s=>s&&s.P.length>1)}
+let pdfP=[];
+function pdfData(m,part){
+ return JardPDF.sheet({m,all:m.items,items:part?part.its:itemsOf(cur),names:notes,part:part?.l,signs:sigs(cur),
   get:it=>{const c=counts[key(it)];return c?.entries?.length?{en:c.entries,t:c.total}:null}})}
-async function pdfGo(filtered){const m=months[cur];if(!m)return;$('pdfD').classList.remove('on');
- if(filtered&&!view.length)return toast('مفيش أصناف بالفلتر ده');
- const name=(fname().replace(/\.xlsx$/,'')+(filtered?'_'+(fltLabel()||'مفلتر'):'')).replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,'_')+'.pdf';
+async function pdfGo(part){const m=months[cur];if(!m)return;$('pdfD').classList.remove('on');
+ const name=(fname().replace(/\.xlsx$/,'')+(part?'_'+part.l:'')).replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,'_')+'.pdf';
  toast('بيجهّز الـ PDF…',8000);
- try{const blob=await JardPDF.make(pdfData(m,filtered));const file=new File([blob],name,{type:'application/pdf'});
+ try{const blob=await JardPDF.make(pdfData(m,part));const file=new File([blob],name,{type:'application/pdf'});
   /* phone: the share sheet (WhatsApp, print…); computer: a normal download (Windows' share window isn't what you want there) */
   const mob=navigator.userAgentData?.mobile??/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   if(mob&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:name});toast('✓ جاهز');return}catch(e){if(e?.name==='AbortError')return}}
   if(saveFile(name,blob))toast('✓ اتنزّل: '+name);else toast('التنزيل مش متاح هنا')}
  catch(e){console.error(e);toast('معرفتش أعمل الـ PDF — جرّب تاني')}}
 $('pdfB').onclick=()=>{const m=months[cur];if(!m)return toast('ابدأ جرد الأول');
- const fl=fltLabel();$('pdfFs').textContent=fl?fl+' · '+view.length+' صنف — من غير إمضاءات':'مفيش فلتر دلوقتي — اختار من شاشة الجرد الأول';$('pdfF').disabled=!fl;
+ const S=pdfParts(m);pdfP=S.flatMap(s=>s.P);let ix=0;
+ $('pdfG').innerHTML=S.map(s=>`<div class="cg">أو PDF لـ${s.h}${IND(m)?' (من غير إمضاءات)':''}</div><div class="pdg">${s.P.map(p=>{const d=p.its.filter(hasC).length;return `<button class="bt" data-pp="${ix++}" type="button"><b>${esc(p.l)}</b><small>اتجرد <span class="num">${d}</span> من <span class="num">${p.its.length}</span></small></button>`}).join('')}</div>`).join('');
  const n=itemsOf(cur).length;$('pdfAs').textContent=n+(m.as?' أصل':' صنف')+'، والفاضي ليه خانة تتكتب بالإيد، وخانات الإمضاء في الآخر'+(n<m.items.length?' (اللي متوزع عليك بس)':'');
  /* everyone who has the count can make a code; in a count split by groups / locations an employee's code opens only what is
     assigned to them (the server decides that), so with nothing assigned there's no button */
@@ -639,7 +647,7 @@ $('sgL').onclick=async e=>{const b=e.target.closest('[data-sgd]');if(!b)return;c
  if(!(await confirmBox('تحذف الإمضاء ده؟','إمضاء '+g.n+(g.p?' ('+g.p+')':'')+' هيتشال من الجرد ومن الـ PDF.','احذفه')))return;
  g.d=1;if(!sigsPut(cur,a))return;if(onSrv(cur)){CL.enqueue({key:'g:'+g.id,table:'signs',mode:'patch',q:'id=eq.'+enc(g.id),row:{deleted:true}});kick()}
  logH({k:'unsign',x:g.n,p:g.p||''});sgRender();sgTile();toast('اتحذف الإمضاء')};
-$('pdfA').onclick=()=>pdfGo(false);$('pdfF').onclick=()=>pdfGo(true);$('pdfX').onclick=()=>$('pdfD').classList.remove('on');
+$('pdfA').onclick=()=>pdfGo(null);$('pdfG').onclick=e=>{const b=e.target.closest('[data-pp]');if(b&&pdfP[+b.dataset.pp])pdfGo(pdfP[+b.dataset.pp])};$('pdfX').onclick=()=>$('pdfD').classList.remove('on');
 const expUI=(st,a,b)=>{const x=$('exp');x.classList.remove('busy','done');if(st)x.classList.add(st);$('expT').textContent=a;$('expS').textContent=b};
 $('exp').onclick=()=>{if(!months[cur])return toast('ابدأ جرد الأول، وبعدين صدّر');prvOpen('exp')};
 async function expGo(){if(!months[cur])return;expUI('busy','بيجهّز الملف…',fname());await new Promise(r=>setTimeout(r,80));
@@ -1269,7 +1277,8 @@ async function pullSheets(){const sc=CL.get('jard:sc',{});const me=ME();const vi
  /* counts I can no longer see (taken off a warehouse count, or deleted) */
  const ids=new Set((await selAll('sheets',`select=id&${vis}&deleted=eq.false`,2000)).map(r=>r.id));
  for(const m of Object.values(months))if(m.srv===1&&!m.foreign&&!ids.has(m.id)&&!pend.has('s:'+m.id)&&(m.owner!==me||m.closed)){dropLocal(m.id);ch=true}
- sc._s=max;CL.put('jard:sc',sc);return ch}
+ /* read again: a count may have been taken off this phone meanwhile, its marks mustn't come back */
+ {const s=CL.get('jard:sc',{});s._s=max;CL.put('jard:sc',s)}return ch}
 async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{};const q=`sheet_id=eq.${enc(id)}`;
  const E=await selAll('entries',`select=id,k,user_id,e,v,z,t,deleted,updated_at&${q}&updated_at=gte.${enc(back(c.e||T0))}&order=updated_at.asc`);
  const N=await selAll('notes',`select=k,txt,updated_at&${q}&updated_at=gte.${enc(back(c.n||T0))}&order=updated_at.asc`);
@@ -1280,6 +1289,7 @@ async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{
  const G=await selAll('signs',`select=id,name,place,img,t,user_id,deleted,updated_at&${q}&updated_at=gte.${enc(back(c.g||T0))}&order=updated_at.asc`).catch(()=>[]);
  const m=months[id];if(!m)return false;
  const A=m.grp?await selAll('assign',`select=g,user_id,active,set_by,updated_at&${q}&updated_at=gte.${enc(back(c.a||T0))}&order=updated_at.asc`):[];
+ if(months[id]!==m)return false;/* taken off this phone (or replaced) while loading */
  const isCur=id===cur;let ch=false;
  if(A.length){const pa=CL.pendingKeys('assign');const rows=asgRows(id);let a=false;
   for(const x of A){if(pa.has('a:'+id+'|'+x.g+'|'+x.user_id))continue;const o=rows.find(y=>y.g===x.g&&y.u===x.user_id);const v={g:x.g,u:x.user_id,a:!!x.active,by:x.set_by,t:x.updated_at};
@@ -1310,7 +1320,7 @@ async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{
    for(const r of H)if(!seen.has(r.id)){a.push({...r.ev,id:r.id,by:r.user_id});add++}
    if(add){a.sort((x,y)=>String(x.t).localeCompare(String(y.t)));ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}}catch(e){}}
  const mx=(L,f,o)=>L.reduce((a,r)=>r[f]>a?r[f]:a,o||T0);
- sc[id]={p:mx(PR,'updated_at',c.p),g:mx(G,'updated_at',c.g),e:mx(E,'updated_at',c.e),n:mx(N,'updated_at',c.n),i:mx(I,'updated_at',c.i),h:mx(H,'created_at',c.h),a:mx(A,'updated_at',c.a)};CL.put('jard:sc',sc);
+ {const s=CL.get('jard:sc',{});s[id]={p:mx(PR,'updated_at',c.p),g:mx(G,'updated_at',c.g),e:mx(E,'updated_at',c.e),n:mx(N,'updated_at',c.n),i:mx(I,'updated_at',c.i),h:mx(H,'created_at',c.h),a:mx(A,'updated_at',c.a)};CL.put('jard:sc',s)}
  return ch}
 async function pullCatalog(){const rows=(await CL.rest.sel('catalog','select=id,v,items,at,by&id=in.(branch,eq)'))||[];
  for(const t of ['br','eq']){const x=rows.find(r=>r.id===(t==='eq'?'eq':'branch'));const C=getCat(t);const pend=catPend(t);
@@ -1564,7 +1574,8 @@ async function allowRemove(email){
  try{await CL.rest.del('allowed','email=eq.'+enc(email));admAllow=admAllow.filter(a=>a.email!==email);toast('اتشال '+email)}catch(e){toast(authErr(e))}admRender()}
 async function admSheet(id){/* bring someone else's count to this phone (view / export) */
  let m=months[id];
- if(!m||!m.srv){const r=(await CL.rest.sel('sheets','select=id,kind,owner,parts,deleted,closed_at,approved_at,updated_at,grp,data&id=eq.'+enc(id)))?.[0];if(!r)throw new Error('الجرد ده مش موجود');
+ if(!m){const s=CL.get('jard:sc',{});if(s[id]){delete s[id];CL.put('jard:sc',s)}}/* not here: load all of it */
+ if(!m||!m.srv||viewing(m)){const r=(await CL.rest.sel('sheets','select=id,kind,owner,parts,deleted,closed_at,approved_at,updated_at,grp,data&id=eq.'+enc(id)))?.[0];if(!r)throw new Error('الجرد ده مش موجود');
   const ln=admRows.find(x=>x.id===id);months[id]=fromRow({...r,owner_name:ln?.owner_name},months[id]);saveMonthRaw(id)}
  await pullSheetData(id);return months[id]}
 $('admL').onclick=async e=>{const o=e.target.closest('[data-open]'),x=e.target.closest('[data-xls]');
@@ -1575,8 +1586,9 @@ $('admL').onclick=async e=>{const o=e.target.closest('[data-open]'),x=e.target.c
  const apv=e.target.closest('[data-approve]');if(apv)return admApprove(apv.dataset.approve,apv);
  const ap=e.target.closest('[data-addp]');if(ap)return allowAdd(ap.dataset.addp,'counter',ap.dataset.n);
  const id=o?.dataset.open||x?.dataset.xls;if(!id)return;const b=o||x;busy(b,true,'…');
- try{await admSheet(id);setMonth(id);if(x){await expRun();toast('اتصدّر '+lbl(id))}else{$('adm').classList.remove('on');toast('اتفتح '+lbl(id))}}
- catch(err){toast(err.net?'محتاج نت':err.message||'حصلت مشكلة')}finally{busy(b,false,o?'افتح':'صدّر اكسيل')}};
+ const was=cur;
+ try{await admSheet(id);setMonth(id);if(x){const L=lbl(id);try{await expRun();toast('اتصدّر '+L)}finally{if(was!==id)setMonth(months[was]?was:latest())}}else{$('adm').classList.remove('on');toast('اتفتح '+lbl(id))}}
+ catch(err){dropViewed();toast(err.net?'محتاج نت':err.message||'حصلت مشكلة')}finally{busy(b,false,o?'افتح':'صدّر اكسيل')}};
 $('admL').onchange=e=>{if(e.target.id==='admM'){admMonth=e.target.value;admRender()}else if(e.target.dataset.re)allowRole(e.target.dataset.re,e.target.value)};
 $('admL').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='auE'||e.target.id==='auN')){e.preventDefault();$('auGo').click()}});
 $('admC').onclick=e=>{const b=e.target.closest('[data-t]');if(b){admTab=b.dataset.t;admRender()}};
@@ -1615,7 +1627,7 @@ function bkInfo(){let at='';try{at=ls?.getItem('jard:bk')||''}catch(e){}const d=
 
 /* boot */
 try{for(let i=0;i<(ls?.length||0);i++){const k=ls.key(i);if(k.startsWith('jard:m:')){const m=JSON.parse(ls.getItem(k));if(m?.items){m.items.forEach(x=>{if(x.n==='مميار مجهز')x.n='ممبار مجهز'});months[m.id]=m}}}}catch(e){}
-{let c0=null;try{c0=ls?.getItem('jard:cur')}catch(e){}cur=c0&&months[c0]&&!months[c0].closed?c0:latest()}head();filters();monthSel();bkInfo();catInfo();catRemoteUI();ownApply();
+{let c0=null;try{c0=ls?.getItem('jard:cur')}catch(e){}cur=c0&&months[c0]&&!months[c0].closed?c0:latest()}dropViewed();head();filters();monthSel();bkInfo();catInfo();catRemoteUI();ownApply();
 if(!ls)setSync('bad','التخزين مش متاح هنا — صدّر اكسيل قبل ما تقفل الصفحة');
 else{try{navigator.storage?.persist?.()}catch(e){}
  if(!CLOUD)setSync('ok','محفوظ على الموبايل ده — شغال من غير نت');
