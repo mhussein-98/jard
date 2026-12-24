@@ -1174,7 +1174,7 @@ function phPut(id,a){try{ls?.setItem('jard:ph:'+id,JSON.stringify(a));PHC=null;r
 let PHC=null;/* photo count per item key, for the cards */
 function phCounts(){if(PHC&&PHC.id===cur)return PHC.m;const m=new Map();for(const p of phLive(cur))if(p.k)m.set(p.k,(m.get(p.k)||0)+1);PHC={id:cur,m};return m}
 const phPath=(sid,id)=>sid+'/'+id+'.jpg';
-const canPhIt=(m,it)=>canWrite(m)&&(!it||!grpLimited(m)||myGroups(m.id).has(it.g));
+const canPhIt=(m,it)=>canWrite(m)&&(!it||!grpLimited(m)||myGroups(m.id).has(unitOf(it)));
 const phItem=(m,k)=>k?m.items.find(i=>key(i)===k):null;
 /* the row on the server: mine goes up whole (upsert); someone else's only changes caption / deleted */
 function qPhoto(sid,p){if(!onSrv(sid)||!p.up)return;const me=ME();
