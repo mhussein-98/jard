@@ -940,6 +940,12 @@ begin
     create table jard_copy.sheet_items as select * from public.sheet_items;
     create table jard_copy.assign as select * from public.assign;
     create table jard_copy.history as select * from public.history;
+    alter table jard_copy.sheets enable row level security;
+    alter table jard_copy.entries enable row level security;
+    alter table jard_copy.notes enable row level security;
+    alter table jard_copy.sheet_items enable row level security;
+    alter table jard_copy.assign enable row level security;
+    alter table jard_copy.history enable row level security;
   end if;
   for s in select * from public.sheets s0 where s0.grp and s0.closed_at is not null and s0.approved_at is null
       and not exists (select 1 from public.unit_done d where d.sheet_id = s0.id) loop
