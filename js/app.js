@@ -196,8 +196,46 @@ function chipFade(el){if(!el)return;const max=el.scrollWidth-el.clientWidth;cons
  const start=x>2,end=max>2&&x<max-2;/* start = the side the row begins on (right in Arabic) */
  el.classList.toggle('fadeL',rtl?end:start);el.classList.toggle('fadeR',rtl?start:end)}
 function render(){renderList();tabsRefresh()}
+/* ===== computer screens (wide): the items as a table with the entry panel beside it, and tables in the reports.
+   Phones and tablets keep the cards. Same data and same saving, only drawn differently. Below 1000px nothing here runs ===== */
+const WIDE=matchMedia('(min-width:1000px)');
+/* sorting by a column: this screen only, never saved. The order is worked out when a column or a filter is picked, so a row doesn't jump away while its quantity is being typed */
+let srt=null,srtK='',srtO=new Map();
+const cTot=i=>hasC(i)?counts[key(i)].total:null,cDif=i=>hasC(i)?Math.round((counts[key(i)].total-i.b)*1e6)/1e6:null;
+const codeOf=i=>Array.isArray(i.ids)?(i.ids.length?i.ids[0]+(i.ids.length>1?' +'+(i.ids.length-1):''):'—'):String(i.c).startsWith('x-')?'—':String(i.c);
+const SRT={n:i=>i.n,c:codeOf,g:i=>i.g||'',u:i=>i.u||'',b:i=>+i.b||0,q:cTot,d:cDif,s:i=>['none','short','over','zero','ok','done'].indexOf(status(i))};
+function srtView(l){if(!srt||!WIDE.matches)return l;const f=SRT[srt.k];const k=[cur,srt.k,srt.d,fS,fG,fA,fWh,fQ,MINE].join('|');
+ if(k!==srtK){srtK=k;const v=l.map((i,n)=>[i,f(i),n]);
+  v.sort((a,b)=>a[1]==null||b[1]==null?(a[1]==null)-(b[1]==null)||a[2]-b[2]:(typeof a[1]==='string'?a[1].localeCompare(b[1],'ar',{numeric:true}):a[1]-b[1])*srt.d||a[2]-b[2]);
+  srtO=new Map(v.map((x,n)=>[key(x[0]),n]))}
+ return l.map((i,n)=>[i,srtO.get(key(i))??1e6+n]).sort((a,b)=>a[1]-b[1]).map(x=>x[0])}
+const tCols=()=>isBr()?[['n','الصنف'],['c','الكود'],['g','القسم'],['u','الوحدة'],['q','الجرد الفعلي',1],['s','الحالة']]
+ :[['n','الصنف'],['c','الكود'],['g','المجموعة'],['b','الرصيد الدفتري',1],['q','الجرد الفعلي',1],['d','الفرق',1],['s','الحالة']];
+function tRow(it,ix,pn,cols){const s=status(it),has=hasC(it),nt=notes[key(it)],d=cDif(it),c=counts[key(it)];
+ const T={n:()=>'<td class="c-n"><b>'+esc(it.n)+'</b>'+(pn?'<span class="phb" aria-label="'+pn+' صورة">'+CAM+pn+'</span>':'')+'<small class="tm">'+esc(codeOf(it))+' · '+esc(it.g||'')+'</small>'+(it.gone?'<small class="tn">مش موجود في آخر رصيد اترفع — رصيده اتحسب صفر</small>':'')+(nt?'<small class="tn" title="'+esc(nt)+'">ملاحظة: '+esc(nt)+'</small>':'')+'</td>',
+  c:()=>'<td class="c-c"><bdi dir="ltr"'+(Array.isArray(it.ids)&&it.ids.length>1?' title="'+esc(it.ids.join('، '))+'"':'')+'>'+esc(codeOf(it))+'</bdi></td>',g:()=>'<td class="c-g">'+esc(it.g||'—')+'</td>',u:()=>'<td class="c-u">'+esc(it.u||'—')+'</td>',
+  b:()=>'<td class="c-v"><span class="num">'+fmt(it.b)+'</span></td>',q:()=>'<td class="c-v c-q"><span class="num">'+(has?(isZero(it)?'0':fmt(c.total)):'—')+'</span></td>',
+  d:()=>'<td class="c-v c-d '+s+'"><span class="num">'+(d==null?'—':(d>0?'+':'')+fmt(d))+'</span></td>',s:()=>'<td class="c-s"><span class="tag t-'+s+'">'+SL[s]+'</span></td>'};
+ return '<tr data-i="'+ix+'" data-k="'+esc(key(it))+'" tabindex="'+(ix?-1:0)+'"'+(key(it)===openKey?' class="on" aria-selected="true"':'')+'>'+cols.map(x=>T[x[0]]()).join('')+'</tr>'}
+function tHtml(PHN){const cols=tCols();return '<table class="gt'+(isBr()?' gbr':'')+'"><thead><tr>'+cols.map(([k,t,n])=>{const on=srt?.k===k;return '<th scope="col" class="c-'+(n?'v':k)+'"'+(on?' aria-sort="'+(srt.d>0?'ascending':'descending')+'"':'')+'><button type="button" data-sort="'+k+'" title="رتّب بـ'+t+'">'+t+'<i aria-hidden="true"></i></button></th>'}).join('')+'</tr></thead><tbody>'+view.map((it,ix)=>tRow(it,ix,PHN.get(key(it))||0,cols)).join('')+'</tbody></table>'}
+/* the open item: its row is marked and the page makes room for the panel */
+let tIx=0;
+function tMark(){const on=WIDE.matches&&!!openKey;document.body.classList.toggle('pnl',on);$('sheet').setAttribute('aria-modal',on?'false':'true');if(!WIDE.matches)return;
+ $('list').querySelectorAll('tr[data-i]').forEach(r=>{const x=r.dataset.k===openKey;r.classList.toggle('on',x);if(x){r.setAttribute('aria-selected','true');tIx=+r.dataset.i;r.scrollIntoView({block:'nearest'})}else r.removeAttribute('aria-selected')})}
+/* the table stays live beside the panel: a number typed but not added yet must not get lost by opening another row */
+function tHold(){if(!WIDE.matches||!openKey||!$('ex').value.trim())return false;toast('فيه كمية مكتوبة ولسه متضافتش — دوس "إضافة" أو امسحها الأول',3000);$('ex').focus();return true}
+function tStep(dir){if(!view.length||tHold())return;let i=view.findIndex(x=>key(x)===openKey);i=i<0?tIx+(dir>0?0:-1):i+dir;if(i>=0&&i<view.length)openSheet(view[i])}
+function tSort(k){srtK='';if(srt?.k!==k)srt={k,d:1};else if(srt.d>0)srt.d=-1;else srt=null;renderList();$('list').querySelector('[data-sort="'+k+'"]')?.focus()}
+function tKeys(e){const r=e.target.closest('tr[data-i]');if(!r)return;const go=x=>{if(x?.matches?.('tr')){e.preventDefault();r.tabIndex=-1;x.tabIndex=0;x.focus()}};
+ if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!tHold())openSheet(view[+r.dataset.i])}
+ else if(e.key==='ArrowDown')go(r.nextElementSibling);else if(e.key==='ArrowUp')go(r.previousElementSibling);
+ else if(e.key==='Home')go(r.parentNode.firstElementChild);else if(e.key==='End')go(r.parentNode.lastElementChild)}
+/* the sticky bars sit under each other: their heights change with the filters */
+function barsFit(){const h=document.querySelector('header'),f=document.querySelector('.flt'),r=document.documentElement.style;r.setProperty('--hh',h.offsetHeight+'px');r.setProperty('--fh',f.offsetHeight+'px')}
+if(window.ResizeObserver){const o=new ResizeObserver(barsFit);o.observe(document.querySelector('header'));o.observe(document.querySelector('.flt'))}barsFit();
+WIDE.addEventListener('change',()=>{render();tMark()});
 function renderList(){
- const all=vItems();mineBar();
+ const all=vItems();mineBar();$('rcnt').textContent='';
  const tot={done:0,ok:0,short:0,over:0,zero:0,cnt:0};all.forEach(i=>{const s=status(i);if(s!=='none'){tot.cnt++;if(s!=='done')tot[s]++}});
  $('pDone').textContent=tot.cnt;$('pAll').textContent=all.length;$('pPct').textContent=all.length?Math.floor(tot.cnt/all.length*100)+'%':'';
  tot.done=tot.cnt;
@@ -209,8 +247,11 @@ function renderList(){
  $('dgn').hidden=!free;if(free)$('dgnT').textContent=free+' '+UW(mm).one+' '+UW(mm).free+' — '+UW(mm).cl+' على الموظفين';
  const base=fQ.trim()?search(pool,fQ):pool;
  stChips(base);
- view=base.filter(i=>stOk(i,fS));
+ view=srtView(base.filter(i=>stOk(i,fS)));
  const PHN=phCounts();
+ $('rcnt').innerHTML='ظاهر <b class="num">'+view.length+'</b> من <span class="num">'+all.length+'</span>';
+ if(WIDE.matches&&view.length){const fk=document.activeElement?.closest?.('#list tr[data-i]')?.dataset.k;$('list').innerHTML=tHtml(PHN);
+  if(fk){const r=[...$('list').querySelectorAll('tr[data-i]')].find(x=>x.dataset.k===fk);r?.focus({preventScroll:true})}if(openKey)sheetFill();return}
  $('list').innerHTML=view.length?view.map((it,ix)=>{const s=status(it);const c=counts[key(it)];const d=c&&c.entries?.length?c.total-it.b:null;
   const dc=d==null?'':Math.abs(d)<EPS?'zero':d<0?'neg':'pos';
   const nt=notes[key(it)];const has=c&&c.entries?.length;const pn=PHN.get(key(it))||0;const pb=pn?`<span class="phb" aria-label="${pn} صورة"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>${pn}</span>`:'';
@@ -222,11 +263,11 @@ function renderList(){
 }
 /* ===== tabs: الجرد / المراجعة / التقارير / المزيد. Same data, just different views of it ===== */
 let TAB='inv';try{TAB=sessionStorage.getItem('jard:tab')||'inv'}catch(e){}
-function setTab(t){if(!['inv','rep','more'].includes(t))t='inv';const ch=t!==TAB;TAB=t;
+function setTab(t){if(!['inv','rep','more'].includes(t))t='inv';const ch=t!==TAB;TAB=t;if(t!=='inv'&&openKey)closeSheet();
  document.body.dataset.tab=t;document.body.classList.toggle('offinv',t!=='inv');
  document.querySelectorAll('#tabs [data-tab]').forEach(b=>{if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  try{sessionStorage.setItem('jard:tab',t)}catch(e){}tabsRefresh();if(ch)window.scrollTo({top:0})}
-$('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)};
+$('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b&&!tHold())setTab(b.dataset.tab)};
 const hasC=it=>!!counts[key(it)]?.entries?.length;
 const isZero=it=>hasC(it)&&Math.abs(counts[key(it)].total)<EPS;
 /* review groups, worked out from the live counts every time */
@@ -267,17 +308,27 @@ function repRender(){if(document.activeElement?.closest?.('#repB [data-rsp]'))re
  const ld=last?new Date(last):null;
  const st=m.approved?'<span class="tag t-appr">اتعمد ✓</span>':m.closed?'<span class="tag t-lock">مقفول</span>':'<span class="tag t-over">شغال</span>';
  const k=(v,t,c)=>`<div class="kp${c?' '+c:''}"><b class="num">${v}</b><span>${t}</span></div>`;
- let wh='';if(!isBr()){const c={short:0,over:0,ok:0};all.forEach(i=>{const s=status(i);if(s in c)c[s]++});wh=k(c.short,'عجز','neg')+k(c.over,'زيادة','pos')+k(c.ok,'مطابق')}
+ let wh='';if(!isBr()){const c={short:0,over:0,ok:0};all.forEach(i=>{const s=status(i);if(s in c)c[s]++});wh=k(c.short,'عجز','neg')+k(c.over,'زيادة','pos')+k(c.ok,'مطابق','eq')}
  const gOf=m.as?(i=>i.w):(i=>i.g);const gs=[...new Set(all.map(gOf))];
  $('repB').innerHTML=`<h2 class="vh">التقارير<small>${esc(lbl(cur))}</small></h2>
   <div class="rpc"><div class="rph">${st}<span>${esc(IND(m)?(m.by||m.ownerName||''):'رفعه '+(m.by||m.ownerName||'—'))}${ld&&!isNaN(ld)?' · آخر إدخال '+(ymd(ld)===ymd(new Date())?'النهارده ':ymd(ld)+' ')+ld.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):''}</span></div>
    <div class="rpp"><b class="num">${p}%</b><span>نسبة الإنجاز</span></div><div class="bar big"><i style="width:${p}%"></i></div></div>
   <div class="kps">${k(n,'إجمالي الأصناف')+k(done,'اتجردت','ok')+k(n-done,'فاضل')+k(zero,isBr()?'رصيد صفر':'بصفر')+wh}</div>`+respHtml(m);
+ if(WIDE.matches){$('repG').innerHTML=repTbl(m,all,gs,gOf);return}
  $('repG').innerHTML=`<h4 class="vh4">${m.as?'حسب الموقع':'حسب القسم'}</h4><div class="gps">${gs.map(g=>{const l=all.filter(i=>gOf(i)===g),d=l.filter(hasC).length,q=l.length?Math.round(d/l.length*100):0;
    const who=m.grp&&isMgr(m)?(asgOf(cur).get(g)||[]):null;
    return `<div class="gp"><div class="gph"><b>${esc(g||'بدون قسم')}</b><span class="num">${d} / ${l.length}</span></div><div class="bar"><i style="width:${q}%"></i></div>${who?`<small class="gpw">${who.length?esc(who.map(x=>nmOf(x.u)).join('، ')):UW(m).free.replace('لسه ','')+' — '+UW(m).cl}</small>`:''}</div>`}).join('')}</div>`+
   (m.grp&&isMgr(m)?(()=>{const P=perPerson(cur);return `<h4 class="vh4">حسب الموظف</h4><div class="gps">${P.size?[...P].map(([u,o])=>{const q=o.n?Math.round(o.d/o.n*100):0;
    return `<div class="gp"><div class="gph"><b>${esc(nmOf(u))}</b><span class="num">${o.d} / ${o.n}</span></div><div class="bar"><i style="width:${q}%"></i></div><small class="gpw">${esc(o.gs.join('، '))}</small></div>`}).join(''):'<div class="gp"><small class="gpw">لسه محدش اتوزعله حاجة — وزّع من "المزيد"</small></div>'}</div>`})():'')}
+/* wide screens: the same progress figures as a table (one row per location / section), and per employee when it's handed out */
+function repTbl(m,all,gs,gOf){const br=isBr(),mg=m.grp&&isMgr(m),A=mg?asgOf(cur):null;const nm=(v,c)=>'<td class="c-v'+(c&&v?' '+c:'')+'"><span class="num">'+v+'</span></td>';
+ const pc=(d,n)=>{const q=n?Math.round(d/n*100):0;return '<td class="c-p"><span class="pcb"><span class="bar"><i style="width:'+q+'%"></i></span><b class="num">'+q+'%</b></span></td>'};
+ const th=(L)=>'<thead><tr>'+L.map(([t,c])=>'<th scope="col" class="'+(c||'c-v')+'">'+t+'</th>').join('')+'</tr></thead>';
+ const rows=gs.map(g=>{const l=all.filter(i=>gOf(i)===g),d=l.filter(hasC).length;const who=A?A.get(g)||[]:null;
+  return '<tr><td class="c-n"><b>'+esc(g||'بدون قسم')+'</b></td>'+nm(l.length)+nm(d)+nm(l.length-d)+pc(d,l.length)+(br?'':nm(l.filter(i=>status(i)==='short').length,'short')+nm(l.filter(i=>status(i)==='over').length,'over'))+(who?'<td class="c-w">'+(who.length?esc(who.map(x=>nmOf(x.u)).join('، ')):'<span class="fr0">'+UW(m).free.replace('لسه ','')+' — '+UW(m).cl+'</span>')+'</td>':'')+'</tr>'}).join('');
+ let h='<section><h4 class="vh4">'+(m.as?'حسب الموقع':'حسب القسم')+'</h4><table class="gt rt">'+th([[m.as?'الموقع':'القسم','c-n'],['الأصناف'],['اتجرد'],['فاضل'],['نسبة الإنجاز','c-p'],...(br?[]:[['عجز'],['زيادة']]),...(A?[['الموظف','c-w']]:[])])+'<tbody>'+rows+'</tbody></table></section>';
+ if(mg){const P=[...perPerson(cur)];h+='<section><h4 class="vh4">حسب الموظف</h4>'+(P.length?'<table class="gt rt">'+th([['الموظف','c-n'],['الأصناف'],['اتجرد'],['فاضل'],['نسبة الإنجاز','c-p'],['عليه','c-w']])+'<tbody>'+P.map(([u,o])=>'<tr><td class="c-n"><b>'+esc(nmOf(u))+'</b></td>'+nm(o.n)+nm(o.d)+nm(o.n-o.d)+pc(o.d,o.n)+'<td class="c-w">'+esc(o.gs.join('، '))+'</td></tr>').join('')+'</tbody></table>':'<div class="gps"><div class="gp"><small class="gpw">لسه محدش اتوزعله حاجة — وزّع من "المزيد"</small></div></div>')+'</section>'}
+ return h}
 function saveUI(){try{ls?.setItem('jard:ui',JSON.stringify({g:fG,s:fS,a:fA}))}catch(e){}}
 $('ar').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;fA=b.dataset.a;fG='';saveUI();filters();render()};
 
@@ -285,8 +336,9 @@ $('ar').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;fA=b.datas
 function findItem(k){return items().find(i=>key(i)===k)}
 function openSheet(it){openKey=key(it);$('sq').value='';srRender();sheetFill();$('sheet').style.transform='';$('ov').classList.add('open');$('ex').value='';pv();vvFit();
  /* focus right away, inside the tap: the keyboard opens while the sheet slides in (and iOS only opens it this way) */
- if(!document.body.classList.contains('ro'))$('ex').focus({preventScroll:true});$('sheet').scrollTop=0;setTimeout(()=>{$('sheet').scrollTop=0;vvFit()},300)}
-function closeSheet(){openKey=null;$('ex').blur();$('sq').blur();$('sheet').style.transform='';$('ov').classList.remove('open')}
+ if(!document.body.classList.contains('ro'))$('ex').focus({preventScroll:true});tMark();$('sheet').scrollTop=0;setTimeout(()=>{$('sheet').scrollTop=0;vvFit()},300)}
+function closeSheet(){const k=openKey;openKey=null;$('ex').blur();$('sq').blur();$('sheet').style.transform='';$('ov').classList.remove('open');
+ if(k&&WIDE.matches){tMark();const r=$('list').querySelector('tr[data-i="'+tIx+'"]');if(r?.dataset.k===k)r.focus({preventScroll:true})}}
 function sheetFill(){
  const it=findItem(openKey);if(!it)return closeSheet();
  const c=counts[openKey];const has=c&&c.entries?.length;
@@ -317,7 +369,7 @@ function srRender(){
  box.innerHTML=srList.length?srList.map((it,i)=>{const s=status(it);return `<button data-r="${i}" class="${key(it)===openKey?'cur':''}"><span><b>${esc(it.n)}</b><small>${esc(codeTxt(it))} · ${esc(it.u)} · ${esc(it.g)}</small></span><span class="tag t-${s}">${SL[s]}</span></button>`}).join(''):'<div class="no">مفيش صنف بالاسم ده</div>';
  box.innerHTML+=`<button class="addit" data-add="sheet">+ ضيف "${esc(q.trim())}" كصنف جديد</button>`;
 }
-function jump(it){openKey=key(it);$('sq').value='';srRender();$('ex').value='';sheetFill();pv();$('ex').focus()}
+function jump(it){openKey=key(it);$('sq').value='';srRender();$('ex').value='';sheetFill();pv();$('ex').focus();tMark()}
 function pv(){const v=$('ex').value;const r=calc(v);const e=$('pv');
  if(!v.trim()){e.className='prev';e.textContent='';return}
  if(r==null||isNaN(r)){e.className='prev bad';e.textContent='العملية مش مكتملة';return}
@@ -350,7 +402,7 @@ function saveResp(k,l,txt){if(!canWrite())return toast(roMsg());txt=String(txt||
  if(txt)notes[k]=txt;else delete notes[k];try{ls?.setItem('jard:n:'+cur,JSON.stringify(notes))}catch(e){toast('التخزين على الجهاز مش متاح')}
  qNote(cur,k,txt);logH({k:'resp',x:l,v:txt});toast(txt?'اتحفظ: '+l:'اتمسح: '+l)}
 function respHtml(m){const L=respList(m,true);if(!L.length)return '';const ro=!canWrite(m);const wh=!IND(m);
- return `<h4 class="vh4">${wh?'مسئول كل مجموعة':'المسئولين اللي اتجرد معاهم'}</h4><div class="rsp">${L.map(x=>`<label class="rspr"><span>${esc(x.l)}</span><input class="srch" data-rsp="${esc(x.k)}" data-l="${esc(wh?'مسئول '+x.l:x.l)}" value="${esc(notes[x.k]||'')}" placeholder="الاسم" autocomplete="off" enterkeyhint="done"${ro?' disabled':''}></label>`).join('')}</div>`}
+ return `<div class="rspb"><h4 class="vh4">${wh?'مسئول كل مجموعة':'المسئولين اللي اتجرد معاهم'}</h4><div class="rsp">${L.map(x=>`<label class="rspr"><span>${esc(x.l)}</span><input class="srch" data-rsp="${esc(x.k)}" data-l="${esc(wh?'مسئول '+x.l:x.l)}" value="${esc(notes[x.k]||'')}" placeholder="الاسم" autocomplete="off" enterkeyhint="done"${ro?' disabled':''}></label>`).join('')}</div></div>`}
 $('repB').addEventListener('change',e=>{const i=e.target.closest('[data-rsp]');if(i)saveResp(i.dataset.rsp,i.dataset.l,i.value)});
 $('repB').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('[data-rsp]'))e.target.blur()});
 function subscribe(){
@@ -775,7 +827,8 @@ $('grp').onchange=e=>{fG=e.target.value;saveUI();render();window.scrollTo({top:0
 ['st','ar'].forEach(id=>{$(id).addEventListener('scroll',()=>chipFade($(id)),{passive:true})});addEventListener('resize',()=>{chipFade($('st'));chipFade($('ar'))});
 $('st').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;fS=b.dataset.s;saveUI();render()};
 $('q').oninput=e=>{fQ=e.target.value;render()};
-$('list').onclick=e=>{const b=e.target.closest('[data-i]');if(b)openSheet(view[+b.dataset.i])};
+$('list').onclick=e=>{const o=e.target.closest('[data-sort]');if(o)return tSort(o.dataset.sort);const b=e.target.closest('[data-i]');if(b&&!tHold())openSheet(view[+b.dataset.i])};
+$('list').addEventListener('keydown',tKeys);
 $('scrim').onclick=closeSheet;$('shX').onclick=closeSheet;
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(hOpen)closeHist();else if(openKey)closeSheet()});
 $('ops').onmousedown=e=>e.preventDefault();
@@ -791,7 +844,7 @@ $('log').onclick=e=>{const x=e.target.closest('[data-ex]');if(x&&!e.target.close
  const b=e.target.closest('[data-del]');if(!b)return;logOpen.clear();const it=findItem(openKey);const ent=[...counts[openKey].entries];const [rm]=ent.splice(+b.dataset.del,1);writeCount(it,ent,{k:'del',v:rm.v,x:rm.e})};
 $('addB').addEventListener('pointerdown',e=>e.preventDefault());
 $('addB').addEventListener('click',addQty);
-$('ex').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addQty()}});
+$('ex').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addQty()}else if(WIDE.matches&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();tStep(e.key==='ArrowDown'?1:-1)}});
 $('clr').onclick=async()=>{const k=openKey;const it=findItem(k);const c=counts[k];
  if(!c?.entries?.length)return toast('مفيش جرد مسجّل على الصنف ده');
  const tot=fmt(c.total),n=c.entries.length;
@@ -1085,10 +1138,10 @@ function tourSteps(){const br=isBr(),s=[];
   s.push({t:'header .pg',h:'وصلت لفين',p:'الشريط ده بيقولك جرّدت كام صنف من كام، وبيتملى وانت شغال.'});
   s.push({t:'.flt .fr',h:'دوّر بسرعة',p:'اكتب اسم الصنف أو الكود، أو اختار القسم عشان تشوف أصنافه بس.'});
   s.push({t:'#st',h:'فلتر',p:br?'اعرض اللي لسه متجردش، أو اللي اتجرد، أو رصيد صفر، أو اللي محتاج مراجعة أو عليه ملاحظات. الصف بيتحرك بالعرض.':'اعرض اللي لسه متجردش، أو العجز والزيادة والمطابق، أو اللي محتاج مراجعة أو عليه ملاحظات. الصف بيتحرك بالعرض.'});
-  s.push({t:'main .it',h:'سجّل الكمية',p:'دوس على أي صنف وهتفتحلك خانة الكمية. تقدر تكتب حساب زي 12+5، أو تدوس أزرار الكرتونة والكيس، وكل إدخال بيتجمع على اللي قبله.'});
+  s.push({t:WIDE.matches?'main tr[data-i]':'main .it',h:'سجّل الكمية',p:'دوس على أي صنف وهتفتحلك خانة الكمية. تقدر تكتب حساب زي 12+5، أو تدوس أزرار الكرتونة والكيس، وكل إدخال بيتجمع على اللي قبله.'});
  }else s.push({t:'main .newbr',h:'ابدأ جرد',p:'دوس هنا واختار نوع الجرد (فرع أو عدة)، وبعدين الفرع وشهر الجرد، وهتتفتحلك قايمة الأصناف كلها.'});
  if(CLOUD)s.push({t:'header .sub',h:'المزامنة',p:'النقطة الخضرا يعني كله مترفع. لو النت فصل كمّل عادي: الجرد بيتحفظ على الموبايل ويترفع لوحده أول ما النت يرجع.'});
-  s.push({t:'#tabs',h:'الأقسام',p:'تحت فيه 3 أقسام: الجرد للتسجيل، التقارير فيها التصدير والـ PDF وقفل الجرد، والمزيد فيه السجل وقائمة الجرود'+(CLOUD&&!isAdmin()?'.':' والنسخة الاحتياطية.')});
+  s.push({t:'#tabs',h:'الأقسام',p:(WIDE.matches?'على اليمين':'تحت')+' فيه 3 أقسام: الجرد للتسجيل، التقارير فيها التصدير والـ PDF وقفل الجرد، والمزيد فيه السجل وقائمة الجرود'+(CLOUD&&!isAdmin()?'.':' والنسخة الاحتياطية.')});
  s.push({t:'#menuB',h:'الإعدادات',p:'حسابك وتسجيل الخروج وشكل الصفحة.'});
  return s.filter(x=>{const e=document.querySelector(x.t);return e&&e.getClientRects().length})}
 function tourShow(){const st=tourS[tourI];if(!st)return tourEnd();const e=document.querySelector(st.t);if(!e)return tourNext();

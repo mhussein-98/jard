@@ -52,6 +52,7 @@
  <div class="row fr"><input class="srch" id="q" type="search" placeholder="🔍 اسم أو كود" enterkeyhint="search"><select class="sel" id="grp" aria-label="المجموعة"></select></div>
  <div class="chips" id="ar" role="group" aria-label="المكان" hidden></div>
  <div class="chips" id="st"></div>
+ <span class="rcnt" id="rcnt" role="status"></span>
 </div>
 
 <main id="list"><div class="empty">جارٍ التحميل…</div></main>
@@ -65,6 +66,7 @@
 </section>
 <section class="view" id="vMore" aria-label="المزيد">
  <h2 class="vh">المزيد</h2>
+ <h4 class="dsk g1">الجرد والإدارة</h4><h4 class="dsk g2"><span class="bkonly">النسخة الاحتياطية و</span>المساعدة</h4>
  <button class="tile admonly" id="admB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><span style="flex:1">لوحة الأدمن<small style="display:block;margin-top:2px">حالة كل فرع، تصدير أي جرد، والموافقة على الحسابات</small></span></button>
  <button class="tile" id="clB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg></span><span style="flex:1">قائمة الجرود<small style="display:block;margin-top:2px" id="clS">كل جرودك: افتح أو صدّر اكسيل</small></span></button>
  <button class="tile" id="histB" style="flex-direction:row;align-items:center"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg></span><span style="flex:1">السجل<small style="display:block;margin-top:2px">كل حركة في الجرد: مين سجّل إيه وإمتى</small></span></button>
@@ -104,6 +106,7 @@
    <button data-k="(">(</button><button data-k=")">)</button><button data-k="/">÷</button><button data-k="*">×</button><button data-k="-" class="sub">−</button><button data-k="+">+</button>
   </div>
   <div class="prev" id="pv"></div>
+  <p class="kbh" aria-hidden="true"><kbd>Enter</kbd> إضافة <kbd>↓</kbd> <kbd>↑</kbd> الصنف اللي بعده أو قبله <kbd>Esc</kbd> قفل</p>
   <div class="lbl">الإدخالات</div>
   <p id="shO" hidden></p>
   <div class="log" id="log"></div>
