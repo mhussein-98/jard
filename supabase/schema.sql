@@ -24,6 +24,15 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 alter table public.profiles drop column if exists role;
+-- آخر مرة الحساب فتح التطبيق (بتتحدث كل 10 دقايق بالكتير)
+alter table public.profiles add column if not exists seen_at timestamptz;
+
+-- الحسابات اللي الأدمن رفضها (أو شالها): مبتظهرش في الطلبات، ومبتشوفش أي بيانات زي أي حد مش في القايمة المسموحة
+create table if not exists public.rejected (
+  email text primary key,
+  at timestamptz not null default now(),
+  by uuid default auth.uid()
+);
 
 create or replace function public.my_role() returns text
 language sql stable security definer set search_path = public as
@@ -64,6 +73,10 @@ $$ declare me text := (select email from public.profiles where id = auth.uid());
 begin
   if tg_op = 'DELETE' then
     if auth.uid() is not null and old.email = me then raise exception 'admin cannot remove own email'; end if;
+    if auth.uid() is not null and old.role = 'admin' then
+      perform 1 from public.allowed where role = 'admin' for update;
+      if not exists (select 1 from public.allowed where role = 'admin' and email <> old.email) then raise exception 'last admin'; end if;
+    end if;
     return old;
   end if;
   new.email := lower(trim(new.email));
@@ -71,17 +84,61 @@ begin
   if tg_op = 'UPDATE' and auth.uid() is not null and old.email = me and (new.role <> 'admin' or new.email <> old.email) then
     raise exception 'admin cannot change own role';
   end if;
+  if tg_op = 'UPDATE' and auth.uid() is not null and old.role = 'admin' and new.role <> 'admin' then
+    perform 1 from public.allowed where role = 'admin' for update;
+    if not exists (select 1 from public.allowed where role = 'admin' and email <> old.email) then raise exception 'last admin'; end if;
+  end if;
   return new;
 end $$;
 drop trigger if exists allowed_guard on public.allowed;
 create trigger allowed_guard before insert or update or delete on public.allowed
   for each row execute function public.guard_allowed();
 
--- مين انا: بيرجّع الدور (null = مش مسموحله)
+-- اللي بيتشال من القايمة وكان دخل قبل كده بيروح للمرفوضين (عشان ميرجعش يظهر كطلب جديد)، واللي بيتقبل بيخرج منهم.
+-- جرده واسمه في السجل بيفضلوا زي ما هم
+create or replace function public.allowed_moved() returns trigger
+language plpgsql security definer set search_path = public as
+$$ begin
+  if tg_op = 'DELETE' then
+    if exists (select 1 from public.profiles where lower(email) = old.email) then
+      insert into public.rejected (email) values (old.email) on conflict (email) do update set at = now(), by = auth.uid();
+      update public.sheets s set updated_at = now() where s.grp and s.approved_at is null and exists (
+        select 1 from public.assign a join public.profiles p on p.id = a.user_id where a.sheet_id = s.id and a.active and lower(p.email) = old.email);
+    end if;
+  else delete from public.rejected where email = new.email; end if;
+  return null;
+end $$;
+drop trigger if exists allowed_moved on public.allowed;
+create trigger allowed_moved after insert or delete on public.allowed for each row execute function public.allowed_moved();
+
+create or replace function public.guard_rejected() returns trigger
+language plpgsql security definer set search_path = public as
+$$ begin
+  new.email := lower(trim(new.email));
+  if exists (select 1 from public.allowed where email = new.email) then raise exception 'email is allowed'; end if;
+  new.at := now(); new.by := auth.uid(); return new;
+end $$;
+drop trigger if exists rejected_guard on public.rejected;
+create trigger rejected_guard before insert or update on public.rejected for each row execute function public.guard_rejected();
+
+-- مين انا: بيرجّع الدور (null = مش مسموحله)، وبيسجّل آخر مرة فتح
 create or replace function public.whoami() returns json
-language sql stable security definer set search_path = public as
-$$ select json_build_object('id', p.id, 'email', p.email, 'name', p.name, 'role', a.role)
-   from public.profiles p left join public.allowed a on a.email = lower(p.email) where p.id = auth.uid() $$;
+language plpgsql volatile security definer set search_path = public as
+$$ begin
+  update public.profiles set seen_at = now() where id = auth.uid() and (seen_at is null or seen_at < now() - interval '10 minutes');
+  return (select json_build_object('id', p.id, 'email', p.email, 'name', p.name, 'role', a.role,
+      'rejected', a.role is null and exists (select 1 from public.rejected r where r.email = lower(p.email)))
+    from public.profiles p left join public.allowed a on a.email = lower(p.email) where p.id = auth.uid());
+end $$;
+
+-- آخر دخول لكل حساب (للأدمن بس)
+create or replace function public.last_seen() returns json
+language plpgsql stable security definer set search_path = public as
+$$ begin
+  if coalesce(public.my_role(), '') <> 'admin' then raise exception 'only admin'; end if;
+  return (select coalesce(json_object_agg(p.id, greatest(p.seen_at, u.last_sign_in_at, p.created_at)), '{}'::json)
+    from public.profiles p left join auth.users u on u.id = p.id);
+end $$;
 
 -- الناس اللي دخلوا ومسموحلهم (لاختيار المشاركين في جرد المخزن)
 create or replace function public.members() returns json
@@ -126,6 +183,19 @@ create table if not exists public.assign (
   primary key (sheet_id, g, user_id)
 );
 create index if not exists assign_sheet_upd on public.assign (sheet_id, updated_at);
+
+-- "خلّصت": صف لكل (جرد، موقع أو مجموعة، موظف). at فاضي = الأدمن فتحه تاني. forced = الأدمن قفله بنفسه.
+-- الموقع مقفول لما كل اللي متوزع عليهم يخلّصوا، أو لما الأدمن يقفله. والموقع اللي محدش عليه مفتوح لحد ما الأدمن يقفل الجرد كله.
+-- الكتابة بالدوال بس (finish_unit / open_unit / close_units). القفل مبيمنعش التسجيل.
+create table if not exists public.unit_done (
+  sheet_id text not null references public.sheets (id) on delete cascade,
+  g text not null,
+  user_id uuid not null references public.profiles (id),
+  at timestamptz,
+  forced boolean not null default false,
+  updated_at timestamptz not null default now(),
+  primary key (sheet_id, g, user_id)
+);
 
 -- الموظف ده متوزعله أي مجموعة في الجرد ده؟
 create or replace function public.has_asg(sid text) returns boolean
@@ -269,6 +339,40 @@ language plpgsql as $$ begin new.created_at := now(); return new; end $$;
 drop trigger if exists history_stamp on public.history;
 create trigger history_stamp before insert on public.history for each row execute function public.history_stamp();
 
+-- مواقع (أو مجموعات) الجرد المتوزع وكل واحد اتقفل امتى. d = أصناف الجرد (عشان تتحسب وقت الحفظ نفسه)
+create or replace function public.sheet_units(sid text, d jsonb) returns table (g text, closed_at timestamptz, forced boolean, free boolean)
+language sql stable security definer set search_path = public as
+$$ with gs as (
+    select coalesce(i->>'a', i->>'g') as g from jsonb_array_elements(coalesce(d->'items', '[]'::jsonb)) i
+    union select coalesce(si.item->>'a', si.item->>'g') from public.sheet_items si where si.sheet_id = sid),
+  who as (
+    select a.g, count(*) filter (where al.email is not null) as n,
+      count(*) filter (where al.email is not null and ud.at is null) as waiting, max(ud.at) as at
+    from public.assign a join public.profiles p on p.id = a.user_id
+      left join public.allowed al on al.email = lower(p.email)
+      left join public.unit_done ud on ud.sheet_id = a.sheet_id and ud.g = a.g and ud.user_id = a.user_id
+    where a.sheet_id = sid and a.active group by a.g),
+  f as (select ud.g, max(ud.at) as at from public.unit_done ud where ud.sheet_id = sid and ud.forced and ud.at is not null group by ud.g)
+  select gs.g, coalesce(f.at, case when who.waiting = 0 then who.at end), f.at is not null, coalesce(who.n, 0) = 0
+  from gs left join who on who.g = gs.g left join f on f.g = gs.g where gs.g is not null $$;
+
+-- أي تغيير في "خلّصت" أو التوزيع بيعيد حساب قفل الجرد (الحساب نفسه في guard_sheet)
+create or replace function public.units_changed() returns trigger
+language plpgsql security definer set search_path = public as
+$$ begin
+  update public.sheets set updated_at = now() where id = new.sheet_id and grp and approved_at is null
+    and (tg_table_name <> 'sheet_items' or closed_at is not null);
+  return null;
+end $$;
+drop trigger if exists unit_done_touch on public.unit_done;
+create trigger unit_done_touch before insert or update on public.unit_done for each row execute function public.touch();
+drop trigger if exists unit_done_changed on public.unit_done;
+create trigger unit_done_changed after insert or update on public.unit_done for each row execute function public.units_changed();
+drop trigger if exists assign_changed on public.assign;
+create trigger assign_changed after insert or update on public.assign for each row execute function public.units_changed();
+drop trigger if exists sheet_items_changed on public.sheet_items;
+create trigger sheet_items_changed after insert on public.sheet_items for each row execute function public.units_changed();
+
 -- صاحب جرد الفرع أو العدة مبيتغيرش، ونوع الجرد مبيتغيرش
 create or replace function public.guard_sheet() returns trigger
 language plpgsql security definer set search_path = public as
@@ -281,8 +385,10 @@ $$ begin
   if old.deleted and not new.deleted and coalesce(public.my_role(), '') <> 'admin' then new.deleted := true; end if;
   if new.deleted and not old.deleted then new.deleted_at := now(); end if;
   if not new.deleted then new.deleted_at := null; else new.deleted_at := coalesce(new.deleted_at, old.deleted_at, now()); end if;
-  -- القفل مبيتفكّش، ووقته من السيرفر
-  if old.closed_at is not null then new.closed_at := old.closed_at;
+  -- الجرد المتوزع: القفل بيتحسب من المواقع (أو المجموعات)، مش من التطبيق. غير كده القفل مبيتفكّش، ووقته من السيرفر
+  if old.grp and old.approved_at is null then
+    new.closed_at := (select case when count(*) > 0 and bool_and(u.closed_at is not null) then max(u.closed_at) end from public.sheet_units(old.id, new.data) u);
+  elsif old.closed_at is not null then new.closed_at := old.closed_at;
   elsif new.closed_at is not null then new.closed_at := now(); end if;
   -- الجرد المقفول صاحبه مايقدرش يمسحه (الأدمن بس)
   if old.closed_at is not null and new.deleted and not old.deleted and coalesce(public.my_role(), '') <> 'admin' then
@@ -299,7 +405,7 @@ drop trigger if exists sheets_guard on public.sheets;
 create trigger sheets_guard before update on public.sheets for each row execute function public.guard_sheet();
 create or replace function public.stamp_sheet() returns trigger
 language plpgsql as $$ begin
-  if new.closed_at is not null then new.closed_at := now(); end if;
+  if new.grp then new.closed_at := null; elsif new.closed_at is not null then new.closed_at := now(); end if;
   new.approved_at := null;
   if new.deleted then new.deleted_at := now(); else new.deleted_at := null; end if;
   return new;
@@ -347,6 +453,84 @@ $$ begin
   if not found then raise exception 'الجرد ده لازم يتقفل أو يتمسح الأول'; end if;
 end $$;
 
+-- الموظف خلّص موقعه (أو مجموعته): بيقفل اللي متوزع عليه هو بس
+create or replace function public.finish_unit(sid text, unit text) returns void
+language plpgsql security definer set search_path = public as
+$$ begin
+  if not public.can_write_sheet(sid) or not exists (select 1 from public.sheets where id = sid and grp) then raise exception 'not allowed'; end if;
+  if not exists (select 1 from public.assign a where a.sheet_id = sid and a.g = unit and a.user_id = auth.uid() and a.active) then
+    raise exception 'الموقع ده مش متوزع عليك'; end if;
+  insert into public.unit_done (sheet_id, g, user_id, at) values (sid, unit, auth.uid(), now())
+  on conflict (sheet_id, g, user_id) do update set at = now() where public.unit_done.at is null;
+end $$;
+
+-- الأدمن بيفتح موقع مقفول تاني (كل اللي عليه يرجعوا "لسه مخلصوش")
+create or replace function public.open_unit(sid text, unit text) returns void
+language plpgsql security definer set search_path = public as
+$$ begin
+  if coalesce(public.my_role(), '') <> 'admin' then raise exception 'only admin can reopen'; end if;
+  if not exists (select 1 from public.sheets where id = sid and grp and not deleted and approved_at is null) then raise exception 'الجرد ده اتعمد أو اتمسح'; end if;
+  update public.unit_done set at = null, forced = false where sheet_id = sid and g = unit and at is not null;
+end $$;
+
+-- الأدمن بيقفل الجرد كله: كل موقع لسه مفتوح بيتقفل باسمه
+create or replace function public.close_units(sid text) returns void
+language plpgsql security definer set search_path = public as
+$$ begin
+  if coalesce(public.my_role(), '') <> 'admin' then raise exception 'only admin can close it all'; end if;
+  if not exists (select 1 from public.sheets where id = sid and grp and not deleted and approved_at is null) then raise exception 'الجرد ده اتعمد أو اتمسح'; end if;
+  insert into public.unit_done (sheet_id, g, user_id, at, forced)
+  select sid, u.g, auth.uid(), now(), true from public.sheets s, public.sheet_units(s.id, s.data) u where s.id = sid and u.closed_at is null
+  on conflict (sheet_id, g, user_id) do update set at = now(), forced = true;
+end $$;
+
+-- أصناف الجرد (اللي في الشيت واللي اتضاف) ومعاها الموقع أو المجموعة، وهل اتجردت
+create or replace function public.sheet_keys(sid text) returns table (k text, g text, done boolean)
+language sql stable security definer set search_path = public as
+$$ with it as (
+    select i from public.sheets s, jsonb_array_elements(coalesce(s.data->'items', '[]'::jsonb)) i where s.id = sid
+    union all select si.item from public.sheet_items si where si.sheet_id = sid),
+  ks as (select (i->>'c') || '|' || coalesce(i->>'w', '') || coalesce('|' || nullif(i->>'k', ''), '') as k, min(coalesce(i->>'a', i->>'g')) as g from it group by 1),
+  dn as (select distinct e.k from public.entries e where e.sheet_id = sid and not e.deleted)
+  select ks.k, ks.g, dn.k is not null from ks left join dn on dn.k = ks.k $$;
+
+-- تفاصيل المواقع للوحة الأدمن: مين عليها، اتجرد كام من كام، واتقفلت امتى
+create or replace function public.units_of(sid text) returns json
+language plpgsql stable security definer set search_path = public as
+$$ begin
+  if not public.can_read_sheet(sid) then raise exception 'not allowed'; end if;
+  return (select coalesce(json_agg(json_build_object('g', u.g, 'n', coalesce(c.n, 0), 'done', coalesce(c.d, 0), 'closed', u.closed_at, 'forced', u.forced, 'free', u.free,
+      'who', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'at', ud.at) order by p.name)
+        from public.assign a join public.profiles p on p.id = a.user_id
+        left join public.unit_done ud on ud.sheet_id = sid and ud.g = a.g and ud.user_id = a.user_id
+        where a.sheet_id = sid and a.g = u.g and a.active), '[]'::json)) order by u.g), '[]'::json)
+    from public.sheets s cross join lateral public.sheet_units(s.id, s.data) u
+      left join (select q.g, count(*) as n, count(*) filter (where q.done) as d from public.sheet_keys(sid) q group by q.g) c on c.g = u.g
+    where s.id = sid);
+end $$;
+
+-- ملخص الجرد للوحة: عدد الأصناف، واللي لسه، والمواقع، واللي اتعدّل بعد القفل
+create or replace function public.sheet_sum(sid text) returns json
+language plpgsql stable security definer set search_path = public as
+$$ declare s public.sheets%rowtype; r json; ed boolean := false;
+begin
+  if not public.can_read_sheet(sid) then return null; end if;
+  select * into s from public.sheets where id = sid;
+  if s.grp then
+    select exists (
+      select 1 from public.sheet_units(sid, s.data) u join public.sheet_keys(sid) q on q.g = u.g
+        join public.entries e on e.sheet_id = sid and e.k = q.k where e.updated_at > u.closed_at
+      union all select 1 from public.sheet_units(sid, s.data) u join public.sheet_keys(sid) q on q.g = u.g
+        join public.notes n on n.sheet_id = sid and n.k = q.k where n.updated_at > u.closed_at) into ed;
+    select json_build_object('n', count(*), 'closed', count(*) filter (where u.closed_at is not null), 'free', count(*) filter (where u.free and u.closed_at is null))
+      into r from public.sheet_units(sid, s.data) u;
+  elsif s.closed_at is not null then
+    ed := exists (select 1 from public.entries e where e.sheet_id = sid and e.updated_at > s.closed_at)
+       or exists (select 1 from public.notes n where n.sheet_id = sid and n.updated_at > s.closed_at);
+  end if;
+  return (select json_build_object('all', count(*), 'left', count(*) filter (where not q.done), 'units', r, 'edited', ed) from public.sheet_keys(sid) q);
+end $$;
+
 -- ---------- لوحة الأدمن ----------
 create or replace view public.sheet_list with (security_invoker = on) as
 select s.id, s.kind, s.owner, p.name as owner_name, s.parts, s.deleted, s.n_items,
@@ -358,7 +542,8 @@ select s.id, s.kind, s.owner, p.name as owner_name, s.parts, s.deleted, s.n_item
           exists (select 1 from public.entries e where e.sheet_id = s.id and e.updated_at > s.closed_at)
           or exists (select 1 from public.notes n where n.sheet_id = s.id and n.updated_at > s.closed_at))) as edited_after_close,
        s.grp,
-       coalesce(s.data->>'as', '') = 'true' as assets
+       coalesce(s.data->>'as', '') = 'true' as assets,
+       public.sheet_sum(s.id) as sum
 from public.sheets s left join public.profiles p on p.id = s.owner;
 
 -- نشر نسخة جديدة من قايمة الأصناف (الأدمن بس، ولازم تكون أحدث من الموجودة)
@@ -416,6 +601,24 @@ create policy allowed_upd on public.allowed for update to authenticated
   using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
 drop policy if exists allowed_del on public.allowed;
 create policy allowed_del on public.allowed for delete to authenticated using (public.my_role() = 'admin');
+
+alter table public.rejected enable row level security;
+drop policy if exists rejected_all on public.rejected;
+create policy rejected_all on public.rejected for all to authenticated
+  using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+grant select, insert, delete on public.rejected to authenticated;
+revoke all on public.rejected from anon;
+revoke execute on function public.last_seen() from public, anon;
+grant execute on function public.last_seen() to authenticated;
+
+alter table public.unit_done enable row level security;
+drop policy if exists unit_done_sel on public.unit_done;
+create policy unit_done_sel on public.unit_done for select to authenticated using (public.can_read_sheet(sheet_id));
+revoke all on public.unit_done from anon, authenticated;
+grant select on public.unit_done to authenticated;
+revoke execute on function public.sheet_units(text, jsonb), public.sheet_keys(text) from public, anon, authenticated;
+revoke execute on function public.finish_unit(text, text), public.open_unit(text, text), public.close_units(text), public.units_of(text), public.sheet_sum(text) from public, anon;
+grant execute on function public.finish_unit(text, text), public.open_unit(text, text), public.close_units(text), public.units_of(text), public.sheet_sum(text) to authenticated;
 
 drop policy if exists sheets_sel on public.sheets;
 -- (بيشوف أعمدة الصف نفسه مش can_read_sheet: الـ upsert بيطبّق شرط القراءة على الصف الجديد قبل ما يتحفظ)
@@ -719,3 +922,42 @@ grant execute on function public.print_sheet(text) to anon, authenticated;
 --   insert into public.allowed (email, role) values ('you@example.com', 'admin') on conflict (email) do update set role = 'admin';
 -- وبعد كده الأدمن بيضيف ويشيل الإيميلات من التطبيق: الإعدادات ← لوحة الأدمن ← الحسابات.
 -- ============================================================
+
+-- ---------- مرة واحدة: القفل القديم كان على الجرد كله، بنحوّله لقفل المواقع ----------
+-- قبل أي تعديل بتتاخد نسخة في schema لوحدها (jard_copy) محدش يوصلها من التطبيق. ومفيش أي كمية بتتلمس.
+-- جرد أصول ديسمبر 2026: المقفول مواقع الموظف اللي قفل بس (من السجل). ولو مش مسجّل، أو مالوش مواقع، بيفضل مقفول زي ما هو.
+-- أي جرد متوزع تاني كان مقفول بيفضل مقفول كله.
+do $$ declare s record; w uuid; n int;
+begin
+  if not exists (select 1 from public.sheets s0 where s0.grp and s0.closed_at is not null and s0.approved_at is null
+      and not exists (select 1 from public.unit_done d where d.sheet_id = s0.id)) then return; end if;
+  create schema if not exists jard_copy;
+  revoke all on schema jard_copy from public;
+  if to_regclass('jard_copy.sheets') is null then
+    create table jard_copy.sheets as select * from public.sheets;
+    create table jard_copy.entries as select * from public.entries;
+    create table jard_copy.notes as select * from public.notes;
+    create table jard_copy.sheet_items as select * from public.sheet_items;
+    create table jard_copy.assign as select * from public.assign;
+    create table jard_copy.history as select * from public.history;
+  end if;
+  for s in select * from public.sheets s0 where s0.grp and s0.closed_at is not null and s0.approved_at is null
+      and not exists (select 1 from public.unit_done d where d.sheet_id = s0.id) loop
+    n := 0;
+    if s.data->>'as' = 'true' and left(coalesce(nullif(s.data->>'date', ''), s.id), 7) = '2026-12' then
+      select h.user_id into w from public.history h where h.ev->>'k' = 'close' and (h.sheet_id = s.id or h.ev->>'m' = s.id) order by h.created_at limit 1;
+      insert into public.unit_done (sheet_id, g, user_id, at)
+        select a.sheet_id, a.g, a.user_id, s.closed_at from public.assign a where a.sheet_id = s.id and a.user_id = w and a.active;
+      get diagnostics n = row_count;
+    end if;
+    if n = 0 then
+      insert into public.unit_done (sheet_id, g, user_id, at, forced) select s.id, u.g, s.owner, s.closed_at, true from public.sheet_units(s.id, s.data) u;
+    end if;
+  end loop;
+end $$;
+
+-- النتيجة: حالة كل موقع في جرد أصول ديسمبر
+select u.g as "الموقع", case when u.closed_at is null then 'مفتوح' else 'مقفول' end as "الحالة",
+  coalesce((select string_agg(p.name, '، ') from public.assign a join public.profiles p on p.id = a.user_id where a.sheet_id = s.id and a.g = u.g and a.active), 'مش متوزع') as "الموظف"
+from public.sheets s cross join lateral public.sheet_units(s.id, s.data) u
+where s.grp and not s.deleted and s.data->>'as' = 'true' and left(coalesce(nullif(s.data->>'date', ''), s.id), 7) = '2026-12' order by 2 desc, 1;

@@ -81,7 +81,7 @@ window.Cloud = (() => {
   // role comes from the allowed-emails list; null there = not allowed ('pending' here)
   async function loadProfile() {
     const w = await api('/rest/v1/rpc/whoami', { method: 'POST', body: {} });
-    prof = { id: ses.user.id, email: w?.email || ses.user.email, name: w?.name || '', role: w?.role || 'pending' };
+    prof = { id: ses.user.id, email: w?.email || ses.user.email, name: w?.name || '', role: w?.role || 'pending', rejected: !!w?.rejected };
     put('jard:prof', prof); return prof;
   }
   /* ---------- REST ---------- */

@@ -43,10 +43,14 @@ const docId=(m,it)=>(m+'__'+it.c.replace(/[^A-Za-z0-9_\-.]/g,'_')+'__'+hash(it.w
 /* warehouse count by groups (m.grp): an employee sees and counts only the groups given to him; the owner, supervisors and the admin see everything */
 let ASG={},ASGV=0;const itMemo={};
 const unitOf=i=>i.a||i.g;
-const UW=m=>m?.as?{one:'موقع',many:'المواقع',all:'كل المواقع',free:'لسه محدش عليه',cl:'مقفول',op:'مفتوح',dn:'خلص'}:{one:'مجموعة',many:'المجموعات',all:'كل المجموعات',free:'لسه محدش عليها',cl:'مقفولة',op:'مفتوحة',dn:'خلصت'};
+const UW=m=>m?.as?{one:'موقع',many:'المواقع',all:'كل المواقع',free:'لسه محدش عليه',cl:'مش متوزع',op:'مفتوح',lk:'مقفول'}:{one:'مجموعة',many:'المجموعات',all:'كل المجموعات',free:'لسه محدش عليها',cl:'مش متوزعة',op:'مفتوحة',lk:'مقفولة'};
 const asgRows=sid=>ASG[sid]||(ASG[sid]=(()=>{try{return JSON.parse(ls?.getItem('jard:a:'+sid)||'[]')}catch(e){return []}})());
 const asgSave=sid=>{ASGV++;try{ls?.setItem('jard:a:'+sid,JSON.stringify(asgRows(sid)))}catch(e){}};
 function asgOf(sid){const o=new Map();for(const x of asgRows(sid))if(x.a){if(!o.has(x.g))o.set(x.g,[]);o.get(x.g).push(x)}return o}
+/* "finished" marks, one per (location or group, person). A unit is closed when everyone on it finished, or when the admin closed it */
+const DN={};const dnRows=sid=>DN[sid]||(DN[sid]=(()=>{try{return JSON.parse(ls?.getItem('jard:d:'+sid)||'[]')}catch(e){return []}})());
+const unitAt=(sid,g)=>{const R=dnRows(sid).filter(x=>x.g===g&&x.at),f=R.find(x=>x.f);if(f)return f.at;const w=asgOf(sid).get(g)||[];
+ const L=w.map(x=>R.find(r=>r.u===x.u)?.at);return w.length&&L.every(Boolean)?L.sort().at(-1):null};
 const myGroups=sid=>{const me=ME();return new Set(asgRows(sid).filter(x=>x.a&&x.u===me).map(x=>x.g))};
 const isMgr=m=>!CLOUD||!m?.owner||m.owner===ME()||canWh();
 const grpLimited=m=>!!m&&!!m.grp&&!isMgr(m);
@@ -302,7 +306,7 @@ function revRow(it,k){const c=counts[key(it)];const s=status(it);const nt=notes[
  const d=k==='chk'&&!isBr()?`<small class="${s==='short'?'neg':'pos'}">${s==='short'?'عجز':'زيادة'} <span class="num">${fmt(Math.abs(c.total-it.b))}</span></small>`:'';
  return `<button class="rv" data-rk="${esc(key(it))}" type="button"><span class="nm">${esc(it.n)}<span class="meta">${esc([codeTxt(it),it.u,it.g].filter(Boolean).join(' · '))}</span>${k==='note'&&nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}</span><span class="cv t-${s}">${v}${d}</span></button>`}
 /* reports: the count's summary; closing and Excel export live here */
-function repRender(){if(document.activeElement?.closest?.('#repB [data-rsp]'))return;/* typing a name: don't redraw under the finger */if(cur&&months[cur]?.grp)asgNames();if(!cur){$('repB').innerHTML=noCount('ابدأ جرد عشان تشوف ملخصه هنا');$('repG').innerHTML='';return}
+function repRender(){finRender();if(document.activeElement?.closest?.('#repB [data-rsp]'))return;/* typing a name: don't redraw under the finger */if(cur&&months[cur]?.grp)asgNames();if(!cur){$('repB').innerHTML=noCount('ابدأ جرد عشان تشوف ملخصه هنا');$('repG').innerHTML='';return}
  const m=months[cur],all=items(),n=all.length,done=all.filter(hasC).length,zero=all.filter(isZero).length,p=n?Math.round(done/n*100):0;
  let last='';for(const x of Object.values(counts))for(const e of x.entries||[])if(e.t>last)last=e.t;
  const ld=last?new Date(last):null;
@@ -317,7 +321,7 @@ function repRender(){if(document.activeElement?.closest?.('#repB [data-rsp]'))re
  if(WIDE.matches){$('repG').innerHTML=repTbl(m,all,gs,gOf);return}
  $('repG').innerHTML=`<h4 class="vh4">${m.as?'حسب الموقع':'حسب القسم'}</h4><div class="gps">${gs.map(g=>{const l=all.filter(i=>gOf(i)===g),d=l.filter(hasC).length,q=l.length?Math.round(d/l.length*100):0;
    const who=m.grp&&isMgr(m)?(asgOf(cur).get(g)||[]):null;
-   return `<div class="gp"><div class="gph"><b>${esc(g||'بدون قسم')}</b><span class="num">${d} / ${l.length}</span></div><div class="bar"><i style="width:${q}%"></i></div>${who?`<small class="gpw">${who.length?esc(who.map(x=>nmOf(x.u)).join('، ')):UW(m).free.replace('لسه ','')+' — '+UW(m).cl}</small>`:''}</div>`}).join('')}</div>`+
+   return `<div class="gp"><div class="gph"><b>${esc(g||'بدون قسم')}</b><span class="num">${d} / ${l.length}</span></div><div class="bar"><i style="width:${q}%"></i></div>${who?`<small class="gpw">${who.length?esc(who.map(x=>nmOf(x.u)).join('، ')):UW(m).cl}</small>`:''}</div>`}).join('')}</div>`+
   (m.grp&&isMgr(m)?(()=>{const P=perPerson(cur);return `<h4 class="vh4">حسب الموظف</h4><div class="gps">${P.size?[...P].map(([u,o])=>{const q=o.n?Math.round(o.d/o.n*100):0;
    return `<div class="gp"><div class="gph"><b>${esc(nmOf(u))}</b><span class="num">${o.d} / ${o.n}</span></div><div class="bar"><i style="width:${q}%"></i></div><small class="gpw">${esc(o.gs.join('، '))}</small></div>`}).join(''):'<div class="gp"><small class="gpw">لسه محدش اتوزعله حاجة — وزّع من "المزيد"</small></div>'}</div>`})():'')}
 /* wide screens: the same progress figures as a table (one row per location / section), and per employee when it's handed out */
@@ -325,7 +329,7 @@ function repTbl(m,all,gs,gOf){const br=isBr(),mg=m.grp&&isMgr(m),A=mg?asgOf(cur)
  const pc=(d,n)=>{const q=n?Math.round(d/n*100):0;return '<td class="c-p"><span class="pcb"><span class="bar"><i style="width:'+q+'%"></i></span><b class="num">'+q+'%</b></span></td>'};
  const th=(L)=>'<thead><tr>'+L.map(([t,c])=>'<th scope="col" class="'+(c||'c-v')+'">'+t+'</th>').join('')+'</tr></thead>';
  const rows=gs.map(g=>{const l=all.filter(i=>gOf(i)===g),d=l.filter(hasC).length;const who=A?A.get(g)||[]:null;
-  return '<tr><td class="c-n"><b>'+esc(g||'بدون قسم')+'</b></td>'+nm(l.length)+nm(d)+nm(l.length-d)+pc(d,l.length)+(br?'':nm(l.filter(i=>status(i)==='short').length,'short')+nm(l.filter(i=>status(i)==='over').length,'over'))+(who?'<td class="c-w">'+(who.length?esc(who.map(x=>nmOf(x.u)).join('، ')):'<span class="fr0">'+UW(m).free.replace('لسه ','')+' — '+UW(m).cl+'</span>')+'</td>':'')+'</tr>'}).join('');
+  return '<tr><td class="c-n"><b>'+esc(g||'بدون قسم')+'</b></td>'+nm(l.length)+nm(d)+nm(l.length-d)+pc(d,l.length)+(br?'':nm(l.filter(i=>status(i)==='short').length,'short')+nm(l.filter(i=>status(i)==='over').length,'over'))+(who?'<td class="c-w">'+(who.length?esc(who.map(x=>nmOf(x.u)).join('، ')):'<span class="fr0">'+UW(m).cl+'</span>')+'</td>':'')+'</tr>'}).join('');
  let h='<section><h4 class="vh4">'+(m.as?'حسب الموقع':'حسب القسم')+'</h4><table class="gt rt">'+th([[m.as?'الموقع':'القسم','c-n'],['الأصناف'],['اتجرد'],['فاضل'],['نسبة الإنجاز','c-p'],...(br?[]:[['عجز'],['زيادة']]),...(A?[['الموظف','c-w']]:[])])+'<tbody>'+rows+'</tbody></table></section>';
  if(mg){const P=[...perPerson(cur)];h+='<section><h4 class="vh4">حسب الموظف</h4>'+(P.length?'<table class="gt rt">'+th([['الموظف','c-n'],['الأصناف'],['اتجرد'],['فاضل'],['نسبة الإنجاز','c-p'],['عليه','c-w']])+'<tbody>'+P.map(([u,o])=>'<tr><td class="c-n"><b>'+esc(nmOf(u))+'</b></td>'+nm(o.n)+nm(o.d)+nm(o.n-o.d)+pc(o.d,o.n)+'<td class="c-w">'+esc(o.gs.join('، '))+'</td></tr>').join('')+'</tbody></table>':'<div class="gps"><div class="gp"><small class="gpw">لسه محدش اتوزعله حاجة — وزّع من "المزيد"</small></div></div>')+'</section>'}
  return h}
@@ -732,13 +736,17 @@ $('ex').addEventListener('focus',()=>setTimeout(vvFit,300));
 /* history */
 const devId=(()=>{try{let d=ls?.getItem('jard:dev');if(!d){d='dev-'+Math.random().toString(36).slice(2,10);ls?.setItem('jard:dev',d)}return d}catch(e){return 'dev-x'}})();
 let users=null,actor=null,hq=Promise.resolve(),hCache={},hOpen=false,hUnsub=null,hDocs=[],hItem=null,hF='m',names={};
+/* one way to write a date and time in the admin panel and the closing buttons: 24/12/2026 3:05 م */
+const hm=d=>(d.getHours()%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+(d.getHours()<12?'\u00a0ص':'\u00a0م');
+const aD=t=>{const d=new Date(t);return !t||isNaN(d)?'':d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear()};
+const aT=t=>{const d=aD(t);return d?d+'\u200f\u00a0\u200f'+hm(new Date(t)):''};
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 function logH(ev){
  const now=new Date();const e={...ev,id:newId(),t:now.toISOString(),m:ev.mm||cur,ml:ev.ml||lbl(ev.mm||cur),by:ME()||actor||devId};const nm=meName();if(nm)e.nm=nm;delete e.mm;
  try{const a=JSON.parse(ls?.getItem('jard:h')||'[]');a.push(e);ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}catch(x){}
  qHist(e);if(hOpen)hLocal();
 }
-const KT={photo:'صورة',unphoto:'حذف صورة',sign:'إمضاء',unsign:'حذف إمضاء',add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',erp:'ملف ERP',name:'تعديل اسم',parts:'المشاركين'};
+const KT={unit:'خلّص موقع أو مجموعة',reopen:'فتح موقع أو مجموعة تاني',photo:'صورة',unphoto:'حذف صورة',sign:'إمضاء',unsign:'حذف إمضاء',add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',erp:'ملف ERP',name:'تعديل اسم',parts:'المشاركين'};
 /* "from 12 to 14" when the event knows the total before (older events only had the total after) */
 const prTo=e=>e.pr!=null?`من <b class="num">${fmt(+e.pr)}</b> لـ <b class="num">${fmt(+e.tot)}</b>`:`<b class="num">${fmt(+e.tot)}</b>`;
 function evText(e){
@@ -751,6 +759,8 @@ function evText(e){
   case 'up':return `رفع كشف رصيد — <b>${esc(e.ml||e.m)}</b> — <b class="num">${esc(e.x)}</b> صنف${+e.bad?` · اترفض <b class="num">${esc(e.bad)}</b> سطر`:''}`;
   case 'delsheet':return `مسح <b>${esc(e.ml||e.m)}</b> بالكامل (<b class="num">${esc(e.x)}</b> صنف)`;
   case 'close':return `قفل <b>${esc(e.ml||e.x||'')}</b>`;
+  case 'unit':return `خلّص <b>${esc(e.x||'')}</b>`;
+  case 'reopen':return `فتح <b>${esc(e.x||'')}</b> تاني`;
   case 'approve':return `اعتمد <b>${esc(e.ml||e.x||'')}</b>`;
   case 'zero':return `سجّل <b>رصيد صفر</b>${e.pr!=null?` (كان <b class="num">${fmt(+e.pr)}</b>)`:''}`;
   case 'resp':return e.v?`${esc(e.x)}: <b>${esc(e.v)}</b>`:`مسح اسم ${esc(e.x)}`;
@@ -876,10 +886,10 @@ function fx(kind,title,msg,stamp){return new Promise(res=>{
 /* items with nothing recorded yet ("رصيد صفر" counts as recorded) */
 function uncounted(id){const m=months[id];const cc=id===cur?counts:(()=>{try{return JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}catch(e){return {}}})();
  return m.items.filter(i=>!cc[key(i)]?.entries?.length)}
-function ckAsk(id,left){return new Promise(res=>{const m=months[id];let done=false;
+function ckAsk(id,left,unit){return new Promise(res=>{const m=months[id];let done=false;
  const fin=r=>{if(done)return;done=true;ob.disconnect();$('ck').classList.remove('on');res(r)};
  $('ckT').textContent='فاضل '+left.length+' صنف متجردوش';
- $('ckP').textContent='في '+lbl(id)+'. ارجع كمّلهم، أو اقفل برضه لو مش موجودين أو مش محتاجين يتجردوا — '+(CLOUD&&m.owner?'هتفضل تقدر تعدّل لحد ما الأدمن يعتمده.':'هتفضل تقدر تعدّل فيه.');
+ $('ckP').textContent='في '+(unit||lbl(id))+'. ارجع كمّلهم، أو اقفل برضه لو مش موجودين أو مش محتاجين يتجردوا — '+(CLOUD&&m.owner?'هتفضل تقدر تعدّل لحد ما الأدمن يعتمده.':'هتفضل تقدر تعدّل فيه.');
  let g=null,html='';for(const it of left){if(it.g!==g){g=it.g;html+=`<div class="hd2">${esc(g||'بدون قسم')} (${left.filter(x=>x.g===g).length})</div>`}
   html+=`<button class="ckr" data-ck="${esc(key(it))}" type="button">${esc(it.n)}<small>${esc([codeTxt(it),it.u].filter(Boolean).join(' · '))}</small></button>`}
  $('ckL').innerHTML=html;$('ckL').scrollTop=0;
@@ -890,7 +900,33 @@ function ckAsk(id,left){return new Promise(res=>{const m=months[id];let done=fal
  const ob=new MutationObserver(()=>{if(!$('ck').classList.contains('on'))fin('back')});
  $('ck').classList.add('on');ob.observe($('ck'),{attributes:true,attributeFilter:['class']})})}
 const myOpenBr=t=>Object.values(months).filter(m=>m.kind===t&&!m.closed&&canManage(m)&&(!CLOUD||!m.owner||m.owner===ME()));
+/* last entries still going up: wait a few seconds for them instead of refusing right away */
+async function upWait(){if(CL.pending()&&navigator.onLine){kick();toast('بيرفع آخر حاجات…');for(let i=0;i<25&&CL.pending();i++)await new Promise(r=>setTimeout(r,300))}
+ if(!CL.pending()&&navigator.onLine)return true;toast(navigator.onLine?'لسه فيه حاجات بتترفع — جرّب تاني كمان شوية':'محتاج نت — شغّل النت وجرّب تاني');kick();return false}
+/* I finished my location (or group): closes this one only. Recording stays open until the admin approves the count */
+const finLeft=(id,g)=>uncounted(id).filter(i=>unitOf(i)===g);
+async function finishUnit(id,g){const m=months[id];if(!m?.grp||!myGroups(id).has(g))return;const w=UW(m).one;if(!(await upWait()))return;
+ if(!m.as&&!notesOf(id)['@g|'+g]&&!(await confirmBox('اسم المسئول ناقص','مكتبتش اسم مسئول "'+g+'" في التقارير. تكمّل من غيره؟','كمّل')))return;
+ const left=finLeft(id,g);
+ if(left.length){if((await ckAsk(id,left,g))!=='close')return}
+ else if(!(await confirmBox('خلّصت '+g+'؟','ال'+w+(m.as?' ده هيتقفل لوحده':' دي هتتقفل لوحدها')+'، وباقي '+UW(m).many+' تفضل زي ما هي. وهتفضل تقدر تسجّل وتعدّل لحد ما الأدمن يعتمد الجرد.','أيوه خلّصت')))return;
+ try{await CL.rest.rpc('finish_unit',{sid:id,unit:g});logH({k:'unit',x:g,mm:id,ml:lbl(id)});if(syncing)await syncing;await sync();finRender();
+  toast(unitAt(id,g)?'✓ اتقفل '+g:'✓ اتسجّل إنك خلّصت '+g+' — هيتقفل لما زمايلك يخلّصوا',4000)}catch(e){toast(authErr(e))}}
+/* the buttons in the reports tab: one per location that's mine */
+function finRender(){const m=months[cur],g=m?.grp&&CLOUD&&!m.approved&&!m.bk?[...myGroups(cur)]:[];$('finB').hidden=!g.length;if(!g.length){$('finB').innerHTML='';return}
+ const cc=counts,D=dnRows(cur),me=ME();
+ $('finB').innerHTML='<h4 class="vh4">'+(m.as?'المواقع اللي عليك':'المجموعات اللي عليك')+'</h4><div class="fing">'+g.map(x=>{const l=m.items.filter(i=>unitOf(i)===x),d=l.filter(i=>cc[key(i)]?.entries?.length).length,at=unitAt(cur,x),my=D.find(r=>r.g===x&&r.u===me)?.at;
+  return at||my?`<div class="finr"><b>✓ ${at?'اتقفل':'خلّصت'} ${esc(x)}</b><small>${esc(aT(at||my))}${at?'':' · مستني زمايلك يخلّصوا'} · تقدر تعدّل لحد الاعتماد</small></div>`
+   :`<button class="tile finb" data-fin="${esc(x)}" type="button"><span>خلّصت ${esc(x)}</span><small>اتجرد <span class="num">${d}</span> من <span class="num">${l.length}</span></small></button>`}).join('')+'</div>'}
+$('finB').onclick=async e=>{const b=e.target.closest('[data-fin]');if(!b||b.disabled)return;b.disabled=true;try{await finishUnit(cur,b.dataset.fin)}finally{b.disabled=false}};
+/* the admin closes everything that's still open, knowing how much that is */
+async function closeAll(id){const m=months[id];if(!isAdmin())return false;if(!(await upWait()))return false;
+ let U;try{U=await CL.rest.rpc('units_of',{sid:id})}catch(e){toast(authErr(e));return false}
+ const W=UW(m||{as:admRows.find(r=>r.id===id)?.assets}),o=U.filter(u=>!u.closed),nm=m?lbl(id):sheetName(admRows.find(r=>r.id===id));if(!o.length){toast('كل '+W.many+' مقفولة');return false}
+ if(!(await confirmBox('تقفل الجرد كله؟','لسه '+o.length+' '+W.one+' مخلصش من '+U.length+': '+o.slice(0,5).map(u=>u.g).join('، ')+(o.length>5?' و'+(o.length-5)+' كمان':'')+'. هيتقفلوا كلهم باسمك والجرد يبقى مستني اعتماد. تقدر تفتح أي '+W.one+' تاني قبل الاعتماد.','اقفل الجرد كله')))return false;
+ try{await CL.rest.rpc('close_units',{sid:id});logH({k:'close',x:nm,mm:id,ml:nm});if(syncing)await syncing;await sync();toast('اتقفل '+nm);return true}catch(e){toast(authErr(e));return false}}
 async function closeCount(id,ask=true){const m=months[id];if(!m)return false;
+ if(m.grp&&m.owner)return closeAll(id);
  if(m.closed)return toast('الجرد ده مقفول خلاص'),false;
  if(!canManage(m))return toast(roMsg()),false;
  /* last entries still going up: wait a few seconds for them instead of refusing right away */
@@ -907,7 +943,7 @@ async function closeCount(id,ask=true){const m=months[id];if(!m)return false;
  saveMonthRaw(id);qSheet(id);
  /* the closed count leaves the screen; it's in the counts list to edit or export */
  setMonth(cur&&cur!==id&&months[cur]?cur:latest());setTab('inv');window.scrollTo({top:0});toast('اتقفل '+lbl(id)+' — تلاقيه في قائمة الجرود تصدّره اكسيل');return true}
-$('closeB').onclick=()=>{$('menu').classList.remove('on');if(cur)prvOpen('close')};
+$('closeB').onclick=()=>{$('menu').classList.remove('on');if(cur)months[cur].grp?closeAll(cur):prvOpen('close')};
 $('delSheet').onclick=async()=>{if(!cur)return;$('menu').classList.remove('on');
  const m=months[cur];const n=items().filter(i=>counts[key(i)]).length;const id=cur;
  if(CLOUD&&m.closed&&canManage(m)&&!isAdmin())return toast('الجرد المقفول مبيتمسحش — الأدمن بس يقدر يمسحه');
@@ -917,7 +953,7 @@ $('delSheet').onclick=async()=>{if(!cur)return;$('menu').classList.remove('on');
  if(!(await confirmBox('مسح الشيت الحالي بالكامل؟','هيتمسح '+lbl(cur)+' ('+m.items.length+' صنف) وكل الجرد المسجّل عليه ('+n+' صنف)'+(CLOUD&&m.owner?' عند كل الناس. هتتحفظ منه نسخة احتياطية، والأدمن يقدر يرجّعه خلال 60 يوم.':'. لو محتاجه صدّر اكسيل الأول. الخطوة دي مش هترجع.'),'أيوه امسح الشيت')))return;
  const L=lbl(id);logH({k:'delsheet',x:String(m.items.length),mm:id,ml:L});
  await fx('trash',L);qSheetDelete(id);dropLocal(id);setMonth(latest());toast('اتمسح '+L)};
-function dropLocal(id){try{ls?.removeItem('jard:ph:'+id);ls?.removeItem('jard:sg:'+id);ls?.removeItem('jard:a:'+id);delete ASG[id];ls?.removeItem('jard:c:'+id);ls?.removeItem('jard:m:'+id);ls?.removeItem('jard:n:'+id)}catch(e){}delete months[id];const sc=CL?.get('jard:sc',{})||{};if(sc[id]){delete sc[id];CL.put('jard:sc',sc)}}
+function dropLocal(id){try{ls?.removeItem('jard:ph:'+id);ls?.removeItem('jard:sg:'+id);ls?.removeItem('jard:a:'+id);delete ASG[id];ls?.removeItem('jard:d:'+id);delete DN[id];ls?.removeItem('jard:c:'+id);ls?.removeItem('jard:m:'+id);ls?.removeItem('jard:n:'+id)}catch(e){}delete months[id];const sc=CL?.get('jard:sc',{})||{};if(sc[id]){delete sc[id];CL.put('jard:sc',sc)}}
 
 /* branch count */
 let nbT='br';
@@ -1177,7 +1213,7 @@ function ownApply(){isOwnerF=isAdmin();const b=document.body.classList;b.toggle(
 const roMsg=()=>{const m=months[cur];if(!m)return 'ابدأ جرد الأول';if(m.bk)return 'دي نسخة احتياطية — للمشاهدة والتصدير بس';if(m.approved)return 'الجرد ده اتعمد — للمشاهدة والتصدير بس';if(IND(m))return 'ده جرد '+(m.by||m.ownerName||'موظف تاني')+' — للمشاهدة بس';return 'انت مش من المشاركين في جرد المخزن ده'};
 function roApply(){const m=months[cur];const ro=!!m&&!canWrite(m);document.body.classList.toggle('ro',ro);document.body.classList.toggle('canman',!!m&&canManage(m));
  {const v=viewing(m);$('vwb').hidden=!v;if(v){$('vwT').textContent=m.bk?'نسخة احتياطية بتاريخ '+ymd(new Date(m.bk))+' — للمشاهدة بس':'بتتفرج على جرد '+(m.by||m.ownerName||'موظف تاني')+(m.approved?' · اتعمد':m.closed?' · مقفول':'');$('vwX').textContent=m.bk?'اقفل النسخة':'ارجع للوحة الأدمن'}}
- $('roNote').textContent=ro?roMsg():'';$('closeB').hidden=!(m&&!m.closed&&canManage(m));$('exp').hidden=!(m&&(m.closed||isAdmin()));$('pdfB').hidden=!m;sgTile();
+ $('roNote').textContent=ro?roMsg():'';$('closeB').hidden=!(m&&!m.closed&&canManage(m)&&(!m.grp||!CLOUD||isAdmin()));$('closeT').textContent=m?.grp?'قفل الجرد كله':'قفل الجرد';$('closeS').textContent=m?.grp?'كل '+UW(m).many+' مرة واحدة، بعد تأكيد':'لما تخلص — هتفضل تقدر تعدّل لحد ما الأدمن يعتمده';finRender();$('exp').hidden=!(m&&(m.closed||isAdmin()));$('pdfB').hidden=!m;sgTile();
  $('delSheet').hidden=!m||viewing(m)||(CLOUD&&m.closed&&canManage(m)&&!isAdmin());$('ppB').hidden=!(CLOUD&&m&&!IND(m)&&m.owner&&canManage(m));
  if(m&&!IND(m)){$('ppBt').textContent=m.grp?'توزيع '+UW(m).many:'المشاركين في جرد المخزن';$('ppBs').textContent=m.grp?'مين يجرد كل '+UW(m).one:'مين يقدر يشوف الجرد ده ويسجّل فيه'}}
 const ROLES={pending:'مش مفعّل',counter:'موظف',super:'مشرف',admin:'أدمن'};
@@ -1355,6 +1391,8 @@ async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{
   for(const x of A){if(pa.has('a:'+id+'|'+x.g+'|'+x.user_id))continue;const o=rows.find(y=>y.g===x.g&&y.u===x.user_id);const v={g:x.g,u:x.user_id,a:!!x.active,by:x.set_by,t:x.updated_at};
    if(o){if(o.a!==v.a||o.by!==v.by||o.t!==v.t){Object.assign(o,v);a=true}}else{rows.push(v);a=true}}
   if(a){asgSave(id);ch=true}}
+ if(m.grp){const D=await selAll('unit_done',`select=g,user_id,at,forced&${q}&order=g.asc,user_id.asc`).catch(()=>null);if(months[id]!==m)return false;
+  if(D){const v=D.map(x=>({g:x.g,u:x.user_id,at:x.at,f:x.forced?1:0}));if(JSON.stringify(v)!==JSON.stringify(dnRows(id))){DN[id]=v;try{ls?.setItem('jard:d:'+id,JSON.stringify(v))}catch(e){}ch=true}}}
  const cc=isCur?counts:(()=>{try{return JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}catch(e){return {}}})();
  const pe=CL.pendingKeys('entries');const where=new Map();
  for(const [k,x] of Object.entries(cc))for(const e of x.entries||[])if(e.id)where.set(e.id,k);
@@ -1453,7 +1491,7 @@ $('updX').onclick=()=>{sessionStorage.setItem('jard:updx',String(legacy().length
 const ACTIVE=['counter','super','admin'];
 const authOk=()=>!CLOUD||(CL.signedIn()&&ACTIVE.includes(CL.profile?.role));
 function showAuth(step,msg){const a=$('auth');a.hidden=false;a.dataset.step=step;$('authMsg').textContent=msg||'';$('authMsg').hidden=!msg;
- if(step==='pending'){$('authHi').textContent=CL.profile?.name||'';$('authHiE').textContent=CL.profile?.email||CL.session?.user?.email||''}}
+ if(step==='pending'){$('authHi').textContent=CL.profile?.name||'';$('authHiE').textContent=CL.profile?.email||CL.session?.user?.email||'';$('authPm').textContent=CL.profile?.rejected?'حسابك مش مفعّل، كلم المسؤول':'حسابك مش مفعّل، كلّم المسؤول يضيف إيميلك. أول ما يضيفه دوس "حدّث".'}}
 function authGate(){if(!CLOUD){$('auth').hidden=true;return true}
  if(!CL.signedIn()){showAuth('login');return false}
  const p=CL.profile;
@@ -1539,7 +1577,7 @@ const nmOf=u=>u===ME()?(meName()||'انت'):(names[u]||MEM?.find(p=>p.id===u)?.n
 /* names of everyone in the assignments, then redraw what shows them */
 let asgNmBusy=false;async function asgNames(){const m=months[cur];if(!m?.grp||asgNmBusy)return;const ids=[...new Set(asgRows(cur).flatMap(x=>[x.u,x.by]).filter(Boolean))].filter(i=>!(i in names)&&i!==ME());if(!ids.length)return;
  asgNmBusy=true;try{await resolveNames(ids)}finally{asgNmBusy=false}if(TAB==='rep')repRender();if($('dist').classList.contains('on'))distRender()}
-const whenTxt=t=>{const d=new Date(t);if(isNaN(d))return '';return (ymd(d)===ymd(new Date())?'النهارده ':ymd(d)+' ')+d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})};
+const whenTxt=t=>{const d=new Date(t);if(isNaN(d))return '';return (ymd(d)===ymd(new Date())?'النهارده ':ymd(d)+' ')+hm(d)};
 /* per person: items in his groups and how many have a count */
 function perPerson(id){const m=months[id],A=asgOf(id),out=new Map();
  const cc=id===cur?counts:(()=>{try{return JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}catch(e){return {}}})();
@@ -1554,11 +1592,11 @@ function distRender(){const m=months[cur];if(!m)return;const A=asgOf(cur),all=m.
  $('dgH').textContent='توزيع '+W.many;document.querySelector('#dgK [data-k="g"]').textContent=W.many;
  $('dgS').textContent=lbl(cur)+(ro?' · للمشاهدة بس':'');
  const free=gs.filter(g=>!A.has(g)).length;
- $('dgN').textContent=free?free+' '+W.one+' '+W.free+' — '+W.cl+' لحد ما توزّعه'+(m.as?'':'ا'):W.all+' متوزعة ✓';$('dgN').classList.toggle('warn',!!free);
+ $('dgN').textContent=free?free+' '+W.one+' '+W.cl+' — محدش هيقدر يجرد'+(m.as?'ه':'ها')+' لحد ما توزّعه'+(m.as?'':'ا'):W.all+' متوزعة ✓';$('dgN').classList.toggle('warn',!!free);
  document.querySelectorAll('#dgK [data-k]').forEach(b=>b.setAttribute('aria-checked',b.dataset.k===dgTab));
  if(dgTab==='g'){$('dgL').innerHTML=gs.map(g=>{const l=all.filter(i=>unitOf(i)===g),d=l.filter(hasC).length,p=l.length?Math.round(d/l.length*100):0,who=A.get(g)||[];
    const lastCh=asgRows(cur).filter(x=>x.g===g).sort((a,b)=>String(b.t).localeCompare(String(a.t)))[0];
-   return `<div class="cr dg${who.length?'':' free'}"><div class="arh"><b>${esc(g)}</b><span class="tag ${who.length?(p>=100?'t-done':'t-over'):'t-none'}">${who.length?(p>=100?W.dn:W.op):W.cl}</span></div>
+   return `<div class="cr dg${who.length?'':' free'}"><div class="arh"><b>${esc(g)}</b><span class="tag ${unitAt(cur,g)?'t-lock':who.length?'t-over':'t-none'}">${unitAt(cur,g)?W.lk:who.length?W.op:W.cl}</span></div>
     <small><span class="num">${l.length}</span> صنف${m.as?' · <span class="num">'+l.reduce((a,i)=>a+(+i.b||0),0)+'</span> أصل':''} · اتجرد <span class="num">${d}</span></small><div class="bar"><i style="width:${p}%"></i></div>
     ${!m.as&&whGd(m)[g]?`<small class="dgb">${esc(gdTxt(whGd(m)[g]))}</small>`:''}
     ${!m.as?`<small class="dgb">المسئول: ${esc(notesOf(cur)['@g|'+g]||'لسه مكتبش')}</small>`:''}
@@ -1567,120 +1605,187 @@ function distRender(){const m=months[cur];if(!m)return;const A=asgOf(cur),all=m.
     ${ro?'':`<button class="bt" data-dge="${esc(g)}" type="button">${who.length?'غيّر الموظفين':'وزّعها'}</button>`}</div>`}).join('')}
  else{const P=perPerson(cur);$('dgL').innerHTML=P.size?[...P].sort((a,b)=>nmOf(a[0]).localeCompare(nmOf(b[0]),'ar')).map(([u,o])=>{const p=o.n?Math.round(o.d/o.n*100):0;
    return `<div class="cr"><div class="arh"><b>${esc(nmOf(u))}</b><span class="num">${p}%</span></div><small>${esc(o.gs.join('، '))}</small><div class="bar"><i style="width:${p}%"></i></div><small>اتجرد <span class="num">${o.d}</span> من <span class="num">${o.n}</span></small></div>`}).join(''):'<div class="empty">لسه محدش اتوزعله حاجة</div>'}}
-function dgeOpen(g){dgG=g;const who=new Set((asgOf(cur).get(g)||[]).map(x=>x.u));const n=months[cur].items.filter(i=>unitOf(i)===g).length;const W=UW(months[cur]);
- $('dgeT').textContent=g;$('dgeP').textContent=n+' صنف · اختار موظف أو أكتر. اللي هتختارهم بس هيشوفوا '+(m0=>m0.as?'الموقع ده':'المجموعة دي')(months[cur])+' ويسجّلوا فيه'+(months[cur].as?'':'ا')+'.';
+let dgS=null,dgCb=null;
+function dgeOpen(g,sid=cur,cb=null){dgG=g;dgS=sid;dgCb=cb;const who=new Set((asgOf(sid).get(g)||[]).map(x=>x.u));const n=months[sid].items.filter(i=>unitOf(i)===g).length;const W=UW(months[sid]);
+ $('dgeT').textContent=g;$('dgeP').textContent=n+' صنف · اختار موظف أو أكتر. اللي هتختارهم بس هيشوفوا '+(m0=>m0.as?'الموقع ده':'المجموعة دي')(months[sid])+' ويسجّلوا فيه'+(months[sid].as?'':'ا')+'.';
  $('dgeL').innerHTML=(MEM||[]).map(p=>`<label class="ck"><input type="checkbox" value="${esc(p.id)}"${who.has(p.id)?' checked':''}> ${esc(p.name||'—')} <small>${esc(ROLES[p.role]||'')}</small></label>`).join('')||'<div class="empty">مفيش موظفين</div>';
  $('dge').classList.add('on')}
-$('dgeGo').onclick=()=>{const m=months[cur];if(!m||!dgG)return;const g=dgG,me=ME(),now=new Date().toISOString();
- const want=new Set([...$('dgeL').querySelectorAll('input:checked')].map(i=>i.value)),had=new Set((asgOf(cur).get(g)||[]).map(x=>x.u));
+$('dgeGo').onclick=()=>{const sid=dgS,m=months[sid];if(!m||!dgG)return;const g=dgG,me=ME(),now=new Date().toISOString();
+ const want=new Set([...$('dgeL').querySelectorAll('input:checked')].map(i=>i.value)),had=new Set((asgOf(sid).get(g)||[]).map(x=>x.u));
  const add=[...want].filter(u=>!had.has(u)),rm=[...had].filter(u=>!want.has(u));
  if(!add.length&&!rm.length){$('dge').classList.remove('on');return toast('مفيش تغيير')}
- const rows=asgRows(cur);
+ const rows=asgRows(sid);
  for(const [u,a] of [...add.map(u=>[u,true]),...rm.map(u=>[u,false])]){const o=rows.find(x=>x.g===g&&x.u===u);const v={g,u,a,by:me,t:now};if(o)Object.assign(o,v);else rows.push(v);
-  CL.enqueue({key:'a:'+cur+'|'+g+'|'+u,table:'assign',mode:'upsert',conflict:'sheet_id,g,user_id',row:{sheet_id:cur,g,user_id:u,active:a}})}
- asgSave(cur);kick();logH({k:'asg',x:g,add:add.map(nmOf),rm:rm.map(nmOf)});
- $('dge').classList.remove('on');distRender();filters();render();toast(want.size?'اتوزع على '+want.size+' موظف':'ال'+UW(m).one+' بقى مقفول')};
+  CL.enqueue({key:'a:'+sid+'|'+g+'|'+u,table:'assign',mode:'upsert',conflict:'sheet_id,g,user_id',row:{sheet_id:sid,g,user_id:u,active:a}})}
+ asgSave(sid);kick();logH({k:'asg',x:g,add:add.map(nmOf),rm:rm.map(nmOf),mm:sid,ml:lbl(sid)});
+ $('dge').classList.remove('on');if(sid===cur){distRender();filters();render()}toast(want.size?'اتوزع على '+want.size+' موظف':'ال'+UW(m).one+' بقى '+UW(m).cl);dgCb?.()};
 $('dgeX').onclick=()=>$('dge').classList.remove('on');
 $('dgL').onclick=e=>{const b=e.target.closest('[data-dge]');if(b)dgeOpen(b.dataset.dge)};
 $('dgK').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;dgTab=b.dataset.k;distRender()};
 $('dgX').onclick=()=>$('dist').classList.remove('on');
 
 /* --- admin panel: every count's progress, export any count, and the allowed emails --- */
-let admTab='s',admRows=[],admAllow=[],admProfs=[],admMonth='',admDel=[];
+let admTab='s',admRows=[],admAllow=[],admProfs=[],admMonth='',admDel=[],admRej=[],admSeen={},admF='all',admOn=new Set(),admU={},admQ='';
 const KEEP_DAYS=60;
 const daysLeft=t=>{const d=Date.parse(t);return isNaN(d)?KEEP_DAYS:Math.max(0,KEEP_DAYS-Math.floor((Date.now()-d)/864e5))};
-const sheetName=r=>(r.kind==='br'?'فرع '+(r.branch||''):r.kind==='eq'?'عدة فرع '+(r.branch||''):r.assets?'الأصول':'المخزن')+' · '+moLbl(mOf(r));
+const rowName=r=>r.kind==='br'?'فرع '+(r.branch||''):r.kind==='eq'?'عدة فرع '+(r.branch||''):r.assets?'الأصول':'المخزن';
+const sheetName=r=>rowName(r)+' · '+moLbl(mOf(r));
 async function admOpen(){$('menu').classList.remove('on');$('adm').classList.add('on');await admLoad()}
-async function admLoad(){if(!navigator.onLine){$('admL').innerHTML='<div class="empty">لوحة الأدمن محتاجة نت</div>';return}
- $('admL').innerHTML='<div class="empty">جارٍ التحميل…</div>';
- try{[admRows,admAllow,admProfs,admDel]=await Promise.all([selAll('sheet_list','select=*&deleted=eq.false&order=updated_at.desc',500),selAll('allowed','select=email,role,name,created_at&order=email.asc',1000),selAll('profiles','select=id,name,email,created_at&order=created_at.desc',1000),selAll('sheet_list','select=*&deleted=eq.true&order=deleted_at.desc',500)])}
+async function admLoad(quiet){if(!navigator.onLine){$('admL').innerHTML='<div class="empty">لوحة الأدمن محتاجة نت</div>';return}
+ if(!quiet)$('admL').innerHTML='<div class="empty">جارٍ التحميل…</div>';
+ try{[admRows,admAllow,admProfs,admDel,admRej,admSeen]=await Promise.all([selAll('sheet_list','select=*&deleted=eq.false&order=updated_at.desc',500),selAll('allowed','select=email,role,name,created_at&order=email.asc',1000),selAll('profiles','select=id,name,email,created_at&order=created_at.desc',1000),selAll('sheet_list','select=*&deleted=eq.true&order=deleted_at.desc',500),selAll('rejected','select=email,at&order=at.desc',1000),CL.rest.rpc('last_seen',{})])}
  catch(e){$('admL').innerHTML=`<div class="empty">${esc(authErr(e))}</div>`;return}
- admRender()}
+ admU={};await Promise.all([...admOn].filter(id=>admRows.some(r=>r.id===id&&r.grp)).map(admUnits));admRender()}
+const admUnits=async id=>{try{admU[id]=await CL.rest.rpc('units_of',{sid:id})}catch(e){admU[id]=null}};
 const mOf=r=>r.kind!=='wh'?r.month:String(r.date||r.id).slice(0,7);
 const moLbl=mo=>{const d=new Date(mo+'-01T00:00:00');return isNaN(d)?mo:MON[d.getMonth()]+' '+d.getFullYear()};
-const strangers=()=>{const ok=new Set(admAllow.map(a=>a.email));return admProfs.filter(p=>p.email&&!ok.has(p.email.toLowerCase()))};
-function admRender(){const st=strangers().length;
- $('admC').innerHTML=[['s','الجرد'],['d','المحذوفات'+(admDel.length?` (${admDel.length})`:'')],['u','الحسابات'+(st?` <em class="num">${st}</em>`:'')]].map(([v,t])=>`<button class="chip" data-t="${v}" aria-pressed="${v===admTab}">${t}</button>`).join('');
+const emOf=p=>String(p.email||'').toLowerCase();
+/* signed in, not on the list and not turned down */
+const strangers=()=>{const ok=new Set([...admAllow,...admRej].map(a=>a.email));return admProfs.filter(p=>p.email&&!ok.has(emOf(p)))};
+/* one state per count. Handed-out counts: closed only when every location (or group) is */
+const ADS=[['wait','مستني اعتماد','t-wait'],['run','شغال','t-over'],['new','مابدأش','t-none'],['appr','معتمد','t-appr']];
+const admSt=r=>r.approved_at?'appr':r.closed_at?'wait':r.last_entry||r.sum?.units?.closed?'run':'new';
+const admN=r=>{const all=r.sum?.all??r.n_items,left=Math.max(0,r.sum?.left??r.n_items-r.n_done);return {all,left,d:all-left,p:all?Math.floor((all-left)/all*100):0}};
+const adTag=s=>{const x=ADS.find(a=>a[0]===s);return `<span class="tag ${x[2]}">${x[1]}</span>`};
+const DOTS='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+const dots=(k,id,n)=>`<button class="ad3" data-dots="${k}" data-id="${esc(id)}" type="button" aria-haspopup="menu" aria-label="${esc('خيارات '+n)}">${DOTS}</button>`;
+const adBar=n=>`<span class="adb"><span class="bar"><i style="width:${n.p}%"></i></span><span><b class="num">${n.p}%</b> · <span class="num">${n.d}</span> من <span class="num">${n.all}</span></span></span>`;
+function admRender(){const st=strangers().length,w=admRows.filter(r=>admSt(r)==='wait').length;admMx();
+ $('admC').innerHTML=[['s','الجرد',w,'مستني اعتماد'],['u','الحسابات',st,'طلب مستني'],['d','المحذوفات',0]].map(([v,t,n,l])=>`<button role="tab" data-t="${v}" aria-selected="${v===admTab}" type="button">${t}${n?` <em class="num" title="${n} ${l}" aria-label="${n} ${l}">${n}</em>`:''}</button>`).join('');
  if(admTab==='u')return admUsersRender();
  if(admTab==='d')return admDelRender();
  const mos=[...new Set(admRows.map(mOf))].sort().reverse();if(!mos.includes(admMonth))admMonth=mos[0]||'';
- const list=admRows.filter(r=>mOf(r)===admMonth).sort((a,b)=>(a.kind===b.kind?0:a.kind==='wh'?-1:1)||String(a.branch||'').localeCompare(String(b.branch||''),'ar'));
- const done=list.filter(r=>r.n_items&&r.n_done>=r.n_items).length;
- $('admL').innerHTML=(mos.length?`<div class="row2 admh"><select class="sel" id="admM">${mos.map(m=>`<option value="${esc(m)}"${m===admMonth?' selected':''}>${esc(moLbl(m))}</option>`).join('')}</select><span class="admS"><b class="num">${list.length}</b> جرد · <b class="num">${done}</b> خلصوا</span></div>`:'')+
-  (list.length?list.map(r=>{const p=r.n_items?Math.round(r.n_done/r.n_items*100):0;const d=r.last_entry?new Date(r.last_entry):null;
-   const when=d&&!isNaN(d)?(ymd(d)===ymd(new Date())?'النهارده ':ymd(d)+' ')+d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'لسه مفيش إدخالات';
-   return `<div class="ar"><div class="arh"><b>${r.kind==='br'?'فرع '+esc(r.branch||''):r.kind==='eq'?'عدة فرع '+esc(r.branch||''):r.assets?'الأصول':'المخزن'}</b><span class="tags">${r.edited_after_close&&!r.approved_at?'<span class="tag t-edit">اتعدّل بعد القفل</span>':''}${r.approved_at?'<span class="tag t-appr">اتعمد ✓</span>':r.closed_at?'<span class="tag t-lock">مقفول · مستني اعتمادك</span>':`<span class="tag ${p>=100?'t-done':p?'t-over':'t-none'}">${p>=100?'خلص':p?'شغال':'لسه'}</span>`}</span></div>
-    <small>${r.kind==='wh'?'رفعه ':''}${esc(r.by||r.owner_name||'')}${r.kind==='wh'?' · '+(r.grp?(r.assets?'بالتوزيع على المواقع':'بالتوزيع على المجموعات'):r.parts?r.parts.length+' مشارك':'كل الموظفين'):''} · آخر إدخال ${esc(when)}</small>${r.closed_at?`<small>اتقفل ${esc(ymd(new Date(r.closed_at)))}${r.approved_at?' · اتعمد '+esc(ymd(new Date(r.approved_at)))+' · هيتمسح لوحده بعد <b class="num">'+daysLeft(r.approved_at)+'</b> يوم':' · مستني اعتمادك، ومش هيتمسح لوحده'}</small>`:''}
-    <div class="bar"><i style="width:${p}%"></i></div><small>اتجرد <b class="num">${r.n_done}</b> من <span class="num">${r.n_items}</span></small>
-    <div class="row2"><button class="bt" data-open="${esc(r.id)}">افتح</button><button class="bt" data-xls="${esc(r.id)}">صدّر اكسيل</button></div>${r.closed_at&&!r.approved_at?`<button class="bt pri" data-approve="${esc(r.id)}" type="button">اعتمد الجرد</button>`:''}${r.closed_at?`<button class="bt dng" data-purge="${esc(r.id)}" type="button">امسحه نهائي دلوقتي</button>`:''}</div>`}).join(''):'<div class="empty">مفيش جرد لسه</div>')}
+ const L=admRows.filter(r=>mOf(r)===admMonth),cnt=s=>L.filter(r=>admSt(r)===s).length;
+ const O=ADS.map(a=>a[0]),kd={wh:0,br:1,eq:2};
+ const list=L.filter(r=>admF==='all'||admSt(r)===admF).sort((a,b)=>O.indexOf(admSt(a))-O.indexOf(admSt(b))||kd[a.kind]-kd[b.kind]||rowName(a).localeCompare(rowName(b),'ar'));
+ $('admL').innerHTML=(mos.length?`<div class="adh"><select class="sel" id="admMo" aria-label="الشهر">${mos.map(m=>{const n=admRows.filter(r=>mOf(r)===m&&admSt(r)==='wait').length;return `<option value="${esc(m)}"${m===admMonth?' selected':''}>${esc(moLbl(m))}${n&&m!==admMonth?' ('+n+' مستني)':''}</option>`}).join('')}</select>
+   <div class="adf" role="group" aria-label="الحالة">${[['all','الكل',L.length],...['new','run','wait','appr'].map(s=>[s,ADS.find(a=>a[0]===s)[1],cnt(s)])].map(([v,t,n])=>`<button data-f="${v}" aria-pressed="${v===admF}" type="button">${t} <span class="num">${n}</span></button>`).join('')}</div></div>`:'')+
+  (list.length?'<div class="adl">'+list.map(admRow).join('')+'</div>':`<div class="empty">${L.length?'مفيش جرد بالحالة دي':'مفيش جرد لسه'}</div>`)}
+function admRow(r){const s=admSt(r),n=admN(r),on=admOn.has(r.id),u=r.sum?.units,W=UW({as:r.assets}),who=r.by||r.owner_name||'';
+ return `<div class="ad${on?' on':''}"><div class="adr">
+  <button class="adn" data-more="${esc(r.id)}" type="button" aria-expanded="${on}"><svg class="adc" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><b>${esc(rowName(r))}</b>${adTag(s)}</button>
+  <div class="adp">${adBar(n)}${u?`<small>اتقفل <span class="num">${u.closed}</span> من <span class="num">${u.n}</span> ${W.one}</small>`:''}</div>
+  <div class="adw"><span>${esc(who)}</span><small>${r.last_entry?'آخر إدخال '+esc(aT(r.last_entry)):'مفيش إدخالات لسه'}</small>${(r.sum?r.sum.edited:r.edited_after_close)?`<button class="ade" data-ed="${esc(r.id)}" type="button">اتعدّل بعد القفل</button>`:''}</div>
+  <div class="ada">${s==='wait'?`<button class="bt pri" data-approve="${esc(r.id)}" type="button">اعتمد</button>`:`<button class="bt" data-open="${esc(r.id)}" type="button">افتح</button>`}${dots('s',r.id,rowName(r))}</div></div>
+  ${on?admInfo(r,s):''}</div>`}
+/* the rest of the dates, and for handed-out counts every location: who, how much, state, closed when */
+function admInfo(r,s){const W=UW({as:r.assets});
+ const D=[[r.kind==='wh'?'اترفع':'بدأ',aT(r.created_at)],['اتقفل',aT(r.closed_at)],['اتعمد',aT(r.approved_at)],...(r.approved_at?[['هيتمسح لوحده بعد',daysLeft(r.approved_at)+' يوم']]:[]),...(r.kind==='wh'&&!r.grp?[['المشاركين',r.parts?r.parts.length+' موظف':'كل الموظفين']]:[])].filter(x=>x[1]);
+ let h=`<div class="adi"><div class="adx">${D.map(([k,v])=>`<span>${k} <b>${esc(v)}</b></span>`).join('')}</div>`;
+ if(r.grp){const U=admU[r.id];h+=U===undefined?'<div class="empty">جارٍ التحميل…</div>':!U?'<div class="empty">معرفتش أجيب التفاصيل — جرّب تحديث</div>':`<div class="adu">`+U.map(u=>{
+   const t=u.closed?['t-lock',W.lk]:u.free?['t-none',W.cl]:u.done?['t-over','شغال']:['t-none','مابدأش'];
+   const who=u.who.map(w=>esc(w.name||'—')+(u.who.length>1&&w.at&&!u.forced?' ✓':'')).join('، ');
+   return `<div class="aduR"><b>${esc(u.g)}</b><span class="aduW">${who||'—'}</span><span class="aduN"><span class="num">${u.done}</span> من <span class="num">${u.n}</span></span><span class="aduS"><span class="tag ${t[0]}">${t[1]}</span></span><small class="aduT">${u.closed?esc(aT(u.closed))+(u.forced?' · قفله الأدمن':''):''}</small><span class="aduA">${s==='appr'?'':u.free&&!u.closed?`<button class="bt" data-asg="${esc(u.g)}" data-id="${esc(r.id)}" type="button">وزّع</button>`:u.closed?`<button class="bt" data-reo="${esc(u.g)}" data-id="${esc(r.id)}" type="button">افتحه تاني</button>`:''}</span></div>`}).join('')+'</div>'}
+ return h+'</div>'}
+async function admMore(id){if(admOn.has(id)){admOn.delete(id);return admRender()}admOn.add(id);const r=admRows.find(x=>x.id===id);admRender();if(r?.grp&&admU[id]===undefined){await admUnits(id);if(admTab==='s'&&admOn.has(id))admRender()}}
+/* give a location to someone, right from the panel */
+async function admAsg(id,g,b){busy(b,true,'…');try{await members();if(!months[id])await admSheet(id);dgeOpen(g,id,async()=>{await CL.flush().catch(()=>{});await admLoad(true)})}catch(e){toast(authErr(e))}finally{busy(b,false,'وزّع')}}
+async function admReopen(id,g,b){const r=admRows.find(x=>x.id===id);
+ if(!(await confirmBox('تفتح '+g+' تاني؟','هيرجع مفتوح عند اللي عليه لحد ما يدوس "خلّصت" من جديد، والجرد هيرجع "شغال". الكميات زي ما هي.','افتحه')))return;
+ busy(b,true,'…');try{await CL.rest.rpc('open_unit',{sid:id,unit:g});logH({k:'reopen',x:g,mm:id,ml:sheetName(r)});toast('اتفتح '+g);sync();await admLoad(true)}catch(e){toast(authErr(e));busy(b,false,'افتحه تاني')}}
+/* what changed after closing: item, change, who and when (from the history) */
+const EDK=['add','del','clr','wipe','zero','note','resp','additem'];
+async function admEdits(id){const r=admRows.find(x=>x.id===id);if(!r)return;$('edP').textContent=sheetName(r);$('edL').innerHTML='<div class="empty">جارٍ التحميل…</div>';$('edD').classList.add('on');
+ try{if(r.grp){if(!admU[id])await admUnits(id);if(!months[id])await admSheet(id)}
+  const U=r.grp?new Map((admU[id]||[]).filter(u=>u.closed).map(u=>[u.g,u.closed])):null,from=U?[...U.values()].sort()[0]:r.closed_at;if(!from)throw new Error('الجرد ده لسه مفتوح');
+  const H=await selAll('history','select=id,user_id,ev,created_at&sheet_id=eq.'+enc(id)+'&created_at=gt.'+enc(from)+'&order=created_at.desc,id.desc');
+  const at=new Map((months[id]?.items||[]).map(i=>[i.c+'|'+i.w,unitOf(i)]));
+  const L=H.filter(h=>{if(!EDK.includes(h.ev?.k))return false;if(!U)return true;const g=h.ev.c?at.get(h.ev.c+'|'+h.ev.w):null;if(!g)return true;const c=U.get(g);return !!c&&Date.parse(h.created_at)>Date.parse(c)});
+  const N=new Map(admProfs.map(p=>[p.id,p.name]));
+  $('edL').innerHTML=L.length?L.map(h=>`<div class="edr"><p>${h.ev.n?`<b>${esc(h.ev.n)}</b> · `:''}${evText(h.ev)}</p><small>${esc(N.get(h.user_id)||h.ev.nm||'موظف')} · ${esc(aT(h.ev.t||h.created_at))}</small></div>`).join(''):'<div class="empty">فيه تعديل بعد القفل، بس تفاصيله مش متسجّلة في السجل</div>'}
+ catch(e){$('edL').innerHTML=`<div class="empty">${esc(authErr(e))}</div>`}}
+$('edX').onclick=()=>$('edD').classList.remove('on');
 /* deleted counts: kept on the server 60 days as a backup, then gone for good */
 function admDelRender(){
- $('admL').innerHTML=`<div class="ro" style="margin-top:10px">أي جرد بيتمسح بيتحفظ هنا ${KEEP_DAYS} يوم، تقدر ترجّعه زي ما كان بالكميات والملاحظات. بعدها بيتمسح لوحده، أو امسحه انت نهائي قبلها.</div>`+
-  (admDel.length?admDel.map(r=>{const d=r.deleted_at?new Date(r.deleted_at):null;
-   return `<div class="ar"><div class="arh"><b>${esc(sheetName(r))}</b><span class="tag t-short">اتمسح</span></div>
-    <small>${esc(r.by||r.owner_name||'')} · اتجرد <b class="num">${r.n_done}</b> من <span class="num">${r.n_items}</span></small>
-    <small>اتمسح ${d&&!isNaN(d)?esc(ymd(d)):''} · فاضل <b class="num">${daysLeft(r.deleted_at)}</b> يوم</small>
-    <div class="row2"><button class="bt pri" data-restore="${esc(r.id)}" type="button">رجّعه</button><button class="bt dng" data-purge="${esc(r.id)}" type="button">امسحه نهائي</button></div></div>`}).join(''):'<div class="empty">مفيش حاجة اتمسحت</div>')}
+ $('admL').innerHTML=`<p class="adq">الجرد اللي بيتمسح بيفضل هنا ${KEEP_DAYS} يوم، وبعدها بيتمسح نهائي لوحده.</p>`+
+  (admDel.length?'<div class="adl">'+admDel.map(r=>{const n=admN(r);
+   return `<div class="ad"><div class="adr del"><b class="adN">${esc(sheetName(r))}</b><span class="adw"><span>${esc(r.by||r.owner_name||'')}</span></span><small>اتجرد <span class="num">${n.d}</span> من <span class="num">${n.all}</span></small><small>اتمسح ${esc(aT(r.deleted_at))} · فاضل <span class="num">${daysLeft(r.deleted_at)}</span> يوم</small><div class="ada"><button class="bt" data-restore="${esc(r.id)}" type="button">رجّعه</button>${dots('d',r.id,sheetName(r))}</div></div></div>`}).join('')+'</div>':'<div class="empty">مفيش حاجة اتمسحت</div>')}
 async function admRestore(id,b){const r=admDel.find(x=>x.id===id);if(!r)return;
  if(!(await confirmBox('ترجّع '+sheetName(r)+'؟','هيرجع زي ما كان بكل الكميات والملاحظات، وهيظهر تاني عند '+(r.by||r.owner_name||'صاحبه')+'.','رجّعه')))return;
- busy(b,true,'…');try{await CL.rest.rpc('restore_sheet',{sid:id});toast('رجع '+sheetName(r));await admLoad()}catch(e){toast(authErr(e));busy(b,false,'رجّعه')}}
+ busy(b,true,'…');try{await CL.rest.rpc('restore_sheet',{sid:id});toast('رجع '+sheetName(r));await admLoad(true)}catch(e){toast(authErr(e));busy(b,false,'رجّعه')}}
 /* approve a closed count: after this nobody can change it */
-async function admApprove(id,b){const r=admRows.find(x=>x.id===id);if(!r)return;
- if(!(await confirmBox('تعتمد '+sheetName(r)+'؟',(r.edited_after_close?'الجرد ده اتعدّل بعد ما اتقفل — راجعه الأول. ':'')+'بعد الاعتماد محدش هيقدر يعدّل فيه، ولا انت. هيفضل للمشاهدة والتصدير لحد ما يتمسح لوحده بعد 60 يوم من النهارده.','اعتمده')))return;
+async function admApprove(id,b){const r=admRows.find(x=>x.id===id);if(!r)return;const left=admN(r).left;
+ if(!(await confirmBox('تعتمد '+sheetName(r)+'؟',(left?'لسه '+left+' صنف متجردش. ':'')+'بعد الاعتماد محدش هيقدر يعدّل فيه، ولا انت. هيفضل للمشاهدة والتصدير لحد ما يتمسح لوحده بعد 60 يوم من النهارده.',left?'اعتمده برضه':'اعتمده')))return;
  busy(b,true,'…');try{await CL.rest.rpc('approve_sheet',{sid:id});const now=new Date().toISOString();
   if(months[id]){months[id].approved=now;saveMonthRaw(id);if(id===cur)setMonth(cur)}
   logH({k:'approve',x:sheetName(r),mm:id,ml:sheetName(r)});
-  await fx('close',sheetName(r),'اتعمد الجرد','معتمد');toast('اتعمد '+sheetName(r));await admLoad()}catch(e){toast(authErr(e));busy(b,false,'اعتمد الجرد')}}
+  await fx('close',sheetName(r),'اتعمد الجرد','معتمد');toast('اتعمد '+sheetName(r));await admLoad(true)}catch(e){toast(authErr(e));busy(b,false,'اعتمد')}}
 /* delete for good right away, without waiting the 60 days (deleted or closed counts only) */
-async function admPurge(id,b){const r=admDel.find(x=>x.id===id)||admRows.find(x=>x.id===id);if(!r)return;
+async function admPurge(id){const r=admDel.find(x=>x.id===id)||admRows.find(x=>x.id===id);if(!r)return;
  if(!(await confirmBox('تمسح '+sheetName(r)+' نهائي؟','هيتمسح من السيرفر بكل الكميات والملاحظات، ومش هيتحفظ منه نسخة. الخطوة دي مش هترجع خالص.','امسحه نهائي')))return;
- busy(b,true,'…');try{await CL.rest.rpc('purge_sheet',{sid:id});await fx('trash',sheetName(r),'اتمسح نهائي');if(months[id])dropLocal(id);if(!months[cur])setMonth(latest());toast('اتمسح نهائي');await admLoad()}catch(e){toast(authErr(e));busy(b,false,'امسحه نهائي')}}
-const roleSel=(v,attr)=>`<select class="sel" ${attr}>${['counter','super','admin'].map(r=>`<option value="${r}"${r===v?' selected':''}>${ROLES[r]}</option>`).join('')}</select>`;
-function admUsersRender(){const myEmail=(CL.profile?.email||'').toLowerCase();const byEmail=new Map(admProfs.map(p=>[String(p.email||'').toLowerCase(),p]));const st=strangers();
- const form=`<div class="ar addu"><b>ضيف إيميل</b><small>اللي إيميله في القايمة يقدر يدخل بجوجل أو بالباسورد اللي انت عاملهوله في Supabase.</small>
-  <input class="srch" id="auE" type="email" inputmode="email" dir="ltr" placeholder="name@gmail.com" autocomplete="off">
-  <div class="row2"><input class="srch" id="auN" placeholder="الاسم (اختياري)">${roleSel('counter','id="auR"')}</div>
-  <button class="bt pri" id="auGo" type="button">ضيف</button></div>`;
- const row=a=>{const p=byEmail.get(a.email);const me=a.email===myEmail;
-  return `<div class="ar"><div class="arh"><span class="nmr"><b>${esc(p?.name||a.name||a.email.split('@')[0])}</b><button class="nme" data-nm="${esc(a.email)}" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>تعديل الاسم</button></span><span class="tag ${p?'t-done':'t-none'}">${p?'دخل قبل كده':'لسه مدخلش'}</span></div><small dir="ltr" style="text-align:right">${esc(a.email)}</small>`+
-   (me?`<small>ده انت · ${ROLES[a.role]}</small>`:`<div class="row2">${roleSel(a.role,`data-re="${esc(a.email)}"`)}<button class="bt dng" data-rm="${esc(a.email)}" type="button">شيل</button></div>`)+'</div>'};
- $('admL').innerHTML=form+
-  (st.length?`<div class="hd2">حاولوا يدخلوا ومش في القايمة (${st.length})</div>`+st.map(p=>`<div class="ar"><div class="arh"><b>${esc(p.name||'—')}</b></div><small dir="ltr" style="text-align:right">${esc(p.email)}</small><button class="bt" data-addp="${esc(p.email)}" data-n="${esc(p.name||'')}" type="button">ضيفه كموظف</button></div>`).join(''):'')+
-  `<div class="hd2">الإيميلات المسموحة (${admAllow.length})</div>`+admAllow.map(row).join('')}
-async function allowAdd(email,role,name){email=String(email||'').trim().toLowerCase();
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('اكتب إيميل صحيح');$('auE')?.focus();return}
+ try{await CL.rest.rpc('purge_sheet',{sid:id});await fx('trash',sheetName(r),'اتمسح نهائي');if(months[id])dropLocal(id);if(!months[cur])setMonth(latest());toast('اتمسح نهائي');await admLoad(true)}catch(e){toast(authErr(e))}}
+/* accounts: requests, the ones turned down, then who's allowed */
+const seenOf=e=>{const p=admProfs.find(x=>emOf(x)===e);return p?admSeen?.[p.id]||p.created_at:null};
+const acName=e=>admProfs.find(x=>emOf(x)===e)?.name||admAllow.find(a=>a.email===e)?.name||e.split('@')[0];
+function admUsersRender(){const st=strangers().sort((a,b)=>String(seenOf(emOf(b))).localeCompare(String(seenOf(emOf(a)))));const rj=$('admL').querySelector('details')?.open;
+ const row=(e,when,act)=>`<div class="ad"><div class="adr acc"><span class="adN"><b>${esc(acName(e))}</b><small dir="ltr">${esc(e)}</small></span><small class="adsn">${when}</small><div class="ada">${act}</div></div></div>`;
+ $('admL').innerHTML=(st.length?`<h4 class="ad4">طلبات مستنية <em class="num">${st.length}</em></h4><div class="adl">`+st.map(p=>row(emOf(p),'آخر محاولة '+esc(aT(seenOf(emOf(p)))),`<button class="bt pri" data-acc="${esc(emOf(p))}" type="button">قبول</button><button class="bt" data-rej="${esc(emOf(p))}" type="button">رفض</button>`)).join('')+'</div>':'')+
+  (admRej.length?`<details class="adj"${rj?' open':''}><summary>المرفوضين (<span class="num">${admRej.length}</span>)</summary><div class="adl">`+admRej.map(x=>row(x.email,'اترفض '+esc(aT(x.at)),`<button class="bt" data-acc="${esc(x.email)}" type="button">قبول</button>${dots('r',x.email,acName(x.email))}`)).join('')+'</div></details>':'')+
+  `<div class="adh acch"><h4 class="ad4">المسموحلهم (<span class="num">${admAllow.length}</span>)</h4><input class="srch" id="admS" type="search" placeholder="بحث بالاسم أو الإيميل" aria-label="بحث في الحسابات" value="${esc(admQ)}"><button class="bt pri" id="auNew" type="button">+ ضيف حساب</button></div><div class="adl" id="admA"></div>`;
+ admAllowRender()}
+function admAllowRender(){const me=(CL.profile?.email||'').toLowerCase(),q=norm(admQ),R=['admin','super','counter'];
+ const L=admAllow.filter(a=>!q||norm(acName(a.email)+' '+a.email).includes(q)).sort((a,b)=>R.indexOf(a.role)-R.indexOf(b.role)||acName(a.email).localeCompare(acName(b.email),'ar'));
+ $('admA').innerHTML=L.map(a=>{const s=seenOf(a.email),mine=a.email===me;
+  return `<div class="ad"><div class="adr acc al"><span class="adN"><b>${esc(acName(a.email))}${mine?' <span class="tag t-none">انت</span>':''}</b><small dir="ltr">${esc(a.email)}</small></span><small class="adsn">${s?'آخر دخول '+esc(aT(s)):'لسه مدخلش'}</small><div class="ada">${mine?`<span class="adro">${ROLES[a.role]}</span>`:`<select class="sel" data-re="${esc(a.email)}" aria-label="${esc('دور '+acName(a.email))}">${['counter','super','admin'].map(r=>`<option value="${r}"${r===a.role?' selected':''}>${ROLES[r]}</option>`).join('')}</select>`}${dots('u',a.email,acName(a.email))}</div></div></div>`}).join('')||'<div class="empty">مفيش حساب بالاسم ده</div>'}
+/* add an account, or accept someone who asked: the same drawer, with the role */
+let auFor=null;
+function auOpen(e){auFor=e||null;$('auT').textContent=e?'قبول '+acName(e):'ضيف حساب';$('auP').textContent=e?'اختار الدور، وهيقدر يدخل على طول.':'اللي إيميله هنا يقدر يدخل بجوجل، أو بالباسورد اللي انت عاملهوله في Supabase.';
+ $('auE').value=e||'';$('auE').readOnly=!!e;$('auE').classList.remove('bad');$('auN').value=e?acName(e):'';$('auN').parentElement.hidden=!!e;$('auR').value='counter';$('auGo').textContent=e?'قبول':'ضيف';$('auD').classList.add('on');setTimeout(()=>$(e?'auR':'auE').focus(),250)}
+async function auSave(){const email=$('auE').value.trim().toLowerCase(),role=$('auR').value,name=$('auN').value.replace(/\s+/g,' ').trim();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('اكتب إيميل صحيح');$('auE').classList.add('bad');return $('auE').focus()}
  if(admAllow.some(a=>a.email===email))return toast('الإيميل ده موجود في القايمة');
  if(role==='admin'&&!(await confirmBox('تخلّيه أدمن؟',email+' هيقدر يشوف كل الجرد ويعدّل قايمة الأصناف والإيميلات المسموحة.','أيوه')))return;
- try{await CL.rest.upsert('allowed',[{email,role,name:name||''}],'email');admAllow.push({email,role,name:name||''});admAllow.sort((a,b)=>a.email.localeCompare(b.email));toast('اتضاف '+email+' — '+ROLES[role])}
- catch(e){toast(authErr(e))}admRender()}
+ const b=$('auGo'),t=b.textContent;busy(b,true,'…');
+ try{await CL.rest.upsert('allowed',[{email,role,name:name||''}],'email');MEM=null;$('auD').classList.remove('on');toast((auFor?'اتقبل ':'اتضاف ')+email+' — '+ROLES[role]);await admLoad(true)}catch(e){toast(authErr(e))}finally{busy(b,false,t)}}
+$('auGo').onclick=auSave;$('auX').onclick=()=>$('auD').classList.remove('on');
+$('auD').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();auSave()}});
+async function admReject(email,b){busy(b,true,'…');try{await CL.rest.upsert('rejected',[{email}],'email');toast('اترفض '+acName(email)+' — تلاقيه في "المرفوضين"',4000);await admLoad(true)}catch(e){toast(authErr(e));busy(b,false,'رفض')}}
+async function admUnreject(email){try{await CL.rest.del('rejected','email=eq.'+enc(email));toast('رجع للطلبات');await admLoad(true)}catch(e){toast(authErr(e))}}
 async function allowRole(email,role){const a=admAllow.find(x=>x.email===email);if(!a)return;
  if(role==='admin'&&!(await confirmBox('تخلّيه أدمن؟',email+' هيقدر يشوف كل الجرد ويعدّل قايمة الأصناف والإيميلات المسموحة.','أيوه')))return admRender();
- try{await CL.rest.patch('allowed','email=eq.'+enc(email),{role});a.role=role;toast(email+': '+ROLES[role])}catch(e){toast(authErr(e))}admRender()}
-async function allowRemove(email){
- if(!(await confirmBox('تشيل الإيميل ده؟',email+' مش هيقدر يدخل التطبيق تاني. الجرد اللي سجّله هيفضل زي ما هو.','شيله')))return;
- try{await CL.rest.del('allowed','email=eq.'+enc(email));admAllow=admAllow.filter(a=>a.email!==email);toast('اتشال '+email)}catch(e){toast(authErr(e))}admRender()}
+ try{await CL.rest.patch('allowed','email=eq.'+enc(email),{role});a.role=role;toast(acName(email)+': '+ROLES[role])}catch(e){toast(admErr(e))}admRender()}
+const admErr=e=>/last admin/.test(e?.message||'')?'ده آخر أدمن — لازم يفضل فيه أدمن واحد على الأقل':/own (email|role)/.test(e?.message||'')?'متقدرش تعمل كده لنفسك':authErr(e);
+async function allowRemove(email){const had=!!seenOf(email);
+ if(!(await confirmBox('تشيل '+acName(email)+'؟','مش هيقدر يدخل التطبيق تاني'+(had?'، وهيتنقل للمرفوضين':'')+'. الجرد اللي سجّله واسمه في السجل هيفضلوا زي ما هم.','شيله')))return;
+ try{await CL.rest.del('allowed','email=eq.'+enc(email));MEM=null;toast('اتشال '+acName(email));await admLoad(true)}catch(e){toast(admErr(e))}}
 async function admSheet(id){/* bring someone else's count to this phone (view / export) */
  let m=months[id];
  if(!m){const s=CL.get('jard:sc',{});if(s[id]){delete s[id];CL.put('jard:sc',s)}}/* not here: load all of it */
  if(!m||!m.srv||viewing(m)){const r=(await CL.rest.sel('sheets','select=id,kind,owner,parts,deleted,closed_at,approved_at,updated_at,grp,data&id=eq.'+enc(id)))?.[0];if(!r)throw new Error('الجرد ده مش موجود');
   const ln=admRows.find(x=>x.id===id);months[id]=fromRow({...r,owner_name:ln?.owner_name},months[id]);saveMonthRaw(id)}
  await pullSheetData(id);return months[id]}
-$('admL').onclick=async e=>{const o=e.target.closest('[data-open]'),x=e.target.closest('[data-xls]');
- if(e.target.closest('#auGo'))return allowAdd($('auE').value,$('auR').value,$('auN').value.replace(/\s+/g,' ').trim());
- const nb=e.target.closest('[data-nm]');if(nb){const a=admAllow.find(x=>x.email===nb.dataset.nm),p=admProfs.find(x=>String(x.email||'').toLowerCase()===nb.dataset.nm);return nmOpen({id:p?.id||null,email:nb.dataset.nm,name:p?.name||a?.name||''})}
- const rm=e.target.closest('[data-rm]');if(rm)return allowRemove(rm.dataset.rm);
- const rs=e.target.closest('[data-restore]');if(rs)return admRestore(rs.dataset.restore,rs);
- const pg=e.target.closest('[data-purge]');if(pg)return admPurge(pg.dataset.purge,pg);
- const apv=e.target.closest('[data-approve]');if(apv)return admApprove(apv.dataset.approve,apv);
- const ap=e.target.closest('[data-addp]');if(ap)return allowAdd(ap.dataset.addp,'counter',ap.dataset.n);
- const id=o?.dataset.open||x?.dataset.xls;if(!id)return;const b=o||x;busy(b,true,'…');
- const was=viewing(months[cur])?null:cur;
- try{await admSheet(id);setMonth(id);if(x){const L=lbl(id);try{await expRun();toast('اتصدّر '+L)}finally{if(was!==id)setMonth(months[was]?was:backId())}}else{$('adm').classList.remove('on');toast('اتفتح '+lbl(id))}}
- catch(err){dropViewed();toast(err.net?'محتاج نت':err.message||'حصلت مشكلة')}finally{busy(b,false,o?'افتح':'صدّر اكسيل')}};
-$('admL').onchange=e=>{if(e.target.id==='admM'){admMonth=e.target.value;admRender()}else if(e.target.dataset.re)allowRole(e.target.dataset.re,e.target.value)};
-$('admL').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='auE'||e.target.id==='auN')){e.preventDefault();$('auGo').click()}});
-$('admC').onclick=e=>{const b=e.target.closest('[data-t]');if(b){admTab=b.dataset.t;admRender()}};
-$('admB').onclick=admOpen;$('admX').onclick=()=>$('adm').classList.remove('on');$('admR').onclick=admLoad;
+async function admGo(id,xls,b){const t=b?.textContent;if(b)busy(b,true,'…');const was=viewing(months[cur])?null:cur;
+ try{if(xls)toast('بيجهّز الملف…');await admSheet(id);setMonth(id);if(xls){const L=lbl(id);try{await expRun();toast('اتصدّر '+L)}finally{if(was!==id)setMonth(months[was]?was:backId())}}else{$('adm').classList.remove('on');toast('اتفتح '+lbl(id))}}
+ catch(err){dropViewed();toast(err.net?'محتاج نت':err.message||'حصلت مشكلة')}finally{if(b)busy(b,false,t)}}
+/* the ⋯ menu: everything that isn't the row's main button. Deleting lives only here, and always asks first */
+let admMb=null;
+function admMx(back){const m=$('admM');if(m.hidden)return;m.hidden=true;admMb?.setAttribute('aria-expanded','false');if(back)admMb?.focus();admMb=null}
+function admMenu(b){if(admMb===b)return admMx();admMx();const {dots:k,id}=b.dataset;let L=[];
+ if(k==='s'){const r=admRows.find(x=>x.id===id),s=admSt(r);
+  L=[s==='wait'&&['افتح',()=>admGo(id)],[admOn.has(id)?'اقفل التفاصيل':'التفاصيل',()=>admMore(id)],['صدّر اكسيل',()=>admGo(id,true)],r.grp&&!r.closed_at&&!r.approved_at&&['اقفل الجرد كله',async()=>{if(await closeAll(id))await admLoad(true)}],r.closed_at&&['امسحه نهائي',()=>admPurge(id),1]]}
+ else if(k==='d')L=[['امسحه نهائي',()=>admPurge(id),1]];
+ else if(k==='r')L=[['رجّعه للطلبات',()=>admUnreject(id)]];
+ else if(k==='u'){const p=admProfs.find(x=>emOf(x)===id);L=[['تعديل الاسم',()=>nmOpen({id:p?.id||null,email:id,name:acName(id)})],id!==(CL.profile?.email||'').toLowerCase()&&['شيل',()=>allowRemove(id),1]]}
+ L=L.filter(Boolean);const m=$('admM');m.innerHTML=L.map((x,i)=>`<button role="menuitem" type="button" data-mi="${i}"${x[2]?' class="dng"':''}>${x[0]}</button>`).join('');
+ m.onclick=e=>{const i=e.target.closest('[data-mi]');if(!i)return;admMx();L[+i.dataset.mi][1]()};
+ m.hidden=false;admMb=b;b.setAttribute('aria-expanded','true');const q=b.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
+ m.style.left=Math.max(8,Math.min(q.left,innerWidth-w-8))+'px';m.style.top=(q.bottom+h+8>innerHeight?Math.max(8,q.top-h-4):q.bottom+4)+'px';m.firstElementChild.focus({preventScroll:true})}
+$('admM').onkeydown=e=>{const I=[...$('admM').children],i=I.indexOf(document.activeElement);if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();I[(i+(e.key==='ArrowDown'?1:-1)+I.length)%I.length].focus()}else if(e.key==='Escape'){e.stopPropagation();admMx(true)}else if(e.key==='Tab')admMx()};
+document.addEventListener('click',e=>{if(!e.target.closest('#admM,[data-dots]'))admMx()});
+$('admL').addEventListener('scroll',()=>admMx(),{passive:true});addEventListener('resize',()=>admMx());
+$('admL').onclick=e=>{const g=k=>e.target.closest('[data-'+k+']');let b;
+ if(b=g('dots'))return admMenu(b);
+ if(b=g('f')){admF=b.dataset.f;return admRender()}
+ if(e.target.closest('#auNew'))return auOpen();
+ if(b=g('acc'))return auOpen(b.dataset.acc);if(b=g('rej'))return admReject(b.dataset.rej,b);
+ if(b=g('asg'))return admAsg(b.dataset.id,b.dataset.asg,b);if(b=g('reo'))return admReopen(b.dataset.id,b.dataset.reo,b);
+ if(b=g('ed'))return admEdits(b.dataset.ed);if(b=g('more'))return admMore(b.dataset.more);
+ if(b=g('restore'))return admRestore(b.dataset.restore,b);if(b=g('approve'))return admApprove(b.dataset.approve,b);
+ if(b=g('open'))return admGo(b.dataset.open,false,b)};
+$('admL').onchange=e=>{if(e.target.id==='admMo'){admMonth=e.target.value;admF='all';admRender()}else if(e.target.dataset.re)allowRole(e.target.dataset.re,e.target.value)};
+$('admL').addEventListener('input',e=>{if(e.target.id==='admS'){admQ=e.target.value;admAllowRender()}});
+$('admC').onclick=e=>{const b=e.target.closest('[data-t]');if(b){admTab=b.dataset.t;$('admL').scrollTop=0;admRender()}};
+$('admB').onclick=admOpen;$('admX').onclick=()=>{admMx();$('adm').classList.remove('on')};$('admR').onclick=()=>admLoad();
 
 /* backup */
 /* ---------- ERP file: the branch count into the sheet downloaded from ERPNext (the work itself is in js/erp.js) ----------
@@ -1806,14 +1911,15 @@ async function srvAll(step){
  await CL.flush().catch(()=>{});/* what's on this device and hasn't gone up yet */
  step('الجرود');const R=await selAll('sheets','select=id,kind,owner,parts,deleted,closed_at,approved_at,updated_at,grp,data&order=id.asc',50);
  const PF=await selAll('profiles','select=id,name,email&order=id.asc'),AL=await selAll('allowed','select=email,role,name&order=email.asc');const nm=new Map(PF.map(p=>[p.id,p.name||p.email]));
- const o={v:2,all:1,at:new Date().toISOString(),months:{},counts:{},notes:{},sg:{},ph:{},phf:{},asg:{},hist:[],cat:getCat('br'),catEq:getCat('eq'),people:PF,allowed:AL};
- for(const r of R){const m=fromRow(r);delete m.srv;delete m.foreign;m.ownerName=nm.get(r.owner)||'';if(r.deleted)m.deleted=1;o.months[r.id]=m;o.counts[r.id]={};o.notes[r.id]={};o.sg[r.id]=[];o.ph[r.id]=[];o.asg[r.id]=[]}
+ const o={v:2,all:1,at:new Date().toISOString(),months:{},counts:{},notes:{},sg:{},ph:{},phf:{},asg:{},done:{},hist:[],cat:getCat('br'),catEq:getCat('eq'),people:PF,allowed:AL};
+ for(const r of R){const m=fromRow(r);delete m.srv;delete m.foreign;m.ownerName=nm.get(r.owner)||'';if(r.deleted)m.deleted=1;o.months[r.id]=m;o.counts[r.id]={};o.notes[r.id]={};o.sg[r.id]=[];o.ph[r.id]=[];o.asg[r.id]=[];o.done[r.id]=[]}
  const each=async(t,q,f)=>{for(const r of await selAll(t,q))if(o.months[r.sheet_id])f(r,r.sheet_id)};
  await each('sheet_items','select=id,sheet_id,item&order=id.asc',(r,s)=>{const it={...r.item,xi:1};if(!it.id)it.id=r.id;addExtra(o.months[s],it)});
  step('الكميات');await each('entries','select=id,sheet_id,k,user_id,e,v,z,t&deleted=eq.false&order=id.asc',(r,s)=>{const c=o.counts[s],x=c[r.k]||(c[r.k]={entries:[],total:0});const e={id:r.id,e:r.e,v:+r.v,t:r.t,u:r.user_id};if(r.z)e.z=1;x.entries.push(e)});
  for(const c of Object.values(o.counts))for(const x of Object.values(c)){x.entries.sort((a,b)=>String(a.t).localeCompare(String(b.t)));x.total=Math.round(x.entries.reduce((a,e)=>a+e.v,0)*1e6)/1e6}
  await each('notes','select=sheet_id,k,txt&order=sheet_id.asc,k.asc',(r,s)=>{if(r.txt)o.notes[s][r.k]=r.txt});
  await each('assign','select=sheet_id,g,user_id,active&order=sheet_id.asc,g.asc,user_id.asc',(r,s)=>o.asg[s].push({g:r.g,u:r.user_id,a:!!r.active}));
+ await each('unit_done','select=sheet_id,g,user_id,at,forced&order=sheet_id.asc,g.asc,user_id.asc',(r,s)=>o.done[s].push({g:r.g,u:r.user_id,at:r.at,f:r.forced?1:0}));
  await each('signs','select=id,sheet_id,name,place,img,t,user_id&deleted=eq.false&order=id.asc',(r,s)=>o.sg[s].push({id:r.id,n:r.name,p:r.place||null,img:r.img,t:r.t,u:r.user_id}));
  step('السجل');o.hist=(await selAll('history','select=id,user_id,ev,created_at&order=created_at.asc,id.asc')).map(r=>({...r.ev,id:r.id,by:r.user_id}));
  const P=[];await each('photos','select=id,sheet_id,k,cap,t,user_id&deleted=eq.false&order=id.asc',(r,s)=>{const p={id:r.id,k:r.k||null,cap:r.cap||'',t:r.t,u:r.user_id,up:1};o.ph[s].push(p);P.push([s,p])});
