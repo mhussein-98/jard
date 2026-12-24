@@ -425,7 +425,7 @@ function latest(){const ks=Object.keys(months).filter(k=>!months[k].closed&&!vie
 /* counts list: tap the title in the header. Open counts first, then closed ones (export lives here) */
 function doneOf(id){const cc=id===cur?counts:(()=>{try{return JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}catch(e){return {}}})();
  const ks=new Set(itemsOf(id).map(key));let n=0;for(const [k,x] of Object.entries(cc))if(ks.has(k)&&x?.entries?.length)n++;return n}
-function monthSel(){const n=Object.values(months).filter(m=>!viewing(m)).length;$('clS').textContent=n?n+' جرد على الموبايل ده — افتح أو صدّر اكسيل':'لسه مفيش جرد';if($('cl').classList.contains('on'))clRender()}
+function monthSel(){const n=Object.values(months).filter(m=>!viewing(m)).length;$('clS').textContent=n?n+' جرد على الجهاز ده — افتح أو صدّر اكسيل':'لسه مفيش جرد';if($('cl').classList.contains('on'))clRender()}
 function clRow(m){const n=itemsOf(m.id).length,d=doneOf(m.id),p=n?Math.floor(d/n*100):0;
  const tag=m.approved?'<span class="tag t-appr">اتعمد ✓</span>':m.closed?'<span class="tag t-lock">مقفول</span>':`<span class="tag ${p>=100?'t-done':p?'t-over':'t-none'}">${p>=100?'خلص':p?'شغال':'لسه'}</span>`;
  const locs=IND(m)?0:new Set(m.items.map(i=>i.w)).size;
