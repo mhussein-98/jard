@@ -921,13 +921,14 @@ async function finishUnit(id,g){const m=months[id];if(!m?.grp||!myGroups(id).has
  else if(!(await confirmBox('خلّصت '+g+'؟','ال'+w+(m.as?' ده هيتقفل لوحده':' دي هتتقفل لوحدها')+'، وباقي '+UW(m).many+' تفضل زي ما هي. وهتفضل تقدر تسجّل وتعدّل لحد ما الأدمن يعتمد الجرد.','أيوه خلّصت')))return;
  try{await CL.rest.rpc('finish_unit',{sid:id,unit:g});logH({k:'unit',x:g,mm:id,ml:lbl(id)});if(syncing)await syncing;await sync();finRender();
   toast(unitAt(id,g)?'✓ اتقفل '+g:'✓ اتسجّل إنك خلّصت '+g+' — هيتقفل لما زمايلك يخلّصوا',4000)}catch(e){toast(authErr(e))}}
-/* the buttons in the reports tab: one per location that's mine */
+/* the buttons in the reports tab: one per location that's mine; waits for a first entry */
+const CHK='<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>';
 function finRender(){const m=months[cur],g=m?.grp&&CLOUD&&!m.approved&&!m.bk?[...myGroups(cur)]:[];$('finB').hidden=!g.length;if(!g.length){$('finB').innerHTML='';return}
  const cc=counts,D=dnRows(cur),me=ME();
  $('finB').innerHTML='<h4 class="vh4">'+(m.as?'المواقع اللي عليك':'المجموعات اللي عليك')+'</h4><div class="fing">'+g.map(x=>{const l=m.items.filter(i=>unitOf(i)===x),d=l.filter(i=>cc[key(i)]?.entries?.length).length,at=unitAt(cur,x),my=D.find(r=>r.g===x&&r.u===me)?.at;
   return at||my?`<div class="finr"><b>✓ ${at?'اتقفل':'خلّصت'} ${esc(x)}</b><small>${esc(aT(at||my))}${at?'':' · مستني زمايلك يخلّصوا'} · تقدر تعدّل لحد الاعتماد</small></div>`
-   :`<button class="tile finb" data-fin="${esc(x)}" type="button"><span>خلّصت ${esc(x)}</span><small>اتجرد <span class="num">${d}</span> من <span class="num">${l.length}</span></small></button>`}).join('')+'</div>'}
-$('finB').onclick=async e=>{const b=e.target.closest('[data-fin]');if(!b||b.disabled)return;b.disabled=true;try{await finishUnit(cur,b.dataset.fin)}finally{b.disabled=false}};
+   :`<button class="tile finb${d?'':' off'}" data-fin="${esc(x)}" type="button"${d?'':' aria-disabled="true"'}><span class="ti">${CHK}</span><span class="expx"><span>إنهاء جرد ${esc(x)}</span><small>تم جرد <span class="num">${d}</span> من <span class="num">${l.length}</span> صنف</small><i class="fbar"><b style="width:${l.length?Math.max(d?2:0,Math.floor(d/l.length*100)):0}%"></b></i></span></button>`}).join('')+'</div>'}
+$('finB').onclick=async e=>{const b=e.target.closest('[data-fin]');if(!b||b.disabled)return;if(b.classList.contains('off')){toast('سجّل صنف واحد على الأقل في '+b.dataset.fin+' الأول');return}b.disabled=true;try{await finishUnit(cur,b.dataset.fin)}finally{b.disabled=false}};
 /* the admin closes everything that's still open, knowing how much that is */
 async function closeAll(id){const m=months[id];if(!isAdmin())return false;if(!(await upWait()))return false;
  let U;try{U=await CL.rest.rpc('units_of',{sid:id})}catch(e){toast(authErr(e));return false}
@@ -1222,7 +1223,7 @@ function ownApply(){isOwnerF=isAdmin();const b=document.body.classList;b.toggle(
 const roMsg=()=>{const m=months[cur];if(!m)return 'ابدأ جرد الأول';if(m.bk)return 'دي نسخة احتياطية — للمشاهدة والتصدير بس';if(m.approved)return 'الجرد ده اتعمد — للمشاهدة والتصدير بس';if(IND(m))return 'ده جرد '+(m.by||m.ownerName||'موظف تاني')+' — للمشاهدة بس';return 'انت مش من المشاركين في جرد المخزن ده'};
 function roApply(){const m=months[cur];const ro=!!m&&!canWrite(m);document.body.classList.toggle('ro',ro);document.body.classList.toggle('canman',!!m&&canManage(m));
  {const v=viewing(m);$('vwb').hidden=!v;if(v){$('vwT').textContent=m.bk?'نسخة احتياطية بتاريخ '+ymd(new Date(m.bk))+' — للمشاهدة بس':'بتتفرج على جرد '+(m.by||m.ownerName||'موظف تاني')+(m.approved?' · اتعمد':m.closed?' · مقفول':'');$('vwX').textContent=m.bk?'اقفل النسخة':'ارجع للوحة الأدمن'}}
- $('roNote').textContent=ro?roMsg():'';$('closeB').hidden=!(m&&!m.closed&&canManage(m)&&(!m.grp||!CLOUD||isAdmin()));$('closeT').textContent=m?.grp?'قفل الجرد كله':'قفل الجرد';$('closeS').textContent=m?.grp?'كل '+UW(m).many+' مرة واحدة، بعد تأكيد':'لما تخلص — هتفضل تقدر تعدّل لحد ما الأدمن يعتمده';finRender();$('exp').hidden=!(m&&(m.closed||isAdmin()));$('pdfB').hidden=!m;sgTile();
+ $('roNote').textContent=ro?roMsg():'';$('closeB').hidden=!(m&&!m.closed&&canManage(m)&&(!m.grp||!CLOUD||isAdmin()));$('closeT').textContent=m?.grp?'قفل الجرد بالكامل':'قفل الجرد';$('closeS').textContent=m?.grp?'جميع '+UW(m).many+' دفعة واحدة (يتطلب تأكيد)':'لما تخلص — هتفضل تقدر تعدّل لحد ما الأدمن يعتمده';finRender();$('exp').hidden=!(m&&(m.closed||isAdmin()));$('pdfB').hidden=!m;sgTile();
  $('delSheet').hidden=!m||viewing(m)||(CLOUD&&m.closed&&canManage(m)&&!isAdmin());$('ppB').hidden=!(CLOUD&&m&&!IND(m)&&m.owner&&canManage(m));
  if(m&&!IND(m)){$('ppBt').textContent=m.grp?'توزيع '+UW(m).many:'المشاركين في جرد المخزن';$('ppBs').textContent=m.grp?'مين يجرد كل '+UW(m).one:'مين يقدر يشوف الجرد ده ويسجّل فيه'}}
 const ROLES={pending:'مش مفعّل',counter:'موظف',super:'مشرف',admin:'أدمن'};
@@ -1690,7 +1691,7 @@ async function admMore(id){if(admOn.has(id)){admOn.delete(id);return admRender()
 /* give a location to someone, right from the panel */
 async function admAsg(id,g,b){busy(b,true,'…');try{await members();if(!months[id])await admSheet(id);dgeOpen(g,id,async()=>{await CL.flush().catch(()=>{});await admLoad(true)})}catch(e){toast(authErr(e))}finally{busy(b,false,'وزّع')}}
 async function admReopen(id,g,b){const r=admRows.find(x=>x.id===id);
- if(!(await confirmBox('تفتح '+g+' تاني؟','هيرجع مفتوح عند اللي عليه لحد ما يدوس "خلّصت" من جديد، والجرد هيرجع "شغال". الكميات زي ما هي.','افتحه')))return;
+ if(!(await confirmBox('تفتح '+g+' تاني؟','هيرجع مفتوح عند اللي عليه لحد ما يدوس "إنهاء الجرد" من جديد، والجرد هيرجع "شغال". الكميات زي ما هي.','افتحه')))return;
  busy(b,true,'…');try{await CL.rest.rpc('open_unit',{sid:id,unit:g});logH({k:'reopen',x:g,mm:id,ml:sheetName(r)});toast('اتفتح '+g);sync();await admLoad(true)}catch(e){toast(authErr(e));busy(b,false,'افتحه تاني')}}
 /* what changed after closing: item, change, who and when (from the history) */
 const EDK=['add','del','clr','wipe','zero','note','resp','additem'];

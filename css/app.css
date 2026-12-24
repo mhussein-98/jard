@@ -832,10 +832,17 @@ body.cloud:not(.isadm) .bkonly{display:none!important}
  @container list (max-width:640px){.gt th button{white-space:normal;line-height:1.25;text-align:start;padding-inline:6px}.gt td{padding-inline:6px}.gt .c-n{min-width:170px}.gt td.c-v{font-size:13.5px}}
 }
 /* ===== admin panel: compact rows on wide screens, small cards on phones ===== */
-#finB .fing{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
-#finB .finb{margin:0;gap:2px;min-height:56px;justify-content:center;overflow-wrap:anywhere}#finB .finb small{font-weight:400}
-/* the closing buttons: a grey a step darker than the other tiles, so they still stand out */
-#finB .finb,#vRep #closeB{background:light-dark(#d3d6db,#50555c);color:var(--ink);border-color:light-dark(#bfc3c9,#686e76)}#finB .finb small,#vRep #closeB small{color:light-dark(#474c52,#d6d9dd);opacity:1}#finB .finb:active,#vRep #closeB:active{background:light-dark(#c4c8ce,#5e636b)}#vRep #closeB .sh{stroke:light-dark(#747d88,#bcc4cd)}
+#finB .fing{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+/* finish a location (grey until something is counted, then green) and close the whole count (amber) */
+#finB .finb{flex-direction:row;align-items:center;gap:12px;margin:0;padding:14px;border-radius:14px;background:light-dark(#f8fafc,#171b21);border-color:light-dark(#e2e8f0,#2c343f);color:light-dark(#334155,#e2e8f0)}
+#finB .expx{min-width:0;overflow-wrap:anywhere;font-size:14.5px}#finB .finb small{color:light-dark(#5b6b80,#a3b1c4);margin-top:2px}
+#finB .finb .ti,#vRep #closeB .ti{flex:none;width:40px;height:40px;border-radius:10px}
+#finB .finb .ti{background:light-dark(#d1fae5,#0d3b2c);color:light-dark(#047857,#5fe0ad)}
+.fbar{display:block;height:6px;margin-top:8px;border-radius:9px;background:light-dark(#e2e8f0,#2c343f);overflow:hidden}.fbar b{display:block;height:100%;border-radius:9px;background:#10b981;transition:width .3s}
+#finB .finb.off{opacity:.75;cursor:not-allowed;transform:none}#finB .finb.off .ti{background:light-dark(#e2e8f0,#2c343f);color:light-dark(#64748b,#94a3b8);transform:none}
+#vRep #closeB{background:light-dark(#fffbeb,#2a1e08);border-color:light-dark(#fde68a,#5c4210);color:light-dark(#78350f,#fcd67a);box-shadow:0 1px 2px rgba(0,0,0,.05)}#vRep #closeB small{color:light-dark(#92500f,#d9b56b)}
+#vRep #closeB .ti{background:light-dark(#fef3c7,#47330c);color:light-dark(#d97706,#fbbf24)}
+#finB .finb:not(.off):hover{border-color:#10b981}#vRep #closeB:hover{border-color:#f59e0b}
 .finr{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:10px 14px;border-radius:16px;background:var(--grnBg)}.finr b{color:var(--grn);font-size:15px;overflow-wrap:anywhere}.finr small{color:var(--ink);opacity:.75;font-size:12.5px}
 .tag.t-wait{background:var(--accBg);color:light-dark(#8a3d08,#ffd2ad)}
 .adt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
