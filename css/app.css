@@ -898,3 +898,4 @@ body.cloud:not(.isadm) .bkonly{display:none!important}
 .bdg{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#1f5fd0;color:#fff;font:700 12px/20px Arial,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--card);display:grid;place-items:center}.bdg.ok{background:#11703c;padding:0}
 .fic svg{overflow:visible}.fic .p{fill:light-dark(#fff,#2a2a2a);stroke:light-dark(#c4c4c4,#5a5a5a);stroke-width:1.5}.fic .f{fill:light-dark(#ececec,#3a3a3a);stroke:light-dark(#c4c4c4,#5a5a5a);stroke-width:1.5}
 .clF{padding-top:4px}.clF .chip{height:44px;border-radius:22px;padding:0 16px}
+.fic .sh{stroke:#98a1ab}
