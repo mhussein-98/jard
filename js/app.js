@@ -51,7 +51,7 @@ const myGroups=sid=>{const me=ME();return new Set(asgRows(sid).filter(x=>x.a&&x.
 const isMgr=m=>!CLOUD||!m?.owner||m.owner===ME()||canWh();
 const grpLimited=m=>!!m&&!!m.grp&&!isMgr(m);
 function itemsOf(id){const m=months[id];if(!m)return [];if(!grpLimited(m))return m.items;
- const c=itMemo[id];if(c&&c.list===m.items&&c.v===ASGV)return c.out;const g=myGroups(id);const out=m.items.filter(i=>g.has(unitOf(i)));itMemo[id]={list:m.items,v:ASGV,out};return out}
+ const c=itMemo[id];if(c&&c.list===m.items&&c.n===m.items.length&&c.v===ASGV)return c.out;const g=myGroups(id);const out=m.items.filter(i=>g.has(unitOf(i)));itMemo[id]={list:m.items,n:m.items.length,v:ASGV,out};return out}
 const items=()=>itemsOf(cur);
 /* the admin or supervisor of a count by groups/locations: "الجرد" and "المراجعة" start with what they gave themselves, with a switch to see all.
    Reports, the assignment screen, closing and export still use everything */
@@ -640,8 +640,8 @@ $('phBd').onclick=async()=>{const id=phCur;const a=phAll(cur);const p=a.find(x=>
 $('sgB').onclick=()=>{if(!months[cur])return;sgRender();$('sgv').classList.add('on')};
 $('sgX').onclick=()=>$('sgv').classList.remove('on');
 $('sgNew').onclick=async()=>{const m=months[cur];if(!canSignM(m))return toast(roMsg());const P=signPlaces(m);
- if(P.req&&!P.list.length)return toast('مفيش جروب متوزع عليك تمضي عليه');
- const r=await JardSign.open({title:'إمضاء — '+lbl(cur),places:P.list,other:P.other,placeReq:P.req,placeWord:P.word,placeHead:IND(m)?'بيمضي بصفته':'الجروب',place:P.list.length===1?P.list[0]:'',names:[...new Set(sigs(cur).map(g=>g.n))],toast});
+ if(P.req&&!P.list.length)return toast('مفيش '+UW(m).one+' متوزع عليك تمضي عليه');
+ const r=await JardSign.open({title:'إمضاء — '+lbl(cur),places:P.list,other:P.other,placeReq:P.req,placeWord:P.word,placeHead:IND(m)?'بيمضي بصفته':P.word,place:P.list.length===1?P.list[0]:'',names:[...new Set(sigs(cur).map(g=>g.n))],toast});
  if(!r||cur!==m.id)return;const g={id:newId(),n:r.name,p:r.place,img:r.img,t:new Date().toISOString(),u:ME()};
  const a=sigsAll(cur);a.push(g);if(!sigsPut(cur,a))return;qSign(cur,g);logH({k:'sign',x:g.n,p:g.p||''});sgRender();sgTile();toast('✓ اتحفظ إمضاء '+g.n)};
 $('sgL').onclick=async e=>{const b=e.target.closest('[data-sgd]');if(!b)return;const m=months[cur];const a=sigsAll(cur);const g=a.find(x=>x.id===b.dataset.sgd);if(!g||!canDelSig(m,g))return;
@@ -928,6 +928,8 @@ $('aiGo').onclick=()=>{if(!canWrite()){$('ai').classList.remove('on');return toa
  /* a participant (not the uploader) adding to the warehouse count: the item goes up on its own */
  if(CLOUD&&!isBr()&&!canManage()){it.xi=1;qItem(cur,it)}
  {const arr=months[cur].items;let at=-1;arr.forEach((x,i)=>{if(x.g===g)at=i});arr.splice(at<0?arr.length:at+1,0,it)}saveMonth(cur);logH({k:'additem',c:it.c,n:it.n,w:it.w,u});
+ /* a filter that would hide the new item goes off */
+ if(fG&&fG!==g)fG='';if(fS!=='none')fS='all';if(fA&&!inArea(it))fA='';saveUI();
  $('ai').classList.remove('on');head();filters();render();
  if(aiFrom==='sheet'&&openKey)jump(it);else{fQ='';$('q').value='';render();openSheet(it)}
  toast('اتضاف '+n)};
@@ -1147,23 +1149,23 @@ function qEntries(sid,k,prevE,newE){if(!onSrv(sid))return;const me=ME();
   else CL.enqueue({key:'e:'+e.id,table:'entries',mode:'patch',q:'id=eq.'+enc(e.id),row:{deleted:true}})}
  kick()}
 /* ---------- signatures: the chef (or a group's responsible in the warehouse) signs on the phone. Kept per count under 'jard:sg:'+id,
-   sent to the server, shown at the end of the PDF. Not on the assets count. A signature locks nothing: counting goes on as before ---------- */
+   sent to the server, shown at the end of the PDF. Assets: one per location. A signature locks nothing: counting goes on as before ---------- */
 function sigsAll(id){try{return JSON.parse(ls?.getItem('jard:sg:'+id)||'[]')}catch(e){return []}}
 const sigs=id=>sigsAll(id).filter(s=>!s.d).sort((a,b)=>String(a.t).localeCompare(String(b.t)));
 function sigsPut(id,a){try{ls?.setItem('jard:sg:'+id,JSON.stringify(a));return true}catch(e){toast('مساحة التخزين مش كفاية');return false}}
 function qSign(sid,g){if(!onSrv(sid))return;CL.enqueue({key:'g:'+g.id,table:'signs',mode:'upsert',row:{id:g.id,sheet_id:sid,name:g.n,place:g.p||null,img:g.img,t:g.t,user_id:g.u||ME()}});kick()}
-const canSignM=m=>!!m&&!m.as&&canWrite(m);
-/* where it can be signed: a place in the branch (optional), a group in the warehouse (the ones this person can record in) */
+const canSignM=m=>!!m&&canWrite(m);
+/* where it can be signed: a place in the branch (optional), a group in the warehouse or a location in the assets (the ones this person can record in) */
 function signPlaces(m){if(IND(m))return {list:m.kind==='eq'?JardPDF.SIGN_EQ:JardPDF.SIGN_BR,other:false,req:true,word:'مين اللي بيمضي'};
- const gs=[...new Set(m.items.map(i=>i.g).filter(Boolean))];const mine=grpLimited(m)?myGroups(m.id):null;return {list:mine?gs.filter(g=>mine.has(g)):gs,other:false,req:true,word:'الجروب'}}
+ const gs=[...new Set(m.items.map(unitOf).filter(Boolean))];const mine=grpLimited(m)?myGroups(m.id):null;return {list:mine?gs.filter(g=>mine.has(g)):gs,other:false,req:true,word:m.as?'الموقع':'الجروب'}}
 const canDelSig=(m,g)=>canSignM(m)&&(IND(m)||!grpLimited(m)||myGroups(m.id).has(g.p));
 function phTile(){const m=months[cur];$('phB').hidden=!m;if(!m)return;const L=phLive(cur);const g=L.filter(p=>!p.k).length;
  $('phBs').textContent=L.length?(g?g+' مرفق للجرد كله':'مفيش مرفقات عامة')+(L.length-g?' · '+(L.length-g)+' صورة على الأصناف':''):'صور للجرد كله (فاتورة، كشف، التلاجة…) — بتظهر هنا بس'}
-function sgTile(){phTile();const m=months[cur];$('sgB').hidden=!m||!!m.as;if(!m||m.as)return;const n=sigs(cur).length;
- $('sgBs').textContent=n?n+(n===1?' إمضاء':n<=10?' إمضاءات':' إمضاء')+' — بتظهر في آخر الـ PDF':canSignM(m)?'الشيف يمضي على الموبايل، والإمضاء يظهر في آخر الجرد':'مفيش إمضاءات لسه'}
+function sgTile(){phTile();const m=months[cur];$('sgB').hidden=!m;if(!m)return;const n=sigs(cur).length;
+ $('sgBs').textContent=n?n+(n===1?' إمضاء':n<=10?' إمضاءات':' إمضاء')+' — بتظهر في آخر الـ PDF':canSignM(m)?(IND(m)?'الشيف':'المسئول')+' يمضي على الموبايل، والإمضاء يظهر في آخر الجرد':'مفيش إمضاءات لسه'}
 function sgRender(){const m=months[cur];const L=sigs(cur);const can=canSignM(m);$('sgNew').hidden=!can;$('sgS').textContent=m?lbl(cur):'';
  $('sgL').innerHTML=L.length?L.map(g=>`<div class="sgc"><img src="${esc(g.img)}" alt="إمضاء ${esc(g.n)}"><div class="sgi"><b>${esc(g.n)}</b><small>${esc([g.p,whenTxt(g.t)].filter(Boolean).join(' · '))}</small></div>${canDelSig(m,g)?`<button class="bt dng" data-sgd="${esc(g.id)}" type="button">احذف</button>`:''}</div>`).join('')
-  :`<div class="empty">مفيش إمضاءات على الجرد ده لسه${can?'<br>دوس "إمضاء جديد" والشيف يمضي على الشاشة':''}</div>`}
+  :`<div class="empty">مفيش إمضاءات على الجرد ده لسه${can?'<br>دوس "إمضاء جديد" و'+(IND(m)?'الشيف':'المسئول')+' يمضي على الشاشة':''}</div>`}
 /* ---------- photos: on an item (k = its key) or general for the count (k = null, "المرفقات"). The list is kept per count under 'jard:ph:'+id
    ({id,k,cap,t,u,d,up}); the picture itself in IndexedDB (JardPhotos). Uploaded when there's internet: the file first (Storage), then its row.
    Shown only inside the app: not in the PDF, and Excel gets just how many. ---------- */

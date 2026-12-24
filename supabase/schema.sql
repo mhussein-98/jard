@@ -496,7 +496,7 @@ revoke all on public.allowed, public.profiles, public.sheets, public.entries, pu
 
 -- ---------- الإمضاءات: الشيف أو مسئول الجروب بيمضي على الموبايل، والإمضاء بيظهر في آخر الجرد ----------
 -- جرد الفرع والعدة: اللي يقدر يسجّل في الجرد. جرد المخزن: الإمضاء على جروب (place)، واللي يقدر يسجّل في الجروب ده بس.
--- مفيش إمضاء على جرد الأصول. الإمضاء مايتعدّلش بعد ما يتحفظ (الصورة والاسم والوقت)، بيتحذف بس (deleted).
+-- جرد الأصول: الإمضاء على موقع (place = الموقع)، بنفس القاعدة. الإمضاء مايتعدّلش بعد ما يتحفظ (الصورة والاسم والوقت)، بيتحذف بس (deleted).
 create table if not exists public.signs (
   id text primary key,
   sheet_id text not null references public.sheets (id) on delete cascade,
@@ -516,10 +516,10 @@ language sql stable security definer set search_path = public as
 $$ select public.can_write_sheet(sid) and exists (
   select 1 from public.sheets s where s.id = sid and (
     s.kind in ('br','eq')
-    or (s.kind = 'wh' and coalesce(s.data->>'as', '') <> 'true' and plc is not null
+    or (s.kind = 'wh' and plc is not null
         and public.can_write_group(sid, plc)
-        and (exists (select 1 from jsonb_array_elements(coalesce(s.data->'items', '[]'::jsonb)) i where i->>'g' = plc)
-          or exists (select 1 from public.sheet_items si where si.sheet_id = sid and si.item->>'g' = plc))))) $$;
+        and (exists (select 1 from jsonb_array_elements(coalesce(s.data->'items', '[]'::jsonb)) i where coalesce(i->>'a', i->>'g') = plc)
+          or exists (select 1 from public.sheet_items si where si.sheet_id = sid and coalesce(si.item->>'a', si.item->>'g') = plc))))) $$;
 
 -- بعد الحفظ: الحذف بس (deleted) بيتغير، وباقي الإمضاء بيفضل زي ما هو
 create or replace function public.signs_guard() returns trigger
