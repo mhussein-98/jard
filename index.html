@@ -60,7 +60,7 @@
  <div id="finB" hidden></div>
  <button class="tile pri expw" id="closeB" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="expx"><span id="closeT">قفل الجرد</span><small id="closeS">لما تخلص — هتفضل تقدر تعدّل لحد ما الأدمن يعتمده</small></span></button>
  <button class="tile pri expw" id="exp" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span><span class="expx"><span id="expT">تصدير اكسيل</span><small id="expS">الجرد والفروق كلها</small></span></button>
-<button class="tile expw" id="pdfB" type="button" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg></span><span class="expx"><span>PDF للطباعة</span><small>تبعته لحد أو تطبعه على طول، وفي آخره خانات الإمضاء</small></span></button>
+<button class="tile expw" id="pdfB" type="button" hidden><span class="ti fic"><svg viewBox="0 0 36 40" width="34" height="38" aria-hidden="true"><path class="p" d="M9 1h15l10 10v25a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3z"/><path class="f" d="M24 1v7a3 3 0 0 0 3 3h7"/><rect x="0" y="18" width="28" height="14" rx="3" fill="#d32f2f"/><text x="14" y="28.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="10" fill="#fff" direction="ltr">PDF</text></svg></span><span class="expx"><span>PDF للطباعة</span><small>تبعته لحد أو تطبعه على طول، وفي آخره خانات الإمضاء</small></span></button>
 <button class="tile expw" id="phB" type="button" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span class="expx"><span>المرفقات</span><small id="phBs"></small></span></button>
 <button class="tile expw" id="sgB" type="button" hidden><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-1 4-9 7-9 2 0-1 9 2 9 2 0 2-4 4-4 1.5 0 1.5 3 5 3"/><path d="M3 21h18"/></svg></span><span class="expx"><span>الإمضاءات</span><small id="sgBs"></small></span></button>
 <div id="repG"></div>
@@ -177,8 +177,9 @@
 </div></div>
 <div class="dlg drw" id="cl"><div>
  <h3>قائمة الجرود</h3>
+ <div class="chips clF" id="clF" role="group" aria-label="قائمة الجرود" hidden></div>
  <div id="clL"></div>
- <button class="tile newbr" data-newbr="1" type="button" style="flex-direction:row;align-items:center;justify-content:center;font-weight:700">+ جرد جديد</button>
+ <button class="tile newbr" id="clN" data-newbr="1" type="button" style="flex-direction:row;align-items:center;justify-content:center;font-weight:700">+ جرد جديد</button>
  <button class="bt" id="clX">إغلاق</button>
 </div></div>
 <div class="dlg drw" id="bkD"><div>

@@ -413,10 +413,13 @@ function subscribe(){
  counts={};notes={};if(cur)lsLoad();roApply();render();
 }
 const sortKey=m=>IND(m)?(m.created||m.month):(m.date+'T99');
+const cntMo=m=>String((IND(m)?m.month||m.created:m.date)||'').slice(0,7);
+/* a closed count stays in the list until the 15th of the month after its own, then it's only under "جرود تم إغلاقها" */
+const oldClosed=m=>{const x=m?.closed&&/^(\d{4})-(\d\d)$/.exec(cntMo(m));return !!x&&new Date()>=new Date(+x[1],+x[2],16)};
 /* someone else's branch / equipment count opened by the admin to look at: here only while it's the open one,
    never in the counts list and not remembered as the last open count (that one is what we go back to) */
 const viewing=m=>!!m&&(!!m.bk||m.srv===1&&m.foreign===1);/* bk: opened from a backup file */
-const backId=()=>{let k=null;try{k=ls?.getItem('jard:cur')}catch(e){}return k&&months[k]&&!viewing(months[k])?k:latest()};
+const backId=()=>{let k=null;try{k=ls?.getItem('jard:cur')}catch(e){}return k&&months[k]&&!viewing(months[k])&&!oldClosed(months[k])?k:latest()};
 function dropViewed(){for(const m of Object.values(months))if(viewing(m)&&m.id!==cur)dropLocal(m.id)}
 function latest(){const ks=Object.keys(months).filter(k=>!months[k].closed&&!viewing(months[k]));return ks.sort((a,b)=>String(sortKey(months[b])).localeCompare(String(sortKey(months[a]))))[0]||null}
 /* counts list: tap the title in the header. Open counts first, then closed ones (export lives here) */
@@ -433,12 +436,18 @@ function clRow(m){const n=itemsOf(m.id).length,d=doneOf(m.id),p=n?Math.floor(d/n
   <div class="crp"><div class="bar"><i style="width:${p}%"></i></div><b class="num">${p}%</b></div><small>اتجرد <b class="num">${d}</b> من <span class="num">${n}</span></small>
   <div class="row2"><button class="bt" data-clo="${esc(m.id)}" type="button">${m.id===cur?'كمّل':'افتح'}</button>${m.closed||isAdmin()?`<button class="bt pri" data-clx="${esc(m.id)}" type="button">صدّر اكسيل</button>`:`<button class="bt" disabled type="button">التصدير بعد القفل</button>`}</div></div>`}
 /* all the counts on this phone, by type: warehouse, branches (and their equipment), assets. Open ones first */
-function clRender(){const all=Object.values(months).filter(m=>!viewing(m)).sort((a,b)=>(!!a.closed-!!b.closed)||String(sortKey(b)).localeCompare(String(sortKey(a))));
- const G=[['المخزن',all.filter(m=>!IND(m)&&!m.as)],['الفروع',all.filter(IND)],['الأصول',all.filter(m=>m.as)]].filter(g=>g[1].length);
- $('clL').innerHTML=(!all.length?'<div class="empty">لسه مفيش جرد — ابدأ واحد جديد</div>':G.map(([t,L])=>`<div class="cg">${t}<em class="num">${L.length}</em></div>`+L.map(clRow).join('')).join('')
-  +(all.some(m=>m.closed)?'<p class="clN">الجرد المقفول بيراجعه الأدمن، وبعد ما يعتمده بـ 60 يوم بيتمسح لوحده.</p>':''))}
-function clOpen(){$('menu').classList.remove('on');clRender();$('cl').classList.add('on')}
-$('ttlB').onclick=clOpen;$('clB').onclick=clOpen;$('clX').onclick=()=>$('cl').classList.remove('on');
+let clOld=false,clMore=false;/* clMore: opened from "المزيد", where the old closed ones have their own filter */
+function clRender(){const every=Object.values(months).filter(m=>!viewing(m)),olds=every.filter(oldClosed);if(!clMore||!olds.length)clOld=false;
+ $('clF').hidden=!clMore||!olds.length;$('clN').hidden=clOld;
+ $('clF').innerHTML=[['الجرود الحالية',every.length-olds.length,!clOld],['جرود تم إغلاقها',olds.length,clOld]].map(([t,n,on],i)=>`<button class="chip" type="button" data-old="${i}" aria-pressed="${on}">${t}<em class="num">${n}</em></button>`).join('');
+ const all=(clOld?olds:every.filter(m=>!oldClosed(m)||(!clMore&&m.id===cur))).sort((a,b)=>(!!a.closed-!!b.closed)||String(sortKey(b)).localeCompare(String(sortKey(a))));
+ const G=clOld?[...new Set(all.map(cntMo))].sort().reverse().map(k=>[moLbl(k),all.filter(m=>cntMo(m)===k)]):[['المخزن',all.filter(m=>!IND(m)&&!m.as)],['الفروع',all.filter(IND)],['الأصول',all.filter(m=>m.as)]].filter(g=>g[1].length);
+ $('clL').innerHTML=(!all.length?`<div class="empty">${every.length?'مفيش جرد شغال دلوقتي — ابدأ واحد جديد':'لسه مفيش جرد — ابدأ واحد جديد'}</div>`:G.map(([t,L])=>`<div class="cg">${t}<em class="num">${L.length}</em></div>`+L.map(clRow).join('')).join('')
+  +(clOld?'<p class="clN">بعد ما الأدمن يعتمد الجرد بـ 60 يوم بيتمسح لوحده.</p>':all.some(m=>m.closed)?'<p class="clN">الجرد المقفول بيراجعه الأدمن. وبعد يوم 15 في الشهر اللي بعده بيتنقل لـ"جرود تم إغلاقها" (المزيد ← قائمة الجرود).</p>':''))}
+function clOpen(more){clMore=more===true;clOld=false;$('menu').classList.remove('on');clRender();$('cl').classList.add('on')}
+$('ttlB').onclick=()=>clOpen();$('clB').onclick=()=>clOpen(true);
+$('clF').onclick=e=>{const b=e.target.closest('[data-old]');if(b){clOld=b.dataset.old==='1';clRender()}};
+$('clX').onclick=()=>$('cl').classList.remove('on');
 $('clL').onclick=async e=>{const o=e.target.closest('[data-clo]'),x=e.target.closest('[data-clx]');const id=o?.dataset.clo||x?.dataset.clx;if(!id||!months[id])return;
  if(id!==cur)setMonth(id);if(o){$('cl').classList.remove('on');setTab('inv');return}
  busy(x,true,'بيجهّز…');try{const r=await expRun();if(r!=='copy')toast('اتصدّر '+lbl(id))}finally{busy(x,false,'صدّر اكسيل');clRender()}};
@@ -942,7 +951,7 @@ async function closeCount(id,ask=true){const m=months[id];if(!m)return false;
  m.closed=new Date().toISOString();logH({k:'close',x:lbl(id),mm:id,ml:lbl(id)});
  saveMonthRaw(id);qSheet(id);
  /* the closed count leaves the screen; it's in the counts list to edit or export */
- setMonth(cur&&cur!==id&&months[cur]?cur:latest());setTab('inv');window.scrollTo({top:0});toast('اتقفل '+lbl(id)+' — تلاقيه في قائمة الجرود تصدّره اكسيل');return true}
+ setMonth(cur&&cur!==id&&months[cur]?cur:latest());setTab('inv');window.scrollTo({top:0});toast('اتقفل '+lbl(id)+' — تلاقيه في '+(oldClosed(m)?'المزيد ← قائمة الجرود ← جرود تم إغلاقها':'قائمة الجرود تصدّره اكسيل'));return true}
 $('closeB').onclick=()=>{$('menu').classList.remove('on');if(cur)months[cur].grp?closeAll(cur):prvOpen('close')};
 $('delSheet').onclick=async()=>{if(!cur)return;$('menu').classList.remove('on');
  const m=months[cur];const n=items().filter(i=>counts[key(i)]).length;const id=cur;

@@ -893,3 +893,6 @@ body.cloud:not(.isadm) .bkonly{display:none!important}
  .dlg.side{place-items:stretch end;padding:0}.dlg.side>div{width:400px;max-width:92vw;height:100dvh;max-height:none;border-radius:0 18px 18px 0;transform:translateX(-30px)}.dlg.side.on>div{transform:none}
  #edD #edL{max-height:none}
 }
+/* file-shaped icons on the reports buttons */
+.tile .ti.fic{background:none}.fic svg{overflow:visible}.fic .p{fill:light-dark(#fff,#2a2a2a);stroke:light-dark(#c4c4c4,#5a5a5a);stroke-width:1.5}.fic .f{fill:light-dark(#ececec,#3a3a3a);stroke:light-dark(#c4c4c4,#5a5a5a);stroke-width:1.5}
+.clF{padding-top:4px}.clF .chip{height:44px;border-radius:22px;padding:0 16px}
