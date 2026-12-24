@@ -1739,7 +1739,7 @@ async function auSave(){const email=$('auE').value.trim().toLowerCase(),role=$('
  try{await CL.rest.upsert('allowed',[{email,role,name:name||''}],'email');MEM=null;$('auD').classList.remove('on');toast((auFor?'اتقبل ':'اتضاف ')+email+' — '+ROLES[role]);await admLoad(true)}catch(e){toast(authErr(e))}finally{busy(b,false,t)}}
 $('auGo').onclick=auSave;$('auX').onclick=()=>$('auD').classList.remove('on');
 $('auD').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();auSave()}});
-async function admReject(email,b){busy(b,true,'…');try{await CL.rest.upsert('rejected',[{email}],'email');toast('اترفض '+acName(email)+' — تلاقيه في "المرفوضين"',4000);await admLoad(true)}catch(e){toast(authErr(e));busy(b,false,'رفض')}}
+async function admReject(email,b){busy(b,true,'…');try{await CL.rest.upsert('rejected',[{email}],'email',true);toast('اترفض '+acName(email)+' — تلاقيه في "المرفوضين"',4000);await admLoad(true)}catch(e){toast(authErr(e));busy(b,false,'رفض')}}
 async function admUnreject(email){try{await CL.rest.del('rejected','email=eq.'+enc(email));toast('رجع للطلبات');await admLoad(true)}catch(e){toast(authErr(e))}}
 async function allowRole(email,role){const a=admAllow.find(x=>x.email===email);if(!a)return;
  if(role==='admin'&&!(await confirmBox('تخلّيه أدمن؟',email+' هيقدر يشوف كل الجرد ويعدّل قايمة الأصناف والإيميلات المسموحة.','أيوه')))return admRender();

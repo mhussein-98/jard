@@ -718,6 +718,8 @@ body.cloud:not(.isadm) .bkonly{display:none!important}
  #vRep{max-width:var(--mw)}
  body[data-tab=rep] #vRep{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
  #repB{display:contents}#repB>*{flex:0 0 100%;margin:0}#repB>.rspb{order:3}#repG{order:2;flex:1 1 620px;min-width:0}
+ /* the action buttons keep a line of their own, however wide the screen is */
+ #vRep::after{content:"";order:1;flex:0 0 100%;height:0;margin-top:-12px}
  #repB>.vh{margin-bottom:-4px}
  .rpc{display:flex;align-items:center;gap:18px;padding:10px 16px;border-radius:14px}
  .rph{flex:0 1 auto}.rpp{margin:0;order:1}.rpp b{font-size:26px}.rpp span{font-size:13px}.rpc .bar.big{flex:1;height:8px;order:2}
