@@ -663,4 +663,4 @@ body.cloud:not(.isadm) .bkonly{display:none!important}
 #erpL .cr .bt{display:block;width:100%;margin-top:10px;border:1.5px solid var(--line);border-radius:12px;font-weight:700}#erpL .cr .bt.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #erpKL{max-height:46dvh;overflow-y:auto;margin-top:8px}#cf{z-index:32}
 .seg.erpk{grid-template-columns:1fr 1fr;margin-top:12px}.seg.erpk .num{opacity:.75;font-size:12px;margin-inline-start:4px}
-.tile .ti.erpi{background:#7574ff;overflow:hidden}
+.tile .ti.erpi{background:none}.erpi svg{width:32px;height:32px;border-radius:9px;background:#7574ff}
