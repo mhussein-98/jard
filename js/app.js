@@ -1492,7 +1492,7 @@ $('acOut').onclick=signOut;
 /* change a name: everyone their own (settings); the admin anyone's (accounts tab). u: {id,email,name} (no id: hasn't signed in yet) */
 let nmU=null;
 function nmOpen(u){if(!navigator.onLine)return toast('محتاج نت عشان تعدّل الاسم');nmU=u;const mine=u.id===ME();
- $('nmT').textContent=mine?'عدّل اسمك':'عدّل الاسم';$('nmP').textContent=mine?'الاسم ده بيظهر لزمايلك في السجل والتوزيع، وعلى جرودك والـ PDF.':u.email;
+ $('nmT').textContent='تعديل الاسم';$('nmP').textContent=mine?'الاسم ده بيظهر لزمايلك في السجل والتوزيع، وعلى جرودك والـ PDF.':u.email;
  $('nmI').value=u.name||'';$('nmI').classList.remove('bad');$('nmD').classList.add('on');setTimeout(()=>{$('nmI').focus();$('nmI').select()},250)}
 async function nmSave(){const u=nmU,nm=$('nmI').value.replace(/\s+/g,' ').trim();if(!u)return;
  if(nm.length<2||!/\p{L}/u.test(nm)){$('nmI').classList.add('bad');return toast('اكتب الاسم')}
@@ -1642,7 +1642,7 @@ function admUsersRender(){const myEmail=(CL.profile?.email||'').toLowerCase();co
   <div class="row2"><input class="srch" id="auN" placeholder="الاسم (اختياري)">${roleSel('counter','id="auR"')}</div>
   <button class="bt pri" id="auGo" type="button">ضيف</button></div>`;
  const row=a=>{const p=byEmail.get(a.email);const me=a.email===myEmail;
-  return `<div class="ar"><div class="arh"><b>${esc(p?.name||a.name||a.email.split('@')[0])}</b><span class="tag ${p?'t-done':'t-none'}">${p?'دخل قبل كده':'لسه مدخلش'}</span><button class="bt sm2" data-nm="${esc(a.email)}" type="button">عدّل الاسم</button></div><small dir="ltr" style="text-align:right">${esc(a.email)}</small>`+
+  return `<div class="ar"><div class="arh"><span class="nmr"><b>${esc(p?.name||a.name||a.email.split('@')[0])}</b><button class="nme" data-nm="${esc(a.email)}" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>تعديل الاسم</button></span><span class="tag ${p?'t-done':'t-none'}">${p?'دخل قبل كده':'لسه مدخلش'}</span></div><small dir="ltr" style="text-align:right">${esc(a.email)}</small>`+
    (me?`<small>ده انت · ${ROLES[a.role]}</small>`:`<div class="row2">${roleSel(a.role,`data-re="${esc(a.email)}"`)}<button class="bt dng" data-rm="${esc(a.email)}" type="button">شيل</button></div>`)+'</div>'};
  $('admL').innerHTML=form+
   (st.length?`<div class="hd2">حاولوا يدخلوا ومش في القايمة (${st.length})</div>`+st.map(p=>`<div class="ar"><div class="arh"><b>${esc(p.name||'—')}</b></div><small dir="ltr" style="text-align:right">${esc(p.email)}</small><button class="bt" data-addp="${esc(p.email)}" data-n="${esc(p.name||'')}" type="button">ضيفه كموظف</button></div>`).join(''):'')+

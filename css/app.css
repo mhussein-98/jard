@@ -243,8 +243,13 @@ body:not(.canwh) .whonly{display:none!important}
 body.ro .rob{display:block;font-size:13px;font-weight:700;color:var(--amb);background:var(--ambBg);border-radius:10px;padding:8px 12px;margin:0 0 10px}
 body.ro #frm,body.ro #pk,body.ro #ops,body.ro #zB,body.ro #clr,body.ro #ntB,body.ro #pv,body.ro .addit,body.ro [data-del]{display:none!important}
 body:not(.canman) #wipe{display:none}
-.acct{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-top:4px;border-radius:14px;background:var(--card);border:1.5px solid var(--line)}
-.acn{flex:1;min-width:0;display:flex;flex-direction:column}.acn b{font-size:15px}.acn small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.acct{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:10px 12px;margin-top:4px;border-radius:14px;background:var(--card);border:1.5px solid var(--line)}
+.acct>.vb,.acct>.sm2{justify-self:end}
+/* a name with its edit button right beside it */
+.nmr{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;min-width:0}.nmr b{flex:0 1 auto!important;font-size:16px;overflow-wrap:anywhere}.arh .nmr{flex:1}
+.nme{position:relative;display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 9px;border-radius:9px;background:var(--accBg);color:light-dark(#7a3a0a,#ffd2ad);font-size:13px;font-weight:700;white-space:nowrap}
+.nme::after{content:"";position:absolute;inset:-8px -4px}.nme svg{flex:none}.nme:hover{background:var(--mint);color:#0b0b0b}.nme:active{transform:scale(.96)}
+.acct small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
 .dlg .bt.sm2,.bt.sm2{display:inline-block;width:auto;height:36px;line-height:33px;margin:0;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);font-weight:700;font-size:14px}
 /* participants */
 .ppl{max-height:46vh;overflow:auto;margin-top:6px;border-top:1px solid var(--line)}
