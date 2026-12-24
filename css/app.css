@@ -835,7 +835,7 @@ body.cloud:not(.isadm) .bkonly{display:none!important}
 #finB .fing{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
 #finB .finb{margin:0;gap:2px;min-height:56px;justify-content:center;overflow-wrap:anywhere}#finB .finb small{font-weight:400}
 /* the closing buttons: a grey a step darker than the other tiles, so they still stand out */
-#finB .finb,#vRep #closeB{background:light-dark(#d3d6db,#34373c);color:var(--ink);border-color:light-dark(#bfc3c9,#484c52)}#finB .finb small,#vRep #closeB small{color:light-dark(#474c52,#bcc0c6);opacity:1}#finB .finb:active,#vRep #closeB:active{background:light-dark(#c4c8ce,#3f4348)}#vRep #closeB .sh{stroke:light-dark(#747d88,#98a1ab)}
+#finB .finb,#vRep #closeB{background:light-dark(#d3d6db,#50555c);color:var(--ink);border-color:light-dark(#bfc3c9,#686e76)}#finB .finb small,#vRep #closeB small{color:light-dark(#474c52,#d6d9dd);opacity:1}#finB .finb:active,#vRep #closeB:active{background:light-dark(#c4c8ce,#5e636b)}#vRep #closeB .sh{stroke:light-dark(#747d88,#bcc4cd)}
 .finr{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:10px 14px;border-radius:16px;background:var(--grnBg)}.finr b{color:var(--grn);font-size:15px;overflow-wrap:anywhere}.finr small{color:var(--ink);opacity:.75;font-size:12.5px}
 .tag.t-wait{background:var(--accBg);color:light-dark(#8a3d08,#ffd2ad)}
 .adt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
