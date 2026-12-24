@@ -833,9 +833,9 @@ body.cloud:not(.isadm) .bkonly{display:none!important}
 }
 /* ===== admin panel: compact rows on wide screens, small cards on phones ===== */
 #finB .fing{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
-#finB .finb{flex-direction:row;align-items:center;gap:12px;padding:10px 14px;margin:0;min-height:60px}#finB .finb .ti{flex:none;width:36px;height:36px}#finB .finb .expx{min-width:0;overflow-wrap:anywhere}#finB .finb small{font-weight:400}
+#finB .finb{margin:0;gap:2px;min-height:56px;justify-content:center;overflow-wrap:anywhere}#finB .finb small{font-weight:400}
 /* the closing buttons: a grey a step darker than the other tiles, so they still stand out */
-#finB .finb,#vRep #closeB{background:light-dark(#e6e8eb,#2b2d31);color:var(--ink);border-color:light-dark(#d3d6da,#3d4046)}#finB .finb small,#vRep #closeB small{color:light-dark(#565b61,#b4b8be);opacity:1}#finB .finb:active,#vRep #closeB:active{background:light-dark(#d9dce0,#36393e)}
+#finB .finb,#vRep #closeB{background:light-dark(#d3d6db,#34373c);color:var(--ink);border-color:light-dark(#bfc3c9,#484c52)}#finB .finb small,#vRep #closeB small{color:light-dark(#474c52,#bcc0c6);opacity:1}#finB .finb:active,#vRep #closeB:active{background:light-dark(#c4c8ce,#3f4348)}#vRep #closeB .sh{stroke:light-dark(#747d88,#98a1ab)}
 .finr{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:10px 14px;border-radius:16px;background:var(--grnBg)}.finr b{color:var(--grn);font-size:15px;overflow-wrap:anywhere}.finr small{color:var(--ink);opacity:.75;font-size:12.5px}
 .tag.t-wait{background:var(--accBg);color:light-dark(#8a3d08,#ffd2ad)}
 .adt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--card);border:1px solid var(--line)}

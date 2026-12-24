@@ -922,12 +922,11 @@ async function finishUnit(id,g){const m=months[id];if(!m?.grp||!myGroups(id).has
  try{await CL.rest.rpc('finish_unit',{sid:id,unit:g});logH({k:'unit',x:g,mm:id,ml:lbl(id)});if(syncing)await syncing;await sync();finRender();
   toast(unitAt(id,g)?'✓ اتقفل '+g:'✓ اتسجّل إنك خلّصت '+g+' — هيتقفل لما زمايلك يخلّصوا',4000)}catch(e){toast(authErr(e))}}
 /* the buttons in the reports tab: one per location that's mine */
-const FLAG='<svg aria-hidden="true" viewBox="0 0 36 40" width="34" height="38"><path d="M8 4v33" stroke="#6b7480" stroke-width="3.2" stroke-linecap="round"/><circle cx="8" cy="3.6" r="2.6" fill="#6b7480"/><path d="M9.6 6.500c4.5-2.5 8.5-2 12 0s7 2.2 11.4.3v16.500c-4.4 1.9-7.9 1.7-11.4-.3s-7.5-2.5-12 0z" fill="#1d9a55"/><path d="M15.5 14.200l4 4 7.2-7.6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function finRender(){const m=months[cur],g=m?.grp&&CLOUD&&!m.approved&&!m.bk?[...myGroups(cur)]:[];$('finB').hidden=!g.length;if(!g.length){$('finB').innerHTML='';return}
  const cc=counts,D=dnRows(cur),me=ME();
  $('finB').innerHTML='<h4 class="vh4">'+(m.as?'المواقع اللي عليك':'المجموعات اللي عليك')+'</h4><div class="fing">'+g.map(x=>{const l=m.items.filter(i=>unitOf(i)===x),d=l.filter(i=>cc[key(i)]?.entries?.length).length,at=unitAt(cur,x),my=D.find(r=>r.g===x&&r.u===me)?.at;
   return at||my?`<div class="finr"><b>✓ ${at?'اتقفل':'خلّصت'} ${esc(x)}</b><small>${esc(aT(at||my))}${at?'':' · مستني زمايلك يخلّصوا'} · تقدر تعدّل لحد الاعتماد</small></div>`
-   :`<button class="tile finb" data-fin="${esc(x)}" type="button"><span class="ti fic">${FLAG}</span><span class="expx"><span>خلّصت ${esc(x)}</span><small>اتجرد <span class="num">${d}</span> من <span class="num">${l.length}</span></small></span></button>`}).join('')+'</div>'}
+   :`<button class="tile finb" data-fin="${esc(x)}" type="button"><span>خلّصت ${esc(x)}</span><small>اتجرد <span class="num">${d}</span> من <span class="num">${l.length}</span></small></button>`}).join('')+'</div>'}
 $('finB').onclick=async e=>{const b=e.target.closest('[data-fin]');if(!b||b.disabled)return;b.disabled=true;try{await finishUnit(cur,b.dataset.fin)}finally{b.disabled=false}};
 /* the admin closes everything that's still open, knowing how much that is */
 async function closeAll(id){const m=months[id];if(!isAdmin())return false;if(!(await upWait()))return false;
