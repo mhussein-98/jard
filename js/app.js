@@ -686,7 +686,7 @@ function logH(ev){
  try{const a=JSON.parse(ls?.getItem('jard:h')||'[]');a.push(e);ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}catch(x){}
  qHist(e);if(hOpen)hLocal();
 }
-const KT={photo:'صورة',unphoto:'حذف صورة',sign:'إمضاء',unsign:'حذف إمضاء',add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',erp:'ملف ERP',parts:'المشاركين'};
+const KT={photo:'صورة',unphoto:'حذف صورة',sign:'إمضاء',unsign:'حذف إمضاء',add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',erp:'ملف ERP',name:'تعديل اسم',parts:'المشاركين'};
 /* "from 12 to 14" when the event knows the total before (older events only had the total after) */
 const prTo=e=>e.pr!=null?`من <b class="num">${fmt(+e.pr)}</b> لـ <b class="num">${fmt(+e.tot)}</b>`:`<b class="num">${fmt(+e.tot)}</b>`;
 function evText(e){
@@ -705,6 +705,7 @@ function evText(e){
   case 'note':return e.x?`ملاحظة: <b>${esc(e.x)}</b>`:'مسح الملاحظة';
   case 'additem':return `ضاف صنف جديد للقايمة${e.u?' — الوحدة '+esc(e.u):''}`;
   case 'newbr':return `بدأ <b>${esc(e.ml||'')}</b>`;
+  case 'name':return `عدّل الاسم${e.o?' من <b>'+esc(e.o)+'</b>':''} لـ <b>${esc(e.x||'')}</b>`;
   case 'erp':return `جهّز ملف ERP: <b>${esc(e.x||'')}</b> — اتنقل <b>${esc(erpIt(+e.y||0))}</b>${+e.z?`، ومتنقلش <b class="num">${esc(e.z)}</b>`:''}`;
   case 'cat':return `قايمة الأصناف: ${esc(e.x||'')}`;
   case 'asg':return `توزيع <b>${esc(e.x||'')}</b>: ${[e.add?.length?'ضاف '+esc(e.add.join('، ')):'',e.rm?.length?'شال '+esc(e.rm.join('، ')):''].filter(Boolean).join(' · ')||'—'}`;
@@ -714,7 +715,7 @@ function evText(e){
   case 'unsign':return `حذف إمضاء <b>${esc(e.x||'')}</b>${e.p?' — '+esc(e.p):''}`;
   case 'parts':return e.x?`المشاركين في جرد المخزن بقوا <b class="num">${esc(e.x)}</b>`:'جرد المخزن بقى مفتوح لكل الموظفين';
  }return esc(e.k)}
-function who(id,e){if(e?.nm)return e.nm;if(id===(actor||devId))return 'انت';return names[id]||(String(id).startsWith('dev-')?'جهاز '+String(id).slice(4,8):'مستخدم')}
+function who(id,e){const n=CLOUD&&(id===ME()?CL.profile?.name:names[id]);if(n)return n;/* the name now, not the one when it was logged */if(e?.nm)return e.nm;if(id===(actor||devId))return 'انت';return names[id]||(String(id).startsWith('dev-')?'جهاز '+String(id).slice(4,8):'مستخدم')}
 async function resolveNames(ids){if(!users)return;const need=ids.filter(i=>!(i in names)&&!String(i).startsWith('dev-'));if(!need.length)return;
  try{const ps=await users.profiles(need);let ch=0;for(const i of need){names[i]=ps?.[i]?.name||'';ch=1}if(ch&&hOpen)hRender()}catch(e){}}
 function hAll(){const a=[];for(const d of hDocs)for(const e of (Array.isArray(d.ev)?d.ev:[]))a.push(e);return a.sort((x,y)=>String(y.t).localeCompare(String(x.t)))}
@@ -1343,10 +1344,10 @@ function sync(){if(!CLOUD||!CL.signedIn()||!navigator.onLine){qUI();return Promi
  syncing=(async()=>{try{
   setSync('wait','بيزامن…');
   badNote(await CL.flush());netDown=false;
-  const was=ROLE();await CL.loadProfile();ownApply();if(ROLE()!==was)roApply();
+  const was=ROLE(),nm0=CL.profile?.name;await CL.loadProfile();ownApply();if(ROLE()!==was)roApply();
   if(!authGate())return;
   await pullCatalog();
-  let ch=await pullSheets();
+  let ch=await pullSheets();if(nameSync(nm0))ch=true;
   for(const m of Object.values(months))if(shouldPull(m)&&await pullSheetData(m.id))ch=true;
   {const m0=months[cur];if(IND(m0)&&!m0.closed&&canWrite(m0)&&(m0.cv||1)<getCat(m0.kind).v){if(ch){subscribe();ch=false}syncSession()}}
   badNote(await CL.flush());CL.put('jard:last',new Date().toISOString());
@@ -1435,6 +1436,31 @@ async function signOut(){const n=CL.pending();
  if(!(await confirmBox('تسجّل خروج؟',n?`لسه فيه ${n} تعديل مترفعش على حسابك. لو خرجت دلوقتي هيضيعوا — شغّل النت واستنى لما يترفعوا.`:'الجرد كله مترفع على حسابك، وهيتشال من الموبايل ده. لما تدخل تاني هيرجع.',n?'اخرج برضه':'خروج')))return;
  await CL.auth.signOut();clearLocal();location.reload()}
 $('acOut').onclick=signOut;
+/* change a name: everyone their own (settings); the admin anyone's (accounts tab). u: {id,email,name} (no id: hasn't signed in yet) */
+let nmU=null;
+function nmOpen(u){if(!navigator.onLine)return toast('محتاج نت عشان تعدّل الاسم');nmU=u;const mine=u.id===ME();
+ $('nmT').textContent=mine?'عدّل اسمك':'عدّل الاسم';$('nmP').textContent=mine?'الاسم ده بيظهر لزمايلك في السجل والتوزيع، وعلى جرودك والـ PDF.':u.email;
+ $('nmI').value=u.name||'';$('nmI').classList.remove('bad');$('nmD').classList.add('on');setTimeout(()=>{$('nmI').focus();$('nmI').select()},250)}
+async function nmSave(){const u=nmU,nm=$('nmI').value.replace(/\s+/g,' ').trim();if(!u)return;
+ if(nm.length<2||!/\p{L}/u.test(nm)){$('nmI').classList.add('bad');return toast('اكتب الاسم')}
+ if(nm===u.name)return $('nmD').classList.remove('on');
+ const b=$('nmGo');busy(b,true,'بيحفظ…');
+ try{MEM=null;const twin=(await members()).find(p=>p.id!==u.id&&norm(p.name)===norm(nm));
+  if(twin&&!(await confirmBox('الاسم ده موجود','فيه حساب تاني باسم "'+twin.name+'"، ومش هتعرفوا تفرّقوا بينهم في السجل. تكمّل برضه؟','كمّل')))return;
+  if(u.id){await CL.rest.patch('profiles','id=eq.'+enc(u.id),{name:nm});names[u.id]=nm}
+  else await CL.rest.patch('allowed','email=eq.'+enc(u.email),{name:nm});
+  MEM=null;const p=admProfs.find(x=>x.id===u.id);if(p)p.name=nm;const a=admAllow.find(x=>x.email===u.email);if(a&&!u.id)a.name=nm;
+  $('nmD').classList.remove('on');if($('adm').classList.contains('on'))admRender();
+  if(u.id===ME()){if(syncing)await syncing;await sync();acInfo()}
+  logH({k:'name',x:nm,o:u.name||''});toast('✓ الاسم بقى '+nm)}
+ catch(e){toast(authErr(e))}finally{busy(b,false,'احفظ')}}
+/* my name changed (here, on another phone, or by the admin): my counts that aren't approved yet carry the new one */
+function nameSync(was){const nm=CL.profile?.name,old=CL.get('jard:nm',null)||was;if(!nm)return false;let ch=false;
+ if(old&&old!==nm)for(const m of Object.values(months)){if(m.owner!==ME()||m.approved||m.bk||m.by!==old)continue;
+  m.by=nm;for(const x of Object.values(m.gd||{}))if(x?.by===old)x.by=nm;saveMonthRaw(m.id);qSheet(m.id);ch=true}
+ CL.put('jard:nm',nm);return ch}
+$('acNm').onclick=()=>nmOpen({id:ME(),email:CL.profile?.email||'',name:CL.profile?.name||''});
+$('nmGo').onclick=nmSave;$('nmX').onclick=()=>$('nmD').classList.remove('on');$('nmI').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('nmGo').click()}};
 CL?.on_('signout',()=>{showAuth('login','الجلسة خلصت — سجّل دخول تاني')});
 CL?.on_('queue',()=>{qUI();catRemoteUI()});
 
@@ -1563,7 +1589,7 @@ function admUsersRender(){const myEmail=(CL.profile?.email||'').toLowerCase();co
   <div class="row2"><input class="srch" id="auN" placeholder="الاسم (اختياري)">${roleSel('counter','id="auR"')}</div>
   <button class="bt pri" id="auGo" type="button">ضيف</button></div>`;
  const row=a=>{const p=byEmail.get(a.email);const me=a.email===myEmail;
-  return `<div class="ar"><div class="arh"><b>${esc(p?.name||a.name||a.email.split('@')[0])}</b><span class="tag ${p?'t-done':'t-none'}">${p?'دخل قبل كده':'لسه مدخلش'}</span></div><small dir="ltr" style="text-align:right">${esc(a.email)}</small>`+
+  return `<div class="ar"><div class="arh"><b>${esc(p?.name||a.name||a.email.split('@')[0])}</b><span class="tag ${p?'t-done':'t-none'}">${p?'دخل قبل كده':'لسه مدخلش'}</span><button class="bt sm2" data-nm="${esc(a.email)}" type="button">عدّل الاسم</button></div><small dir="ltr" style="text-align:right">${esc(a.email)}</small>`+
    (me?`<small>ده انت · ${ROLES[a.role]}</small>`:`<div class="row2">${roleSel(a.role,`data-re="${esc(a.email)}"`)}<button class="bt dng" data-rm="${esc(a.email)}" type="button">شيل</button></div>`)+'</div>'};
  $('admL').innerHTML=form+
   (st.length?`<div class="hd2">حاولوا يدخلوا ومش في القايمة (${st.length})</div>`+st.map(p=>`<div class="ar"><div class="arh"><b>${esc(p.name||'—')}</b></div><small dir="ltr" style="text-align:right">${esc(p.email)}</small><button class="bt" data-addp="${esc(p.email)}" data-n="${esc(p.name||'')}" type="button">ضيفه كموظف</button></div>`).join(''):'')+
@@ -1588,6 +1614,7 @@ async function admSheet(id){/* bring someone else's count to this phone (view / 
  await pullSheetData(id);return months[id]}
 $('admL').onclick=async e=>{const o=e.target.closest('[data-open]'),x=e.target.closest('[data-xls]');
  if(e.target.closest('#auGo'))return allowAdd($('auE').value,$('auR').value,$('auN').value.replace(/\s+/g,' ').trim());
+ const nb=e.target.closest('[data-nm]');if(nb){const a=admAllow.find(x=>x.email===nb.dataset.nm),p=admProfs.find(x=>String(x.email||'').toLowerCase()===nb.dataset.nm);return nmOpen({id:p?.id||null,email:nb.dataset.nm,name:p?.name||a?.name||''})}
  const rm=e.target.closest('[data-rm]');if(rm)return allowRemove(rm.dataset.rm);
  const rs=e.target.closest('[data-restore]');if(rs)return admRestore(rs.dataset.restore,rs);
  const pg=e.target.closest('[data-purge]');if(pg)return admPurge(pg.dataset.purge,pg);
