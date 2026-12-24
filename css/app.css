@@ -434,6 +434,7 @@ body.canwh .notwh{display:none!important}
 @keyframes fxClear{to{background:transparent}}
 .fx-open.out{animation:fxOut .12s both}
 .ver{text-align:center;font-size:12px;color:var(--mute);margin:10px 0 0}
+.ver .bt{display:block;width:100%;min-height:44px;margin:8px 0 0}
 
 /* ===== tabs: bottom bar on phones, side bar on wide screens ===== */
 :root{--nav:62px;--acc:light-dark(#c95c12,#ffb37a);--accBg:light-dark(#ffe3cf,#3b1e08)}

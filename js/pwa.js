@@ -20,10 +20,26 @@
     say('نزلت نسخة جديدة — التطبيق بيحدّث نفسه');
     setTimeout(apply, 1500);
   });
-  /* رقم النسخة تحت في الإعدادات */
+  /* رقم النسخة تحت في الإعدادات: نسخة الكود اللي شغال قدامك فعلاً، مش آخر نسخة نزلت على الجهاز.
+     لو نزلت نسخة أحدث والشاشة لسه بالقديمة، بيظهر زرار يحدّث على طول */
   const num = k => k.replace(/^jard-v?/, '').split('.').map(Number);
   const newer = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (y[i] || 0) - (x[i] || 0); if (d) return d; } return 0; };
-  const showV = () => caches.keys().then(ks => { const k = ks.filter(x => /^jard-v?\d+(\.\d+)*$/.test(x)).sort(newer)[0]; const e = document.getElementById('ver'); if (e && k) e.textContent = 'نسخة التطبيق ' + k.replace(/^jard-v?/, ''); }).catch(() => {});
+  const mine = !hadController ? Promise.resolve('') : fetch('version.txt').then(r => r.ok ? r.text() : '').then(t => /^\d+(\.\d+)*$/.test(t) ? t : '').catch(() => '');
+  let swapped = false;
+  const showV = async () => {
+    const e = document.getElementById('ver'); if (!e) return;
+    const run = await mine;
+    const k = (await caches.keys().catch(() => [])).filter(x => /^jard-v?\d+(\.\d+)*$/.test(x)).sort(newer)[0];
+    const last = k ? k.replace(/^jard-v?/, '') : '';
+    if (!run && !last) return;
+    e.textContent = 'نسخة التطبيق ' + (run || last);
+    if (swapped && run && last && run !== last) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'bt pri'; b.textContent = 'حدّث لنسخة ' + last;
+      b.onclick = () => { reloading = true; location.reload(); };
+      e.append(b);
+    }
+  };
   window.addEventListener('load', () => setTimeout(showV, 1500));
-  navigator.serviceWorker.addEventListener('controllerchange', () => setTimeout(showV, 500));
+  navigator.serviceWorker.addEventListener('controllerchange', () => { swapped = hadController; setTimeout(showV, 500); });
 })();

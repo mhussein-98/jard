@@ -1,6 +1,6 @@
 /* Service Worker: يخلّي التطبيق يتفتح ويشتغل من غير نت.
    مع كل نشر لنسخة جديدة من الكود زوّد رقم VERSION (1.1 ← 1.2 ← 1.3 …) عشان الموبايلات تاخد الملفات الجديدة. */
-const VERSION = '3.17';
+const VERSION = '3.18';
 const CACHE = 'jard-' + VERSION;
 const SHELL = [
   './',
@@ -48,6 +48,9 @@ self.addEventListener('fetch', e => {
   if (url.origin !== self.location.origin) return;
   // طلبات البيانات (المزامنة) مبتتحفظش أبداً
   if (req.cache === 'no-store' || url.pathname.includes('/rest/v1/') || url.pathname.includes('/auth/v1/')) return;
+
+  // رقم النسخة اللي بتشغّل الصفحة دلوقتي (pwa.js بيسأل عليه أول ما الصفحة تفتح)
+  if (url.pathname.endsWith('/version.txt')) { e.respondWith(new Response(VERSION)); return; }
 
   // إعدادات السيرفر (config.js): من النت الأول عشان أي تعديل فيها يوصل على طول، ولو مفيش نت من النسخة المحفوظة
   if (url.pathname.endsWith('/js/config.js')) {
