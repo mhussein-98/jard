@@ -458,9 +458,8 @@ function setMonth(k){cur=k;if(!viewing(months[k]))try{k?ls?.setItem('jard:cur',k
 /* import ledger */
 /* ERPNext warehouse balance → items with their balance, plus what was skipped and why (shown in the preview). Two reports work:
    Stock Balance (one line per item, no Date column, a Total line at the end) and the older Stock Ledger (movements: the last line of each item wins).
-   day: the balance day of a file that has no Date column */
-function balDay(ms){const n=new Date(),d=new Date(+ms||0);return ymd(d<=n&&n-d<31*864e5?d:n)}
-function parseLedger(rows,day){
+   A file without a Date column gets the day it's uploaded */
+function parseLedger(rows){
  const H=(rows[0]||[]).map(h=>String(h??'').trim().toLowerCase());
  const col=n=>H.indexOf(n);
  const ci={d:col('date'),c:col('item'),n:col('item name'),g:col('item group'),w:col('warehouse'),u:col('stock uom'),b:col('balance qty')};
@@ -471,7 +470,7 @@ function parseLedger(rows,day){
  const ymdOf=d=>d instanceof Date&&!isNaN(d)?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:(/^\d{4}-\d{2}-\d{2}/.test(s(d))?s(d).slice(0,10):'');
  const last=new Map(),bad=[];let maxD='',read=0,noName=0,noGroup=0;
  rows.slice(1).forEach((r,ix)=>{if(!r||!r.some(v=>s(v)))return;const row=ix+2;
-  const c=s(r[ci.c]),w=s(r[ci.w]),raw=r[ci.b],d=bal?day||ymd(new Date()):ymdOf(r[ci.d]);
+  const c=s(r[ci.c]),w=s(r[ci.w]),raw=r[ci.b],d=bal?ymd(new Date()):ymdOf(r[ci.d]);
   if(!w&&/^'?(total|الإجمالي|الاجمالي|إجمالي|اجمالي)'?$/i.test(c))return;/* the report's own total line */
   read++;
   const why=!c?'من غير كود صنف':!w?'من غير مخزن':(raw===''||raw==null||isNaN(+raw))?'الرصيد مش رقم':!d?'التاريخ مش مفهوم':'';
@@ -528,7 +527,7 @@ function ipvAsk(m,fname,same){return new Promise(res=>{const I=m.info,d=new Date
  }else{$('ipvGh').textContent='المجموعات اللي في الملف';
  $('ipvP').textContent=fname+' · رصيد '+d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();
  $('ipvK').innerHTML=k(m.items.length,'صنف هيدخل','ok')+k(I.groups.length,'مجموعة')+k(I.whs.length,'مخزن')+k(I.bad.length,'سطر اترفض',I.bad.length?'neg':'');
- const notes=[];if(I.bal)notes.push('الملف مفيهوش تاريخ، فالرصيد اتحسب بيوم تنزيل الملف');if(I.merged>0)notes.push(`<span class="num">${I.merged}</span> `+(I.bal?'سطر متكرر لنفس الصنف في نفس المخزن — رصيدهم اتجمع':'سطر حركة قديمة لنفس الصنف — اتاخد آخر رصيد بس'));if(I.noName)notes.push(`<span class="num">${I.noName}</span> صنف من غير اسم — هيظهر بالكود`);if(I.noGroup)notes.push(`<span class="num">${I.noGroup}</span> صنف من غير مجموعة — هيتحط في "بدون مجموعة"`);
+ const notes=[];if(I.bal)notes.push('تاريخ الرصيد هو يوم الرفع (النهارده)');if(I.merged>0)notes.push(`<span class="num">${I.merged}</span> `+(I.bal?'سطر متكرر لنفس الصنف في نفس المخزن — رصيدهم اتجمع':'سطر حركة قديمة لنفس الصنف — اتاخد آخر رصيد بس'));if(I.noName)notes.push(`<span class="num">${I.noName}</span> صنف من غير اسم — هيظهر بالكود`);if(I.noGroup)notes.push(`<span class="num">${I.noGroup}</span> صنف من غير مجموعة — هيتحط في "بدون مجموعة"`);
  $('ipvN').innerHTML=notes.map(n=>'<li>'+n+'</li>').join('');$('ipvN').hidden=!notes.length;
  /* which open count the groups go into (or a new one) */
  const O=same.open;$('ipvW').hidden=!O.length;
@@ -577,7 +576,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
   const aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true});const asF=isAssetFile(aoa);
   if(upKind==='as'&&!asF)throw new Error('ده مش ملف الأصول — محتاج فيه Asset Name و Location ورقم الأصل (Name أو Asset Id)');
   if(upKind!=='as'&&asF)throw new Error('ده سجل الأصول — ارفعه من "جرد أصول"');
-  const m=asF?parseAssets(aoa):parseLedger(aoa,balDay(f.lastModified));
+  const m=asF?parseAssets(aoa):parseLedger(aoa);
   upState('busy','لقيت '+m.items.length+' صنف…','شهر '+m.id+' · '+f.name);const info=m.info;delete m.info;
   /* assets: one open assets count gets the new numbers. Warehouse: the file's groups go into an open count (picked in the preview) or a new one */
   const mo=m.id;let same=null,ask;
