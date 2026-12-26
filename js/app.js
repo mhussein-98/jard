@@ -456,27 +456,33 @@ function setMonth(k){cur=k;if(!viewing(months[k]))try{k?ls?.setItem('jard:cur',k
  const m=months[k];if(IND(m)&&!m.closed&&canWrite(m)&&(m.cv||1)<getCat(m.kind).v)syncSession()}
 
 /* import ledger */
-/* Stock Ledger (ERPNext) → items with their latest balance, plus what was skipped and why (shown in the preview) */
-function parseLedger(rows){
+/* ERPNext warehouse balance → items with their balance, plus what was skipped and why (shown in the preview). Two reports work:
+   Stock Balance (one line per item, no Date column, a Total line at the end) and the older Stock Ledger (movements: the last line of each item wins).
+   day: the balance day of a file that has no Date column */
+function balDay(ms){const n=new Date(),d=new Date(+ms||0);return ymd(d<=n&&n-d<31*864e5?d:n)}
+function parseLedger(rows,day){
  const H=(rows[0]||[]).map(h=>String(h??'').trim().toLowerCase());
  const col=n=>H.indexOf(n);
  const ci={d:col('date'),c:col('item'),n:col('item name'),g:col('item group'),w:col('warehouse'),u:col('stock uom'),b:col('balance qty')};
- const miss=[['Item',ci.c],['Warehouse',ci.w],['Balance Qty',ci.b],['Date',ci.d]].filter(x=>x[1]<0).map(x=>x[0]);
+ const bal=ci.d<0&&col('opening qty')>=0;
+ const miss=[['Item',ci.c],['Warehouse',ci.w],['Balance Qty',ci.b],...(bal?[]:[['Opening Qty',ci.d]])].filter(x=>x[1]<0).map(x=>x[0]);
  if(miss.length)throw new Error('الأعمدة دي مش موجودة في الملف: '+miss.join('، '));
  const s=x=>String(x??'').replace(/\s+/g,' ').trim();
  const ymdOf=d=>d instanceof Date&&!isNaN(d)?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:(/^\d{4}-\d{2}-\d{2}/.test(s(d))?s(d).slice(0,10):'');
  const last=new Map(),bad=[];let maxD='',read=0,noName=0,noGroup=0;
- rows.slice(1).forEach((r,ix)=>{if(!r||!r.some(v=>s(v)))return;read++;const row=ix+2;
-  const c=s(r[ci.c]),w=s(r[ci.w]),raw=r[ci.b],d=ymdOf(r[ci.d]);
+ rows.slice(1).forEach((r,ix)=>{if(!r||!r.some(v=>s(v)))return;const row=ix+2;
+  const c=s(r[ci.c]),w=s(r[ci.w]),raw=r[ci.b],d=bal?day||ymd(new Date()):ymdOf(r[ci.d]);
+  if(!w&&/^'?(total|الإجمالي|الاجمالي|إجمالي|اجمالي)'?$/i.test(c))return;/* the report's own total line */
+  read++;
   const why=!c?'من غير كود صنف':!w?'من غير مخزن':(raw===''||raw==null||isNaN(+raw))?'الرصيد مش رقم':!d?'التاريخ مش مفهوم':'';
   if(why){bad.push({row,why,t:s(r[ci.n])||c});return}
   if(d>maxD)maxD=d;
   const it={c,n:s(r[ci.n])||c,g:s(r[ci.g])||'بدون مجموعة',w,u:ci.u<0?'':s(r[ci.u]),b:Math.round((+raw||0)*1e4)/1e4,_d:d};
-  const k=c+'|'+w,old=last.get(k);if(!old||d>=old._d)last.set(k,it)});
+  const k=c+'|'+w,old=last.get(k);if(bal&&old)old.b=Math.round((old.b+it.b)*1e4)/1e4;/* parts of one balance */else if(!old||d>=old._d)last.set(k,it)});
  if(!last.size)throw new Error(read?'مفيش ولا سطر سليم في الملف — '+(bad[0]?.why||''):'الملف فاضي');
  const items=[...last.values()].map(it=>{if(it.n===it.c)noName++;if(it.g==='بدون مجموعة')noGroup++;delete it._d;return it}).sort((a,b)=>a.g.localeCompare(b.g,'ar')||a.n.localeCompare(b.n,'ar'));
  const gm=new Map();items.forEach(i=>gm.set(i.g,(gm.get(i.g)||0)+1));
- return {id:maxD.slice(0,7),date:maxD,items,info:{read,used:read-bad.length,bad,merged:read-bad.length-items.length,noName,noGroup,groups:[...gm].sort((a,b)=>a[0].localeCompare(b[0],'ar')),whs:[...new Set(items.map(i=>i.w))]}};
+ return {id:maxD.slice(0,7),date:maxD,items,info:{bal,read,used:read-bad.length,bad,merged:read-bad.length-items.length,noName,noGroup,groups:[...gm].sort((a,b)=>a[0].localeCompare(b[0],'ar')),whs:[...new Set(items.map(i=>i.w))]}};
 }
 /* Fixed Asset Register (ERPNext) → one line per asset name in each location; the balance is how many assets, their numbers kept */
 const AS_OK=new Set(['partially depreciated','fully depreciated','submitted']);
@@ -522,7 +528,7 @@ function ipvAsk(m,fname,same){return new Promise(res=>{const I=m.info,d=new Date
  }else{$('ipvGh').textContent='المجموعات اللي في الملف';
  $('ipvP').textContent=fname+' · رصيد '+d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();
  $('ipvK').innerHTML=k(m.items.length,'صنف هيدخل','ok')+k(I.groups.length,'مجموعة')+k(I.whs.length,'مخزن')+k(I.bad.length,'سطر اترفض',I.bad.length?'neg':'');
- const notes=[];if(I.merged>0)notes.push(`<span class="num">${I.merged}</span> سطر حركة قديمة لنفس الصنف — اتاخد آخر رصيد بس`);if(I.noName)notes.push(`<span class="num">${I.noName}</span> صنف من غير اسم — هيظهر بالكود`);if(I.noGroup)notes.push(`<span class="num">${I.noGroup}</span> صنف من غير مجموعة — هيتحط في "بدون مجموعة"`);
+ const notes=[];if(I.bal)notes.push('الملف مفيهوش تاريخ، فالرصيد اتحسب بيوم تنزيل الملف');if(I.merged>0)notes.push(`<span class="num">${I.merged}</span> `+(I.bal?'سطر متكرر لنفس الصنف في نفس المخزن — رصيدهم اتجمع':'سطر حركة قديمة لنفس الصنف — اتاخد آخر رصيد بس'));if(I.noName)notes.push(`<span class="num">${I.noName}</span> صنف من غير اسم — هيظهر بالكود`);if(I.noGroup)notes.push(`<span class="num">${I.noGroup}</span> صنف من غير مجموعة — هيتحط في "بدون مجموعة"`);
  $('ipvN').innerHTML=notes.map(n=>'<li>'+n+'</li>').join('');$('ipvN').hidden=!notes.length;
  /* which open count the groups go into (or a new one) */
  const O=same.open;$('ipvW').hidden=!O.length;
@@ -558,7 +564,7 @@ function whMerge(T,m,gdNew){const G=new Set(m.items.map(i=>i.g)),ks=new Set(m.it
  return {...T,items,gd:{...whGd(T),...gdNew},by:m.by,upAt:m.upAt,gone}}
 /* the loading state shows on the tile that was used: warehouse (label) or assets */
 function upState(st,title,sub,which){const as=(which||upKind)==='as';[as?$('nkAs'):document.querySelector('label.upz')].forEach(z=>{if(!z)return;z.classList.remove('busy','done','err');if(st)z.classList.add(st);z.querySelector('b').textContent=title;z.querySelector('small').textContent=sub})}
-const upReset=()=>{upState('','جرد مخزن','ارفع رصيد مجموعة أو أكتر (Stock Ledger) — كل ملف بيتضاف على الجرد المفتوح','wh');upState('','جرد أصول','ارفع شيت الأصول (Asset) من السيستم، وبعدها توزّع المواقع','as')};
+const upReset=()=>{upState('','جرد مخزن','ارفع رصيد مجموعة أو أكتر (Stock Balance) — كل ملف بيتضاف على الجرد المفتوح','wh');upState('','جرد أصول','ارفع شيت الأصول (Asset) من السيستم، وبعدها توزّع المواقع','as')};
 document.addEventListener('keydown',e=>{const z=e.target.closest?.('.upz');if(z&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('file').click()}});
 let upKind='';
 $('nkAs').onclick=()=>{if(CLOUD&&!canWh())return toast('رفع سجل الأصول للأدمن والمشرف بس');upKind='as';$('file').click()};
@@ -571,7 +577,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
   const aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true});const asF=isAssetFile(aoa);
   if(upKind==='as'&&!asF)throw new Error('ده مش ملف الأصول — محتاج فيه Asset Name و Location ورقم الأصل (Name أو Asset Id)');
   if(upKind!=='as'&&asF)throw new Error('ده سجل الأصول — ارفعه من "جرد أصول"');
-  const m=asF?parseAssets(aoa):parseLedger(aoa);
+  const m=asF?parseAssets(aoa):parseLedger(aoa,balDay(f.lastModified));
   upState('busy','لقيت '+m.items.length+' صنف…','شهر '+m.id+' · '+f.name);const info=m.info;delete m.info;
   /* assets: one open assets count gets the new numbers. Warehouse: the file's groups go into an open count (picked in the preview) or a new one */
   const mo=m.id;let same=null,ask;
@@ -598,7 +604,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
   /* new count, or new groups in an open one: pick who counts them right away */
   if(CLOUD&&M.grp&&canManage(M)&&(!wasThere&&M.owner===ME()||newG>0))distOpen();
   else if(CLOUD&&!wasThere&&M.owner===ME())ppOpen();
- }catch(x){upState('err','الملف ده مش مقروء',x.message||'اتأكد إنه كشف Stock Ledger');setTimeout(upReset,3500)}finally{upKind=''}};
+ }catch(x){upState('err','الملف ده مش مقروء',x.message||'اتأكد إنه كشف Stock Balance');setTimeout(upReset,3500)}finally{upKind=''}};
 
 /* export */
 function brSheet(m){
