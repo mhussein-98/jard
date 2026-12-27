@@ -435,6 +435,15 @@ $$ begin
   if not found then raise exception 'الجرد ده مش في المحذوفات'; end if;
 end $$;
 
+-- الأدمن بيمسح جرد أي حد (اتفتح بالغلط مثلاً): بيروح المحذوفات 60 يوم وبيترجع بـ restore_sheet. المعتمد لأ
+create or replace function public.delete_sheet(sid text) returns void
+language plpgsql security definer set search_path = public as
+$$ begin
+  if coalesce(public.my_role(), '') <> 'admin' then raise exception 'only admin can delete'; end if;
+  update public.sheets set deleted = true where id = sid and not deleted and approved_at is null;
+  if not found then raise exception 'الجرد ده اتمسح أو اتعمد قبل كده'; end if;
+end $$;
+
 -- الأدمن بيعتمد جرد مقفول
 create or replace function public.approve_sheet(sid text) returns void
 language plpgsql security definer set search_path = public as
@@ -692,11 +701,11 @@ grant select, insert on public.history to authenticated;
 grant select on public.catalog, public.sheet_list to authenticated;
 grant execute on function public.publish_catalog(int, jsonb, text), public.publish_list(text, int, jsonb, text), public.my_role(), public.is_active(),
   public.can_read_sheet(text), public.can_write_sheet(text), public.whoami(), public.members(),
-  public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text),
+  public.restore_sheet(text), public.delete_sheet(text), public.purge_sheet(text), public.approve_sheet(text),
   public.has_asg(text), public.item_group(text, text), public.can_write_group(text, text), public.can_write_item(text, text), public.can_assign(text) to authenticated;
 revoke execute on function public.publish_list(text, int, jsonb, text) from public, anon;
-revoke execute on function public.purge_old(), public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) from public, anon;
-grant execute on function public.restore_sheet(text), public.purge_sheet(text), public.approve_sheet(text) to authenticated;
+revoke execute on function public.purge_old(), public.restore_sheet(text), public.delete_sheet(text), public.purge_sheet(text), public.approve_sheet(text) from public, anon;
+grant execute on function public.restore_sheet(text), public.delete_sheet(text), public.purge_sheet(text), public.approve_sheet(text) to authenticated;
 revoke all on public.allowed, public.profiles, public.sheets, public.entries, public.notes, public.sheet_items, public.history, public.catalog, public.assign from anon;
 
 -- ---------- الإمضاءات: الشيف أو مسئول الجروب بيمضي على الموبايل، والإمضاء بيظهر في آخر الجرد ----------

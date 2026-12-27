@@ -1766,6 +1766,13 @@ async function admApprove(id,b){const r=admRows.find(x=>x.id===id);if(!r)return;
   if(months[id]){months[id].approved=now;saveMonthRaw(id);if(id===cur)setMonth(cur)}
   logH({k:'approve',x:sheetName(r),mm:id,ml:sheetName(r)});
   await fx('close',sheetName(r),'اتعمد الجرد','معتمد');toast('اتعمد '+sheetName(r));await admLoad(true)}catch(e){toast(authErr(e));busy(b,false,'اعتمد')}}
+/* move anyone's count to the deleted tab: it leaves its owner's phone, and can be brought back for 60 days */
+async function admDelete(id){const r=admRows.find(x=>x.id===id);if(!r)return;const n=admN(r),who=r.by||r.owner_name||'';
+ if(!(await confirmBox('تمسح '+sheetName(r)+(who?' بتاع '+who:'')+'؟',(n.d?'خلي بالك: متسجل فيه كميات لـ '+erpIt(n.d)+'. ':'مفيش فيه أي كميات. ')+'هيختفي من عند '+(who||'صاحبه')+'، وهتلاقيه في "المحذوفات" وتقدر ترجّعه لمدة '+KEEP_DAYS+' يوم.','امسحه')))return;
+ try{if(months[id])await CL.flush().catch(()=>{});/* my own changes first, so none of them comes after the delete */
+  await CL.rest.rpc('delete_sheet',{sid:id});logH({k:'delsheet',x:String(n.all),mm:id,ml:sheetName(r)+(who?' — '+who:'')});
+  if(months[id])dropLocal(id);if(!months[cur])setMonth(latest());toast('اتمسح '+sheetName(r)+' — تلاقيه في المحذوفات',4000);await admLoad(true)}
+ catch(e){toast(/delete_sheet/.test(e?.message||'')?'محتاج تشغّل ملف الـ SQL الجديد في Supabase الأول':authErr(e),5000)}}
 /* delete for good right away, without waiting the 60 days (deleted or closed counts only) */
 async function admPurge(id){const r=admDel.find(x=>x.id===id)||admRows.find(x=>x.id===id);if(!r)return;
  if(!(await confirmBox('تمسح '+sheetName(r)+' نهائي؟','هيتمسح من السيرفر بكل الكميات والملاحظات، ومش هيتحفظ منه نسخة. الخطوة دي مش هترجع خالص.','امسحه نهائي')))return;
@@ -1818,7 +1825,7 @@ let admMb=null;
 function admMx(back){const m=$('admM');if(m.hidden)return;m.hidden=true;admMb?.setAttribute('aria-expanded','false');if(back)admMb?.focus();admMb=null}
 function admMenu(b){if(admMb===b)return admMx();admMx();const {dots:k,id}=b.dataset;let L=[];
  if(k==='s'){const r=admRows.find(x=>x.id===id),s=admSt(r);
-  L=[s==='wait'&&['افتح',()=>admGo(id)],[admOn.has(id)?'اقفل التفاصيل':'التفاصيل',()=>admMore(id)],['صدّر اكسيل',()=>admGo(id,true)],r.grp&&!r.closed_at&&!r.approved_at&&['اقفل الجرد كله',async()=>{if(await closeAll(id))await admLoad(true)}],r.closed_at&&['امسحه نهائي',()=>admPurge(id),1]]}
+  L=[s==='wait'&&['افتح',()=>admGo(id)],[admOn.has(id)?'اقفل التفاصيل':'التفاصيل',()=>admMore(id)],['صدّر اكسيل',()=>admGo(id,true)],r.grp&&!r.closed_at&&!r.approved_at&&['اقفل الجرد كله',async()=>{if(await closeAll(id))await admLoad(true)}],!r.approved_at&&['امسح الجرد',()=>admDelete(id),1],r.closed_at&&['امسحه نهائي',()=>admPurge(id),1]]}
  else if(k==='d')L=[['امسحه نهائي',()=>admPurge(id),1]];
  else if(k==='r')L=[['رجّعه للطلبات',()=>admUnreject(id)]];
  else if(k==='u'){const p=admProfs.find(x=>emOf(x)===id);L=[['تعديل الاسم',()=>nmOpen({id:p?.id||null,email:id,name:acName(id)})],id!==(CL.profile?.email||'').toLowerCase()&&['شيل',()=>allowRemove(id),1]]}
