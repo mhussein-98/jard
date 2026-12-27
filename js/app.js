@@ -95,7 +95,7 @@ const SL={none:'لم يُجرد',ok:'مطابق',short:'عجز',over:'زيادة
 const codeTxt=it=>Array.isArray(it.ids)?(it.ids.length?it.g+' · '+it.ids[0]+(it.ids.length>1?' +'+(it.ids.length-1):''):it.g):String(it.c).startsWith('x-')?'بدون كود':'كود '+it.c;
 function lbl(id){const m=months[id];if(!m)return String(id||'');const d=new Date((IND(m)?m.month+'-01':m.date)+'T00:00:00');const mo=MON[d.getMonth()]+' '+d.getFullYear();return IND(m)?(m.kind==='eq'?'عدة ':'')+'فرع '+m.branch+' · '+mo:(m.as?'أصول · ':'مخزن · ')+mo}
 function fname0(){const m=months[cur];if(!m)return 'جرد.xlsx';return IND(m)?((m.kind==='eq'?'جرد_عدة_فرع_':'جرد_فرع_')+m.branch+'_'+m.month+'.xlsx').replace(/\s+/g,'_'):(m.as?'جرد_أصول_':'جرد_مخزن_')+String(m.date||'').slice(0,7)+'.xlsx'}
-const fname=()=>{const m=months[cur];return m?.bk?fname0().replace(/\.xlsx$/,'_نسخة_'+ymd(new Date(m.bk))+'.xlsx'):fname0()};
+const fname=w=>{const m=months[cur];const f=m?.bk?fname0().replace(/\.xlsx$/,'_نسخة_'+ymd(new Date(m.bk))+'.xlsx'):fname0();return w?f.replace(/\.xlsx$/,'_'+w.replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,'_')+'.xlsx'):f};
 const meName=()=>{if(CLOUD&&CL.profile?.name)return CL.profile.name;try{return ls?.getItem('jard:me')||''}catch(e){return ''}};
 function exprOf(en){const many=en.length>1;return en.map(e=>{let p=e.z?'0':String(e.e||e.v).replace(/\*/g,'×').replace(/\//g,'÷');if(many&&/[×÷+\-]/.test(p.replace(/^-/,'')))p='('+p+')';return p}).reduce((a,p,i)=>i===0?p:a+(p.startsWith('-')?p:'+'+p),'')}
 /* closed bag weights for marinated meat (kilo) */
@@ -284,22 +284,22 @@ function revGroups(){const all=vItems();const br=isBr();
   {k:'note',t:'عليها ملاحظات',d:'',l:all.filter(i=>notes[key(i)])}]}
 function tabsRefresh(){if(TAB==='rep')repRender()}
 /* before exporting or closing: what's left, the biggest differences and the notes. Any item opens straight away; or carry on */
-let prvAct=null;
-function prvLists(){const all=vItems();const br=isBr();
+let prvAct=null,prvW='';/* prvW: exporting one warehouse, so the review is about it only */
+function prvLists(){const all=vItems().filter(i=>!prvW||i.w===prvW);const br=isBr();
  const none=all.filter(i=>!hasC(i));
  const big=br?all.filter(i=>hasC(i)&&counts[key(i)].total<-EPS)
   :all.filter(i=>['short','over'].includes(status(i))).sort((a,b)=>Math.abs(counts[key(b)].total-b.b)-Math.abs(counts[key(a)].total-a.b)).slice(0,15);
  return [{k:'none',t:'لسه متجردتش',l:none},{k:'chk',t:br?'محتاجة مراجعة':'أكبر الفروق',d:br?'الإجمالي طالع بالسالب':'أكبر 15 عجز أو زيادة عن الرصيد',l:big},{k:'note',t:'عليها ملاحظات',l:all.filter(i=>notes[key(i)])}]}
-function prvOpen(act){const m=months[cur];if(!m)return;const G=prvLists();
- const go=()=>act==='exp'?expGo():closeCount(cur);
+function prvOpen(act,w){const m=months[cur];if(!m)return;prvW=w||'';const G=prvLists();
+ const go=()=>act==='exp'?expGo(prvW):closeCount(cur);
  if(!G.some(g=>g.l.length))return go();/* nothing to look at: straight on */
- prvAct=act;$('prT').firstChild.textContent=act==='exp'?'مراجعة قبل التصدير':'مراجعة قبل قفل الجرد';$('prS').textContent=lbl(cur);
+ prvAct=act;$('prT').firstChild.textContent=act==='exp'?'مراجعة قبل التصدير':'مراجعة قبل قفل الجرد';$('prS').textContent=lbl(cur)+(prvW?' · '+prvW:'');
  $('prGo').textContent=act==='exp'?'كمّل التصدير':'كمّل واقفل الجرد';
  const MAX=k=>k==='none'?8:40;
  $('prL').innerHTML=G.map(g=>`<section class="prg"><div class="prh"><b>${g.t}</b><em class="num">${g.l.length}</em>${g.d&&g.l.length?`<small>${g.d}</small>`:''}</div>${g.l.length?g.l.slice(0,MAX(g.k)).map(it=>revRow(it,g.k)).join('')+(g.l.length>MAX(g.k)?`<div class="prm">و ${g.l.length-MAX(g.k)} صنف كمان — تلاقيهم في فلتر "${g.k==='none'?'لم يُجرد':g.k==='note'?'عليها ملاحظات':'محتاجة مراجعة'}"</div>`:''):'<div class="empty">مفيش ✓</div>'}</section>`).join('');
  $('prv').classList.add('on');$('prL').scrollTop=0}
 $('prX').onclick=$('prBack').onclick=()=>$('prv').classList.remove('on');
-$('prGo').onclick=()=>{$('prv').classList.remove('on');const a=prvAct;prvAct=null;if(a==='exp')expGo();else if(a==='close'&&cur)closeCount(cur)};
+$('prGo').onclick=()=>{$('prv').classList.remove('on');const a=prvAct;prvAct=null;if(a==='exp')expGo(prvW);else if(a==='close'&&cur)closeCount(cur)};
 $('prL').onclick=e=>{const r=e.target.closest('[data-rk]');if(!r)return;const it=findItem(r.dataset.rk);if(!it)return;$('prv').classList.remove('on');setTab('inv');openSheet(it)};
 const noCount=w=>`<div class="up"><b>مفيش جرد مفتوح</b><p>${w}</p><button class="tile newbr big2" data-newbr="1" type="button" style="justify-content:center">+ جرد جديد</button></div>`;
 function revRow(it,k){const c=counts[key(it)];const s=status(it);const nt=notes[key(it)];
@@ -451,7 +451,7 @@ $('clF').onclick=e=>{const b=e.target.closest('[data-old]');if(b){clOld=b.datase
 $('clX').onclick=()=>$('cl').classList.remove('on');
 $('clL').onclick=async e=>{const o=e.target.closest('[data-clo]'),x=e.target.closest('[data-clx]');const id=o?.dataset.clo||x?.dataset.clx;if(!id||!months[id])return;
  if(id!==cur)setMonth(id);if(o){$('cl').classList.remove('on');setTab('inv');return}
- busy(x,true,'بيجهّز…');try{const r=await expRun();if(r!=='copy')toast('اتصدّر '+lbl(id))}finally{busy(x,false,'صدّر اكسيل');clRender()}};
+ busy(x,true,'بيجهّز…');try{const r=await expRun();if(r!=='copy'&&r!=='no')toast('اتصدّر '+lbl(id))}finally{busy(x,false,'صدّر اكسيل');clRender()}};
 function setMonth(k){cur=k;if(!viewing(months[k]))try{k?ls?.setItem('jard:cur',k):ls?.removeItem('jard:cur')}catch(e){}closeSheet();dropViewed();head();filters();monthSel();subscribe();
  /* opening a branch/equipment count whose item list got a newer version meanwhile: bring it up to date */
  const m=months[k];if(IND(m)&&!m.closed&&canWrite(m)&&(m.cv||1)<getCat(m.kind).v)syncSession()}
@@ -607,6 +607,19 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
  }catch(x){upState('err','الملف ده مش مقروء',x.message||'اتأكد إنه كشف Stock Balance');setTimeout(upReset,3500)}finally{upKind=''}};
 
 /* export */
+/* item codes go out as numbers, so a lookup from another sheet finds them (as text Excel sees "26085" and 26085 as different).
+   Codes that a number would change stay text: letters, a zero at the start, more than 15 digits */
+const codeX=c=>{c=String(c??'');return /^(0|[1-9]\d{0,14})$/.test(c)?+c:c};
+function codeFmt(ws,col){const R=XLSX.utils.decode_range(ws['!ref']);for(let r=R.s.r;r<=R.e.r;r++){const x=ws[XLSX.utils.encode_cell({r,c:col})];if(x?.t==='n')x.z='0'}}
+/* a warehouse count with more than one warehouse: all of them in the file, or one. '' = all, null = cancelled */
+const expWhs=m=>!m||IND(m)||m.as?[]:[...new Set(m.items.map(i=>i.w))];
+function expAsk(m){const W=expWhs(m);if(W.length<2)return Promise.resolve('');
+ return new Promise(res=>{const row=(w,t,L)=>`<button class="bt" data-xw="${esc(w)}" type="button"><b>${esc(t)}</b><small>اتجرد <span class="num">${L.filter(hasC).length}</span> من <span class="num">${L.length}</span></small></button>`;
+  $('xwG').innerHTML=W.map(w=>row(w,w,m.items.filter(i=>i.w===w))).join('')+row('','كل المخازن مع بعض',m.items);
+  let done=false;const fin=v=>{if(done)return;done=true;ob.disconnect();$('xwD').classList.remove('on');res(v)};
+  const ob=new MutationObserver(()=>{if(!$('xwD').classList.contains('on'))fin(null)});
+  $('xwG').onclick=e=>{const b=e.target.closest('[data-xw]');if(b)fin(b.dataset.xw)};$('xwX').onclick=()=>fin(null);
+  $('xwD').classList.add('on');ob.observe($('xwD'),{attributes:true,attributeFilter:['class']})})}
 function brSheet(m){
  const d=new Date(m.month+'-01T00:00:00');
  const R=respList(m).map(x=>x.l+': '+(notes[x.k]||'—')).join('   ·   ');
@@ -615,27 +628,29 @@ function brSheet(m){
  const gOrd=[...new Set(m.items.map(i=>i.g))];for(const it of [...m.items].sort((a,b)=>gOrd.indexOf(a.g)-gOrd.indexOf(b.g))){
   if(it.g!==g){g=it.g;merges.push({s:{r:aoa.length,c:0},e:{r:aoa.length,c:6}});aoa.push([g||'بدون قسم'])}
   const c=counts[key(it)];const has=c?.entries?.length;const zero=has&&Math.abs(c.total)<EPS;
-  aoa.push([String(it.c).startsWith('x-')?'':it.c,it.n,it.u||'',has?(zero?'0':exprOf(c.entries)):'',has?c.total:'',[zero?'رصيد صفر':'',notes[key(it)]||''].filter(Boolean).join(' — '),PHN.get(key(it))||'']);
+  aoa.push([String(it.c).startsWith('x-')?'':codeX(it.c),it.n,it.u||'',has?(zero?'0':exprOf(c.entries)):'',has?c.total:'',[zero?'رصيد صفر':'',notes[key(it)]||''].filter(Boolean).join(' — '),PHN.get(key(it))||'']);
  }
- const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!merges']=merges;ws['!cols']=[10,30,24,22,11,30,6].map(w=>({wch:w}));return ws;
+ const ws=XLSX.utils.aoa_to_sheet(aoa);codeFmt(ws,0);ws['!merges']=merges;ws['!cols']=[10,30,24,22,11,30,6].map(w=>({wch:w}));return ws;
 }
-const expRun=async()=>{
+/* w: one warehouse, '' = all; not given = ask here when there's more than one. Returns 'no' when cancelled */
+const expRun=async w=>{
  if(!window.XLSX)return toast('مكتبة الاكسيل لسه بتحمّل، جرّب تاني');
  const m=months[cur];if(!m)return toast('ابدأ جرد الأول');
+ if(w==null){w=await expAsk(m);if(w===null)return 'no'}
  if(IND(m)){const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,brSheet(m),'الجرد');return saveX(wb)}
  const PHN=phCounts();
  if(m.as){const rows=[...m.items].sort((a,b)=>a.w.localeCompare(b.w,'ar')||a.g.localeCompare(b.g,'ar')||a.n.localeCompare(b.n,'ar')).map(it=>{const c=counts[key(it)];const has=c&&c.entries?.length;const d=has?c.total-it.b:null;
    return {'الموقع':it.w,'الفئة':it.g,'اسم الأصل':it.n,'العدد الدفتري':it.b,'الجرد الفعلي':has?c.total:'','الفرق':d??'','الحالة':SL[status(it)],'تفاصيل الإدخال':has?exprOf(c.entries):'','ملاحظات':notes[key(it)]||'','صور':PHN.get(key(it))||'','أرقام الأصول':(it.ids||[]).join('، ')}});
   const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[18,22,34,12,12,9,10,24,26,6,60].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
   const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'جرد الأصول');return saveX(wb)}
- const rows=m.items.map(it=>{const c=counts[key(it)];const has=c&&c.entries?.length;const d=has?Math.round((c.total-it.b)*1e4)/1e4:null;
-  return {'التاريخ':(m.gd?.[it.g]?.d)||m.date,'كود الصنف':it.c,'اسم الصنف':it.n,'المجموعة':it.g,'المخزن':it.w,'الوحدة':it.u,'الرصيد الدفتري':it.b,'الجرد الفعلي':has?c.total:'','الفرق':d??'','الحالة':SL[status(it)],'تفاصيل الإدخال':has?exprOf(c.entries):'','ملاحظات':notes[key(it)]||'','صور':PHN.get(key(it))||'','مسئول المجموعة':notes['@g|'+it.g]||''}});
- const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[12,12,34,26,20,9,14,13,11,10,30,30,6,18].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
+ const rows=m.items.filter(i=>!w||i.w===w).map(it=>{const c=counts[key(it)];const has=c&&c.entries?.length;const d=has?Math.round((c.total-it.b)*1e4)/1e4:null;
+  return {'التاريخ':(m.gd?.[it.g]?.d)||m.date,'كود الصنف':codeX(it.c),'اسم الصنف':it.n,'المجموعة':it.g,'المخزن':it.w,'الوحدة':it.u,'الرصيد الدفتري':it.b,'الجرد الفعلي':has?c.total:'','الفرق':d??'','الحالة':SL[status(it)],'تفاصيل الإدخال':has?exprOf(c.entries):'','ملاحظات':notes[key(it)]||'','صور':PHN.get(key(it))||'','مسئول المجموعة':notes['@g|'+it.g]||''}});
+ const ws=XLSX.utils.json_to_sheet(rows);codeFmt(ws,1);ws['!cols']=[12,12,34,26,20,9,14,13,11,10,30,30,6,18].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
  const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'الجرد');
- return saveX(wb)};
-async function saveX(wb){
+ return saveX(wb,w)};
+async function saveX(wb,w){
  const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
- const name=fname();
+ const name=fname(w);
  const blob=new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
  if(saveFile(name,blob))return;
  /* download not possible on this device/browser: offer copy instead */
@@ -722,9 +737,9 @@ $('sgL').onclick=async e=>{const b=e.target.closest('[data-sgd]');if(!b)return;c
  logH({k:'unsign',x:g.n,p:g.p||''});sgRender();sgTile();toast('اتحذف الإمضاء')};
 $('pdfA').onclick=()=>pdfGo(null);$('pdfG').onclick=e=>{const b=e.target.closest('[data-pp]');if(b&&pdfP[+b.dataset.pp])pdfGo(pdfP[+b.dataset.pp])};$('pdfX').onclick=()=>$('pdfD').classList.remove('on');
 const expUI=(st,a,b)=>{const x=$('exp');x.classList.remove('busy','done');if(st)x.classList.add(st);$('expT').textContent=a;$('expS').textContent=b};
-$('exp').onclick=()=>{if(!months[cur])return toast('ابدأ جرد الأول، وبعدين صدّر');prvOpen('exp')};
-async function expGo(){if(!months[cur])return;expUI('busy','بيجهّز الملف…',fname());await new Promise(r=>setTimeout(r,80));
- try{const r=await expRun();if(r==='copy')return;expUI('done','✓ جاهز',fname());await new Promise(r=>setTimeout(r,700))}finally{setTimeout(()=>expUI('','تصدير اكسيل',isBr()?'بنفس شكل شيت الفرع':'الجرد والفروق كلها'),300)}}
+$('exp').onclick=async()=>{const id=cur;if(!months[id])return toast('ابدأ جرد الأول، وبعدين صدّر');const w=await expAsk(months[id]);if(w!==null&&id===cur)prvOpen('exp',w)};
+async function expGo(w){if(!months[cur])return;expUI('busy','بيجهّز الملف…',fname(w));await new Promise(r=>setTimeout(r,80));
+ try{const r=await expRun(w||'');if(r==='copy')return;expUI('done','✓ جاهز',fname(w));await new Promise(r=>setTimeout(r,700))}finally{setTimeout(()=>expUI('','تصدير اكسيل',isBr()?'بنفس شكل شيت الفرع':'الجرد والفروق كلها'),300)}}
 
 
 /* drawer: follows the on-screen keyboard, swipe down to close */
@@ -1796,7 +1811,7 @@ async function admSheet(id){/* bring someone else's count to this phone (view / 
   const ln=admRows.find(x=>x.id===id);months[id]=fromRow({...r,owner_name:ln?.owner_name},months[id]);saveMonthRaw(id)}
  await pullSheetData(id);return months[id]}
 async function admGo(id,xls,b){const t=b?.textContent;if(b)busy(b,true,'…');const was=viewing(months[cur])?null:cur;
- try{if(xls)toast('بيجهّز الملف…');await admSheet(id);setMonth(id);if(xls){const L=lbl(id);try{await expRun();toast('اتصدّر '+L)}finally{if(was!==id)setMonth(months[was]?was:backId())}}else{$('adm').classList.remove('on');toast('اتفتح '+lbl(id))}}
+ try{if(xls)toast('بيجهّز الملف…');await admSheet(id);setMonth(id);if(xls){const L=lbl(id);try{if(await expRun()!=='no')toast('اتصدّر '+L)}finally{if(was!==id)setMonth(months[was]?was:backId())}}else{$('adm').classList.remove('on');toast('اتفتح '+lbl(id))}}
  catch(err){dropViewed();toast(err.net?'محتاج نت':err.message||'حصلت مشكلة')}finally{if(b)busy(b,false,t)}}
 /* the ⋯ menu: everything that isn't the row's main button. Deleting lives only here, and always asks first */
 let admMb=null;
