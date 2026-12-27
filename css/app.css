@@ -919,3 +919,56 @@ body[data-tab=more] #vMore{display:grid;grid-template-columns:minmax(0,1fr);gap:
 @media (min-width:1000px) and (max-width:1450px){body.isadm #vMore .thd{padding:14px;gap:11px}body.isadm #vMore .thd .mth b{font-size:15.5px}body.isadm #vMore .thd small{font-size:12.5px}body.isadm #vMore .thd .mbg{font-size:11.5px;padding:2px 8px}}
 /* a newer version is waiting while a window is open */
 #upbar{position:fixed;z-index:120;top:calc(10px + env(safe-area-inset-top));inset-inline:12px;margin-inline:auto;max-width:430px;display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:14px;background:light-dark(#0b0b0b,#f2f2f2);color:light-dark(#fff,#0b0b0b);font-size:14px;font-weight:700;box-shadow:0 8px 26px rgba(0,0,0,.3)}#upbar span{flex:1}#upbar button{height:42px;padding:0 14px;border:0;border-radius:10px;background:var(--mint);color:#0b0b0b;font:inherit}
+
+/* ERP file. Phone: the review lists under each other, the numbers after the ones that need work */
+.est,.ernv,.ehd,#erpFq,.edz{display:none}
+.erv{display:flex;flex-direction:column}.era,.erm{display:contents}.erv .hd2{order:0}.erv .ert{order:1}.erv .esum{order:2}.erv .prg:not(.ert){order:3}.erv .ehint{order:4}
+.erow small span:empty{display:none}.erow small span:not(:empty)~span:not(:empty)::before{content:" · "}
+#erp.dz .upz.big{border-color:var(--acc);background:var(--accBg)}
+@media (min-width:1000px){
+ #erp{--ep:max(24px,calc((100% - 1240px)/2))}
+ #erp .hh{padding-inline:var(--ep);gap:20px}#erp .hl{padding-inline:var(--ep);padding-bottom:28px;scrollbar-width:thin}
+ #erp .hh h3{flex:0 0 auto}#erp small#erpS{display:none}
+ .est{display:flex;flex:1;justify-content:center;align-items:center;gap:10px;margin:0;padding:0;list-style:none;font-size:14px;color:var(--mute)}
+ .est li{display:flex;align-items:center;gap:8px;white-space:nowrap}.est li+li::before{content:"";width:34px;height:1.5px;background:var(--line);margin-inline-end:2px}
+ .est i{font:700 13px/1 system-ui,sans-serif;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line)}
+ .est .now{color:var(--ink);font-weight:700}.est .now i{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+ .est .ok i{background:var(--grnBg);border-color:transparent;color:var(--grn)}
+ #erpF{padding:12px var(--ep);justify-content:flex-start}#erpF .bt{flex:0 0 auto;width:auto;min-width:150px;height:44px;padding:0 24px}#erpF .bt.pri{order:-1;min-width:220px}
+ /* 1 and 4: one thing to do, in the middle */
+ #erp[data-st="1"] .hl>*,#erp[data-st="4"] .hl>*{max-width:720px;margin-inline:auto}
+ #erpL .upz.big{flex-direction:column;justify-content:center;text-align:center;width:100%;max-width:720px;min-height:290px;margin:40px auto 0;gap:16px;cursor:pointer;transition:background .15s,border-color .15s}
+ #erpL .upz.big:hover{background:var(--hov);border-color:var(--acc)}#erpL .upz.big .upt{flex:none;text-align:center}#erpL .upz.big .upt b{font-size:20px}#erpL .upz.big .upa{display:none}
+ .edz{display:block;font-size:15px!important;color:var(--ink)!important;margin:4px 0}
+ #erp[data-st="1"] .ehint{text-align:center;margin-top:16px;font-size:14px}
+ #erp[data-st="4"] .prg{margin-top:40px}
+ /* 2: the counts side by side */
+ .ecs{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;margin-top:12px}.ecs .cr{margin:0;display:flex;flex-direction:column}.ecs .cr .bt{margin-top:auto!important;height:42px}.ecs .cr>small:last-of-type{margin-bottom:12px}
+ .seg.erpk{max-width:420px}
+ /* 3: the lists on the side, the open one as a table */
+ .erv{display:grid;grid-template-columns:300px minmax(0,1fr);gap:0 24px;align-items:start;padding-top:18px}
+ .era,.erm{display:block}.era{position:sticky;top:18px}
+ .erv .hd2{position:static;padding:0 2px 10px;font-size:16px;color:var(--ink)}
+ .era .esum{margin:0 0 12px;padding:12px 6px;gap:5px}
+ .ernv{display:grid;gap:4px}
+ .ernv button{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border-radius:12px;text-align:start;font-size:14.5px;border:1.5px solid transparent}
+ .ernv button span{flex:1}.ernv button:hover{background:var(--hov)}
+ .ernv button[aria-pressed=true]{background:var(--card);border-color:var(--line);font-weight:700}
+ .ernv em{font-style:normal;font-weight:700;font-size:13px;min-width:28px;text-align:center;padding:1px 8px;border-radius:10px;background:var(--card)}
+ .ernv .red em{background:var(--redBg);color:var(--red)}.ernv .amb em{background:var(--ambBg);color:var(--amb)}
+ #erpFq{display:block;height:42px;font-size:14.5px;margin-bottom:12px}
+ #erp .erm>.prg{margin:0;overflow:clip;background:var(--bg)}#erp .erm>.prg[data-sec]:not(.on){display:none}#erp .erm>.prg.ert:not([data-sec]){margin-bottom:12px;background:var(--grnBg);border-color:transparent;color:var(--grn)}
+ #erp .erm summary{cursor:default;background:var(--card)}#erp .erm summary::after{display:none}
+ .erm{--c-c:120px;--c-g:minmax(0,1fr);--c-n:minmax(0,1.2fr);--c-b:64px}
+ .erm .nn{--c-n:0px}.erm .ng{--c-g:0px}.erm .nb{--c-b:0px}
+ .ehd,.erow{display:grid;grid-template-columns:minmax(0,2fr) var(--c-c) var(--c-g) var(--c-n) 110px var(--c-b);gap:0;align-items:center;padding:6px 16px;border-top:1px solid var(--line)}
+ .ehd{position:sticky;top:-4px;z-index:2;background:var(--bg);font-size:12.5px;font-weight:700;color:var(--mute);height:36px;padding-block:0;border-bottom:1px solid var(--line)}.ehd+.erow{border-top:0}
+ .ehd>*{overflow:hidden;white-space:nowrap}
+ .erow{min-height:44px}.erow:hover{background:var(--hov)}.erow>span,.erow>span>small{display:contents}
+ .erow span b{font-size:14.5px;padding-inline-end:14px}.erow small span,.erow small span:empty{display:block;font-size:13px;color:var(--mute);padding-inline-end:12px;overflow:hidden}.erow small span:not(:empty)~span:not(:empty)::before{content:none}
+ .erow>b{font-size:15px;justify-self:start}.erow .bt{height:32px;justify-self:end}
+ .nn .erow small span:nth-child(3),.ng .erow small span:nth-child(2){padding:0}
+ #erpK>div{max-width:620px}
+ body:has(#erp.on) .toast{bottom:88px}
+}
+@media (min-width:1000px) and (max-width:1199px){.erv{grid-template-columns:260px minmax(0,1fr);gap:0 18px}.erm{--c-c:100px}.est li+li::before{width:16px}}
