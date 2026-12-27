@@ -33,6 +33,7 @@ function search(list,q,max){
  if(!r.length)r=list.map(it=>[it,fuzzy(it,q)]).filter(x=>x[1]>0);
  r.sort((a,b)=>b[1]-a[1]);return (max?r.slice(0,max):r).map(x=>x[0]);
 }
+let manyW=false;const inW=i=>!fWh||i.w===fWh;
 let fWh='', fG='', fQ='', fS='all', openKey=null, view=[];
 try{ls=window.localStorage;ls.getItem('x')}catch(e){ls=null}
 try{const p=JSON.parse(ls?.getItem('jard:ui')||'{}');if(p.g!=null)fG=p.g;if(p.s)fS=p.s}catch(e){}
@@ -160,10 +161,10 @@ const stTxt=m=>m.approved?' · اتعمد ✓':m.closed?' · مقفول':canWrit
 function filters(){
  const all=vItems();
  const whs=[...new Set(all.map(i=>i.w))];
- if(!whs.includes(fWh))fWh=whs[0]||'';
- $('wh').innerHTML=whs.map(w=>`<option${w===fWh?' selected':''}>${esc(w)}</option>`).join('');
+ manyW=whs.length>1;if(!whs.includes(fWh))fWh='';/* '' = all of them, so a group from another warehouse is never hidden */
+ $('wh').innerHTML=`<option value="">${months[cur]?.as?'كل المواقع':'كل المخازن'} (${all.length})</option>`+whs.map(w=>`<option value="${esc(w)}"${w===fWh?' selected':''}>${esc(w)} (${all.filter(i=>i.w===w).length})</option>`).join('');
  $('whRow').hidden=whs.length<2;
- const inWh0=all.filter(i=>i.w===fWh);arChips(inWh0);const inWh=inWh0.filter(inArea);
+ const inWh0=all.filter(inW);arChips(inWh0);const inWh=inWh0.filter(inArea);
  const gs0=[...new Set(inWh.map(i=>i.g))];const gs=isBr()?gs0:gs0.sort((a,b)=>a.localeCompare(b,'ar'));
  if(fG&&!gs.includes(fG))fG='';
  $('grp').innerHTML=[['',isBr()?'كل الأقسام':'كل المجموعات',inWh.length],...gs.map(g=>[g,g,inWh.filter(i=>i.g===g).length])].map(([v,t,n])=>`<option value="${esc(v)}"${v===fG?' selected':''}>${esc(t)} (${n})</option>`).join('');
@@ -217,7 +218,7 @@ const tCols=()=>isBr()?[['n','الصنف'],['c','الكود'],['g','القسم']
  :[['n','الصنف'],['c','الكود'],['g','المجموعة'],['b','الرصيد الدفتري',1],['q','الجرد الفعلي',1],['d','الفرق',1],['s','الحالة']];
 function tRow(it,ix,pn,cols){const s=status(it),has=hasC(it),nt=notes[key(it)],d=cDif(it),c=counts[key(it)];
  const T={n:()=>'<td class="c-n"><b>'+esc(it.n)+'</b>'+(pn?'<span class="phb" aria-label="'+pn+' صورة">'+CAM+pn+'</span>':'')+'<small class="tm">'+esc(codeOf(it))+' · '+esc(it.g||'')+'</small>'+(it.gone?'<small class="tn">مش موجود في آخر رصيد اترفع — رصيده اتحسب صفر</small>':'')+(nt?'<small class="tn" title="'+esc(nt)+'">ملاحظة: '+esc(nt)+'</small>':'')+'</td>',
-  c:()=>'<td class="c-c"><bdi dir="ltr"'+(Array.isArray(it.ids)&&it.ids.length>1?' title="'+esc(it.ids.join('، '))+'"':'')+'>'+esc(codeOf(it))+'</bdi></td>',g:()=>'<td class="c-g">'+esc(it.g||'—')+'</td>',u:()=>'<td class="c-u">'+esc(it.u||'—')+'</td>',
+  c:()=>'<td class="c-c"><bdi dir="ltr"'+(Array.isArray(it.ids)&&it.ids.length>1?' title="'+esc(it.ids.join('، '))+'"':'')+'>'+esc(codeOf(it))+'</bdi></td>',g:()=>'<td class="c-g">'+esc(it.g||'—')+(manyW&&!fWh?' · '+esc(it.w):'')+'</td>',u:()=>'<td class="c-u">'+esc(it.u||'—')+'</td>',
   b:()=>'<td class="c-v"><span class="num">'+fmt(it.b)+'</span></td>',q:()=>'<td class="c-v c-q"><span class="num">'+(has?(isZero(it)?'0':fmt(c.total)):'—')+'</span></td>',
   d:()=>'<td class="c-v c-d '+s+'"><span class="num">'+(d==null?'—':(d>0?'+':'')+fmt(d))+'</span></td>',s:()=>'<td class="c-s"><span class="tag t-'+s+'">'+SL[s]+'</span></td>'};
  return '<tr data-i="'+ix+'" data-k="'+esc(key(it))+'" tabindex="'+(ix?-1:0)+'"'+(key(it)===openKey?' class="on" aria-selected="true"':'')+'>'+cols.map(x=>T[x[0]]()).join('')+'</tr>'}
@@ -246,7 +247,7 @@ function renderList(){
  $('pBar').style.width=(all.length?tot.done/all.length*100:0)+'%';
  if(!cur){$('list').innerHTML=`<div class="up"><b>ابدأ جرد جديد</b><p>دوس تحت وابدأ. لما تخلص اقفله من "التقارير" تحت، وبعدها تلاقيه في قائمة الجرود (دوس على العنوان فوق) تعدّل فيه أو تصدّره اكسيل.</p><button class="tile newbr big2" data-newbr="1"><span class="ti"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/></svg></span><span style="flex:1">جرد جديد<small class="notwh">جرد فرع أو جرد عدة</small><small class="whonly">جرد فرع، أو عدة، أو مخزن من كشف الرصيد</small></span></button></div>`;return}
  if(cur&&mineMode(months[cur])&&MINE&&!all.length){$('list').innerHTML=mineEmpty();$('st').innerHTML='';return}
- const pool=all.filter(i=>i.w===fWh&&inArea(i)&&(!fG||i.g===fG));
+ const pool=all.filter(i=>inW(i)&&inArea(i)&&(!fG||i.g===fG));
  const mm=months[cur];const free=mm?.grp&&isMgr(mm)&&!mm.approved?[...new Set(mm.items.map(unitOf))].filter(g=>!asgOf(cur).has(g)).length:0;
  $('dgn').hidden=!free;if(free)$('dgnT').textContent=free+' '+UW(mm).one+' '+UW(mm).free+' — '+UW(mm).cl+' على الموظفين';
  const base=fQ.trim()?search(pool,fQ):pool;
@@ -262,7 +263,7 @@ function renderList(){
   if(isBr())return `<button class="it it1" data-i="${ix}"><span class="hd"><span class="nm">${esc(it.n)}<span class="meta">${esc([codeTxt(it),it.u].filter(Boolean).join(' · '))}</span>${nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}${pb}</span><span class="cv t-${s}">${!has?'<small>لم يُجرد</small>':s==='zero'?'رصيد صفر':`<span class="num">${fmt(c.total)}</span>`}</span></span></button>`;
   const vals=isBr()?`<span>الوحدة<b class="u">${esc(it.u||'—')}</b></span><span>الجرد<b class="${s==='zero'?'pos':''}"><span class="num">${!has?'—':s==='zero'?'0':fmt(c.total)}</span></b></span>`
    :`<span>${months[cur]?.as?'الدفتري':'الرصيد'}<b><span class="num">${fmt(it.b)}</span></b></span><span>الجرد<b><span class="num">${d==null?'—':fmt(c.total)}</span></b></span><span>الفرق<b class="${dc}"><span class="num">${d==null?'—':(d>0?'+':'')+fmt(d)}</span></b></span>`;
-  return `<button class="it" data-i="${ix}"><span class="hd"><span class="nm">${esc(it.n)}</span><span class="tag t-${s}">${SL[s]}</span></span><span class="meta">${esc(codeTxt(it))}</span>${it.gone?'<span class="ntl">مش موجود في آخر رصيد اترفع — رصيده اتحسب صفر</span>':''}${nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}${pb}<span class="vals">${vals}</span></button>`}).join(''):(fQ.trim()?`<div class="empty">مفيش صنف بالاسم ده<br><button class="addit" data-add="main">+ ضيف "${esc(fQ.trim())}" كصنف جديد</button></div>`:'<div class="empty">مفيش أصناف بالفلتر ده</div>');
+  return `<button class="it" data-i="${ix}"><span class="hd"><span class="nm">${esc(it.n)}</span><span class="tag t-${s}">${SL[s]}</span></span><span class="meta">${esc(codeTxt(it))}${manyW&&!fWh?' · '+esc(it.w):''}</span>${it.gone?'<span class="ntl">مش موجود في آخر رصيد اترفع — رصيده اتحسب صفر</span>':''}${nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}${pb}<span class="vals">${vals}</span></button>`}).join(''):(fQ.trim()?`<div class="empty">مفيش صنف بالاسم ده<br><button class="addit" data-add="main">+ ضيف "${esc(fQ.trim())}" كصنف جديد</button></div>`:'<div class="empty">مفيش أصناف بالفلتر ده</div>');
  if(openKey)sheetFill();
 }
 /* ===== tabs: الجرد / المراجعة / التقارير / المزيد. Same data, just different views of it ===== */
@@ -368,7 +369,7 @@ let srList=[];
 function srRender(){
  const q=$('sq').value;const box=$('sr');
  if(!q.trim()){box.className='sr';box.innerHTML='';srList=[];return}
- srList=search(vItems().filter(i=>i.w===fWh),q,8);
+ srList=search(vItems().filter(inW),q,8);
  box.className='sr on';
  box.innerHTML=srList.length?srList.map((it,i)=>{const s=status(it);return `<button data-r="${i}" class="${key(it)===openKey?'cur':''}"><span><b>${esc(it.n)}</b><small>${esc(codeTxt(it))} · ${esc(it.u)} · ${esc(it.g)}</small></span><span class="tag t-${s}">${SL[s]}</span></button>`}).join(''):'<div class="no">مفيش صنف بالاسم ده</div>';
  box.innerHTML+=`<button class="addit" data-add="sheet">+ ضيف "${esc(q.trim())}" كصنف جديد</button>`;
@@ -1022,21 +1023,24 @@ let aiFrom='';
 function aiOpen(q,from){aiFrom=from;const its=items();$('aiCatL').hidden=!isBr()||!isOwnerF;$('aiCatT').textContent=months[cur]?.kind==='eq'?'أصناف العدة':'أصناف الفروع';$('aiCat').checked=isOwnerF;
  $('aiN').value=q||'';$('aiC').value='';$('aiU').value='';
  $('aiUl').innerHTML=[...new Set(its.map(i=>i.u).filter(Boolean))].slice(0,80).map(u=>`<option value="${esc(u)}">`).join('');
- const gs=[...new Set(its.filter(i=>i.w===fWh).map(i=>i.g))];
- $('aiG').innerHTML=gs.map(g=>`<option value="${esc(g)}"${g===fG?' selected':''}>${esc(g)}</option>`).join('')+(gs.includes('أصناف مضافة')?'':'<option value="أصناف مضافة">أصناف مضافة</option>');
+ const ws=[...new Set(its.map(i=>i.w))],ow=findItem(openKey);$('aiWL').hidden=ws.length<2;$('aiWT').textContent=months[cur]?.as?'الموقع':'المخزن';
+ $('aiW').innerHTML=ws.map(w=>`<option value="${esc(w)}">${esc(w)}</option>`).join('');$('aiW').value=fWh||(from==='sheet'&&ow?.w)||(fG&&its.find(i=>i.g===fG)?.w)||ws[0]||'';aiGs();
  ['aiN','aiC'].forEach(i=>$(i).classList.remove('bad'));$('ai').classList.add('on');setTimeout(()=>$('aiN').focus(),50)}
+function aiGs(){const gs=[...new Set(items().filter(i=>i.w===$('aiW').value).map(i=>i.g))];
+ $('aiG').innerHTML=gs.map(g=>`<option value="${esc(g)}"${g===fG?' selected':''}>${esc(g)}</option>`).join('')+(gs.includes('أصناف مضافة')?'':'<option value="أصناف مضافة">أصناف مضافة</option>')}
+$('aiW').onchange=aiGs;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;e.preventDefault();aiOpen(b.dataset.add==='sheet'?$('sq').value.trim():fQ.trim(),b.dataset.add)});
 $('aiX').onclick=()=>$('ai').classList.remove('on');
-$('aiGo').onclick=()=>{if(!canWrite()){$('ai').classList.remove('on');return toast(roMsg())}const n=$('aiN').value.replace(/\s+/g,' ').trim(),c=$('aiC').value.trim(),u=$('aiU').value.trim(),g=$('aiG').value;
+$('aiGo').onclick=()=>{if(!canWrite()){$('ai').classList.remove('on');return toast(roMsg())}const n=$('aiN').value.replace(/\s+/g,' ').trim(),c=$('aiC').value.trim(),u=$('aiU').value.trim(),g=$('aiG').value,w0=$('aiW').value;
  $('aiN').classList.toggle('bad',!n);if(!n)return toast('اكتب اسم الصنف');
- const its=items();if(c&&its.some(i=>i.c===c&&i.w===fWh)){$('aiC').classList.add('bad');return toast('الكود ده موجود: '+its.find(i=>i.c===c).n)}
- const it={id:'L'+Date.now().toString(36),c:c||'x-'+Date.now().toString(36),n,g,u,w:fWh,o:Math.max(0,...its.map(i=>i.o||0))+1};if(!isBr())it.b=0;if(months[cur]?.as){it.a=fWh;it.ids=[]}
+ const its=items();if(c&&its.some(i=>i.c===c&&i.w===w0)){$('aiC').classList.add('bad');return toast('الكود ده موجود: '+its.find(i=>i.c===c).n)}
+ const it={id:'L'+Date.now().toString(36),c:c||'x-'+Date.now().toString(36),n,g,u,w:w0,o:Math.max(0,...its.map(i=>i.o||0))+1};if(!isBr())it.b=0;if(months[cur]?.as){it.a=w0;it.ids=[]}
  if(isBr()&&isOwnerF&&$('aiCat').checked){const C=editCat(months[cur].kind);if(c&&C.items.some(i=>i.c===c&&!i.k)){$('aiC').classList.add('bad');return toast('الكود ده موجود في قايمة الأصناف')}it.id='c'+Date.now().toString(36);const ci={id:it.id,c:it.c,n,g,u,o:it.o};let at=-1;C.items.forEach((x,i)=>{if(x.g===g)at=i});C.items.splice(at<0?C.items.length:at+1,0,ci);saveDraft(months[cur].kind,'ضاف صنف '+n)}else it.local=1;
  /* a participant (not the uploader) adding to the warehouse count: the item goes up on its own */
  if(CLOUD&&!isBr()&&!canManage()){it.xi=1;qItem(cur,it)}
  {const arr=months[cur].items;let at=-1;arr.forEach((x,i)=>{if(x.g===g)at=i});arr.splice(at<0?arr.length:at+1,0,it)}saveMonth(cur);logH({k:'additem',c:it.c,n:it.n,w:it.w,u});
  /* a filter that would hide the new item goes off */
- if(fG&&fG!==g)fG='';if(fS!=='none')fS='all';if(fA&&!inArea(it))fA='';saveUI();
+ if(fWh&&fWh!==w0)fWh='';if(fG&&fG!==g)fG='';if(fS!=='none')fS='all';if(fA&&!inArea(it))fA='';saveUI();
  $('ai').classList.remove('on');head();filters();render();
  if(aiFrom==='sheet'&&openKey)jump(it);else{fQ='';$('q').value='';render();openSheet(it)}
  toast('اتضاف '+n)};
@@ -1370,7 +1374,10 @@ const off=!navigator.onLine||netDown;
 const back=t=>new Date(Date.parse(t)-120000).toISOString();
 const T0='1970-01-01T00:00:00Z';
 async function selAll(table,q,lim){let out=[],off=0;lim=lim||1000;for(;;){const r=await CL.rest.sel(table,q+'&limit='+lim+'&offset='+off);out=out.concat(r||[]);if(!r||r.length<lim)break;off+=lim}return out}
-function saveMonthRaw(id){try{ls?.setItem('jard:m:'+id,JSON.stringify(clean(months[id])))}catch(e){}}
+/* write to this device; false = no room, so the sync mark must not move past it (it's loaded again next time) */
+function put(k,v){try{ls?.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+const lsJ=(k,d)=>{try{return JSON.parse(ls?.getItem(k)||'null')??d}catch(e){return d}};
+function saveMonthRaw(id){return put('jard:m:'+id,clean(months[id]))}
 function addExtra(m,it){if(m.items.some(i=>key(i)===key(it)))return false;let at=-1;m.items.forEach((x,i)=>{if(x.g===it.g)at=i});m.items.splice(at<0?m.items.length:at+1,0,it);return true}
 function fromRow(r,old){const m={...r.data,id:r.id,owner:r.owner,parts:r.parts||null,srv:1};if(r.kind==='br'||r.kind==='eq')m.kind=r.kind;else delete m.kind;
  if(r.closed_at)m.closed=r.closed_at;else delete m.closed;
@@ -1379,18 +1386,23 @@ function fromRow(r,old){const m={...r.data,id:r.id,owner:r.owner,parts:r.parts||
  m.items=Array.isArray(m.items)?m.items:[];if(old)old.items.filter(i=>i.xi).forEach(i=>addExtra(m,i));
  if(r.owner!==ME()){m.foreign=r.kind!=='wh'?1:0;if(r.owner_name)m.ownerName=r.owner_name}return m}
 async function pullSheets(){const sc=CL.get('jard:sc',{});const me=ME();const vis=`or=(owner.eq.${me},kind.eq.wh)`;
- const rows=await selAll('sheets',`select=id,kind,owner,parts,deleted,closed_at,approved_at,updated_at,grp,data&${vis}&updated_at=gte.${enc(back(sc._s||T0))}&order=updated_at.asc`,300);
+ let room=true;const rows=await selAll('sheets',`select=id,kind,owner,parts,deleted,closed_at,approved_at,updated_at,grp,data&${vis}&updated_at=gte.${enc(back(sc._s||T0))}&order=updated_at.asc`,300);
  const pend=CL.pendingKeys('sheets');let ch=false,max=sc._s||T0;
  for(const r of rows){if(r.updated_at>max)max=r.updated_at;if(pend.has('s:'+r.id))continue;
   /* deleted: off this phone (the admin keeps it in the deleted tab). Closed counts stay, to edit and export */
   if(r.deleted){if(months[r.id]){dropLocal(r.id);ch=true}continue}
-  months[r.id]=fromRow(r,months[r.id]);saveMonthRaw(r.id);ch=true}
+  months[r.id]=fromRow(r,months[r.id]);if(!saveMonthRaw(r.id))room=false;ch=true}
  /* counts I can no longer see (taken off a warehouse count, or deleted) */
  const ids=new Set((await selAll('sheets',`select=id&${vis}&deleted=eq.false`,2000)).map(r=>r.id));
  for(const m of Object.values(months))if(m.srv===1&&!m.foreign&&!ids.has(m.id)&&!pend.has('s:'+m.id)&&(m.owner!==me||m.closed)){dropLocal(m.id);ch=true}
  /* read again: a count may have been taken off this phone meanwhile, its marks mustn't come back */
- {const s=CL.get('jard:sc',{});s._s=max;CL.put('jard:sc',s)}return ch}
-async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{};const q=`sheet_id=eq.${enc(id)}`;
+ if(room){const s=CL.get('jard:sc',{});s._s=max;CL.put('jard:sc',s)}return ch}
+/* loading a count from the start: what this device had for it before asking the server, without what's still waiting to go up */
+function hadBefore(id){const cc=id===cur?counts:lsJ('jard:c:'+id,{}),nn=id===cur?notes:lsJ('jard:n:'+id,{}),pe=CL.pendingKeys('entries'),pn=CL.pendingKeys('notes');
+ return {e:Object.values(cc).flatMap(x=>x.entries||[]).map(e=>e.id).filter(i=>i&&!pe.has('e:'+i)),n:Object.keys(nn).filter(k=>!pn.has('n:'+id+'|'+k)).map(k=>[k,nn[k]])}}
+/* an entry here that the server keeps under another count got here by mistake: only those come off. Anything the server doesn't know stays */
+async function elsewhere(id,ids){const out=new Set();for(let i=0;i<ids.length;i+=60){const r=await CL.rest.sel('entries','select=id,sheet_id&id=in.('+ids.slice(i,i+60).map(x=>enc('"'+x+'"')).join(',')+')');for(const x of r||[])if(x.sheet_id!==id)out.add(x.id)}return out}
+async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{};const q=`sheet_id=eq.${enc(id)}`;const had=c.e||c.n?null:hadBefore(id);
  const E=await selAll('entries',`select=id,k,user_id,e,v,z,t,deleted,updated_at&${q}&updated_at=gte.${enc(back(c.e||T0))}&order=updated_at.asc`);
  const N=await selAll('notes',`select=k,txt,updated_at&${q}&updated_at=gte.${enc(back(c.n||T0))}&order=updated_at.asc`);
  const I=await selAll('sheet_items',`select=id,item,updated_at&${q}&updated_at=gte.${enc(back(c.i||T0))}&order=updated_at.asc`);
@@ -1401,25 +1413,33 @@ async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{
  const m=months[id];if(!m)return false;
  const A=m.grp?await selAll('assign',`select=g,user_id,active,set_by,updated_at&${q}&updated_at=gte.${enc(back(c.a||T0))}&order=updated_at.asc`):[];
  if(months[id]!==m)return false;/* taken off this phone (or replaced) while loading */
- const isCur=id===cur;let ch=false;
- if(A.length){const pa=CL.pendingKeys('assign');const rows=asgRows(id);let a=false;
+ let ch=false,wrong=new Set();
+ if(had){const on=new Set(E.map(r=>r.id)),miss=had.e.filter(i=>!on.has(i));if(miss.length)wrong=await elsewhere(id,miss);if(months[id]!==m)return false}
+ if(A.length){const pa=CL.pendingKeys('assign');const rows=asgRows(id);let a=false;const fresh=[];
   for(const x of A){if(pa.has('a:'+id+'|'+x.g+'|'+x.user_id))continue;const o=rows.find(y=>y.g===x.g&&y.u===x.user_id);const v={g:x.g,u:x.user_id,a:!!x.active,by:x.set_by,t:x.updated_at};
-   if(o){if(o.a!==v.a||o.by!==v.by||o.t!==v.t){Object.assign(o,v);a=true}}else{rows.push(v);a=true}}
-  if(a){asgSave(id);ch=true}}
+   if(o){if(o.a!==v.a||o.by!==v.by||o.t!==v.t){if(c.a&&v.a&&!o.a&&v.u===ME())fresh.push(v.g);Object.assign(o,v);a=true}}else{rows.push(v);a=true;if(c.a&&v.a&&v.u===ME())fresh.push(v.g)}}
+  if(a){asgSave(id);ch=true}
+  if(fresh.length)toast('اتوزعلك '+(fresh.length===1?UW(m).one+' جديد'+(m.as?'':'ة'):fresh.length+' '+UW(m).many)+': '+fresh.join('، '),6000)}
  if(m.grp){const D=await selAll('unit_done',`select=g,user_id,at,forced&${q}&order=g.asc,user_id.asc`).catch(()=>null);if(months[id]!==m)return false;
   if(D){const v=D.map(x=>({g:x.g,u:x.user_id,at:x.at,f:x.forced?1:0}));if(JSON.stringify(v)!==JSON.stringify(dnRows(id))){DN[id]=v;try{ls?.setItem('jard:d:'+id,JSON.stringify(v))}catch(e){}ch=true}}}
- const cc=isCur?counts:(()=>{try{return JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}catch(e){return {}}})();
+ /* nothing waits from here down: which count is open is asked now, not before the loading (it may have been switched meanwhile,
+    and the open count's numbers would be saved over this one's) */
+ const isCur=id===cur,cc=isCur?counts:lsJ('jard:c:'+id,{});let okE=true,okN=true;
  const pe=CL.pendingKeys('entries');const where=new Map();
  for(const [k,x] of Object.entries(cc))for(const e of x.entries||[])if(e.id)where.set(e.id,k);
  const tot=k=>{const x=cc[k];if(!x)return;if(!x.entries.length){delete cc[k];return}x.entries.sort((a,b)=>String(a.t).localeCompare(String(b.t)));x.total=Math.round(x.entries.reduce((a,e)=>a+e.v,0)*1e6)/1e6};
+ for(const i of wrong){const k=where.get(i);if(!cc[k])continue;cc[k].entries=cc[k].entries.filter(e=>e.id!==i);tot(k);where.delete(i);ch=true}
  for(const r of E){if(pe.has('e:'+r.id))continue;const ok=where.get(r.id);
   if(ok&&cc[ok]){cc[ok].entries=cc[ok].entries.filter(e=>e.id!==r.id);tot(ok)}
   if(!r.deleted){const x=cc[r.k]||(cc[r.k]={entries:[],total:0});const e={id:r.id,e:r.e,v:+r.v,t:r.t,u:r.user_id};if(r.z)e.z=1;x.entries.push(e);tot(r.k);where.set(r.id,r.k)}
   ch=true}
- if(E.length){try{ls?.setItem('jard:c:'+id,JSON.stringify(cc))}catch(e){}}
- if(N.length){const pn=CL.pendingKeys('notes');const nn=isCur?notes:(()=>{try{return JSON.parse(ls?.getItem('jard:n:'+id)||'{}')}catch(e){return {}}})();
+ if(E.length||wrong.size)okE=put('jard:c:'+id,cc);
+ if(N.length||had?.n.length){const pn=CL.pendingKeys('notes');const nn=isCur?notes:lsJ('jard:n:'+id,{});
+  /* a note the server doesn't have on this count but another count here has word for word: it came from there by mistake */
+  if(had){const on=new Set(N.map(r=>r.k)),L=Object.keys(months).filter(x=>x!==id).map(x=>x===cur?notes:lsJ('jard:n:'+x,{}));
+   for(const [k,t] of had.n)if(!on.has(k)&&nn[k]===t&&L.some(o=>o[k]===t)){delete nn[k];ch=true}}
   for(const r of N){if(pn.has('n:'+id+'|'+r.k))continue;if(r.txt)nn[r.k]=r.txt;else delete nn[r.k];ch=true}
-  try{ls?.setItem('jard:n:'+id,JSON.stringify(nn))}catch(e){}}
+  okN=put('jard:n:'+id,nn)}
  if(PR.length){const pp=CL.pendingKeys('photos');const a=phAll(id);let x=false;
   for(const r of PR){if(pp.has('p:'+r.id))continue;const v={id:r.id,k:r.k||null,cap:r.cap||'',t:r.t,u:r.user_id,up:1};if(r.deleted)v.d=1;
    const i=a.findIndex(y=>y.id===r.id);if(i<0)a.push(v);else if(!!a[i].d!==!!v.d||(a[i].cap||'')!==v.cap||!a[i].up)a[i]={...a[i],...v};else continue;x=true}
@@ -1433,7 +1453,7 @@ async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{
    for(const r of H)if(!seen.has(r.id)){a.push({...r.ev,id:r.id,by:r.user_id});add++}
    if(add){a.sort((x,y)=>String(x.t).localeCompare(String(y.t)));ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}}catch(e){}}
  const mx=(L,f,o)=>L.reduce((a,r)=>r[f]>a?r[f]:a,o||T0);
- {const s=CL.get('jard:sc',{});s[id]={p:mx(PR,'updated_at',c.p),g:mx(G,'updated_at',c.g),e:mx(E,'updated_at',c.e),n:mx(N,'updated_at',c.n),i:mx(I,'updated_at',c.i),h:mx(H,'created_at',c.h),a:mx(A,'updated_at',c.a)};CL.put('jard:sc',s)}
+ {const s=CL.get('jard:sc',{});s[id]={p:mx(PR,'updated_at',c.p),g:mx(G,'updated_at',c.g),e:okE?mx(E,'updated_at',c.e):c.e,n:okN?mx(N,'updated_at',c.n):c.n,i:mx(I,'updated_at',c.i),h:mx(H,'created_at',c.h),a:mx(A,'updated_at',c.a)};CL.put('jard:sc',s)}
  return ch}
 async function pullCatalog(){const rows=(await CL.rest.sel('catalog','select=id,v,items,at,by&id=in.(branch,eq)'))||[];
  for(const t of ['br','eq']){const x=rows.find(r=>r.id===(t==='eq'?'eq':'branch'));const C=getCat(t);const pend=catPend(t);
@@ -1444,22 +1464,28 @@ async function pullCatalog(){const rows=(await CL.rest.sel('catalog','select=id,
   {const d=getDraft('br');const fd=d&&fixFresh(d.items);if(fd){d.items=fd;try{ls?.setItem(catLS('br')+':draft',JSON.stringify(d))}catch(e){}}}
   saveCat(had?'ظبط مجموعة اللحوم الفريش: '+FRESH.length+' صنف بس (كانت '+had+')':'اتضافت مجموعة اللحوم الفريش ('+FRESH.length+' صنف)',false,'br')}}}}
 const shouldPull=m=>m&&m.owner&&(m.owner===ME()||!IND(m)||m.id===cur);
-let syncing=null;
+let syncing=null,stT=0;
+/* once per device: load every count again from the start, to bring back numbers an older version left out of this device */
+function syncAgain(){if(CL.get('jard:sv',0)>=1)return;if(CL.put('jard:sc',{}))CL.put('jard:sv',1)}
 function sync(){if(!CLOUD||!CL.signedIn()||!navigator.onLine){qUI();return Promise.resolve()}
  if(syncing)return syncing;
- syncing=(async()=>{try{
+ syncing=(async()=>{let ch=false,bad=null;
+ const show=()=>{if(!ch)return;ch=false;if(cur&&months[cur]?.grp){roApply();filters()}if(!cur||!months[cur]){cur=latest();try{cur?ls?.setItem('jard:cur',cur):ls?.removeItem('jard:cur')}catch(e){}}head();filters();monthSel();subscribe();if(hOpen)hLocal()};
+ try{
   setSync('wait','بيزامن…');
   badNote(await CL.flush());netDown=false;
   const was=ROLE(),nm0=CL.profile?.name;await CL.loadProfile();ownApply();if(ROLE()!==was)roApply();
   if(!authGate())return;
-  await pullCatalog();
-  let ch=await pullSheets();if(nameSync(nm0))ch=true;
-  for(const m of Object.values(months))if(shouldPull(m)&&await pullSheetData(m.id))ch=true;
+  await pullCatalog();syncAgain();
+  ch=await pullSheets();if(nameSync(nm0))ch=true;
+  /* the open count first. One count that fails mustn't keep the rest from loading (no internet stops them all) */
+  for(const m of Object.values(months).sort((a,b)=>(b.id===cur)-(a.id===cur)))if(shouldPull(m)&&months[m.id])try{if(await pullSheetData(m.id))ch=true}catch(e){if(e.net)throw e;bad=e}
+  if(bad)console.warn('sync',bad);
   {const m0=months[cur];if(IND(m0)&&!m0.closed&&canWrite(m0)&&(m0.cv||1)<getCat(m0.kind).v){if(ch){subscribe();ch=false}syncSession()}}
   badNote(await CL.flush());CL.put('jard:last',new Date().toISOString());
-  if(ch){if(cur&&months[cur]?.grp){roApply();filters()}if(!cur||!months[cur]){cur=latest();try{cur?ls?.setItem('jard:cur',cur):ls?.removeItem('jard:cur')}catch(e){}}head();filters();monthSel();subscribe();if(hOpen)hLocal()}
+  show();
   migrateCheck();whNotice();
- }catch(e){if(e.net)netDown=true;else console.warn('sync',e)}finally{syncing=null;qUI()}})();
+ }catch(e){if(e.net)netDown=true;else console.warn('sync',e);show()}finally{syncing=null;qUI()}})();
  return syncing}
 
 /* --- "you were added to the warehouse count": a strip at the top until opened or dismissed --- */
@@ -2002,6 +2028,11 @@ else{try{navigator.storage?.persist?.()}catch(e){}
   if(/access_token=|error_description=/.test(location.hash+location.search)){showAuth('wait');CL.auth.fromRedirect().then(()=>afterLogin()).catch(e=>showAuth('login',authErr(e)))}
   else if(authGate()){migrateCheck();sync().finally(()=>setTimeout(tourMaybe,300))}else if(CL.signedIn()&&navigator.onLine)CL.loadProfile().then(()=>{ownApply();if(authGate())afterLogin()}).catch(()=>{});
   setTimeout(()=>phClean(),20000);
+  /* the app open twice on one device (installed + browser): what the other one saved shows here, instead of being written over */
+  window.addEventListener('storage',e=>{const [,t,id]=/^jard:([cnmad]):(.+)$/.exec(e.key||'')||[];if(!t)return;
+   if(t==='a'){delete ASG[id];ASGV++}else if(t==='d')delete DN[id];
+   else if(t==='m'){const m=lsJ(e.key,null);if(m?.items)months[id]=m;else if(id!==cur)delete months[id];monthSel()}
+   if(id!==cur||e.newValue==null)return;clearTimeout(stT);stT=setTimeout(()=>{lsLoad();head();filters();roApply();render()},60)});
   window.addEventListener('online',()=>sync());window.addEventListener('offline',qUI);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
   setInterval(()=>{if(document.visibilityState==='visible')sync()},30000);

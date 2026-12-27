@@ -110,16 +110,19 @@ window.Cloud = (() => {
   const ORDER = ['catalog', 'sheets', 'assign', 'sheet_items', 'entries', 'notes', 'signs', 'photos', 'history', 'profiles'];
   let Q = get('jard:q', []);
   let seq = get('jard:qs', 0);
-  const saveQ = () => { put('jard:q', Q); put('jard:qs', seq); emit('queue', Q); };
+  let qOk = true;
+  const saveQ = () => { qOk = put('jard:q', Q) && put('jard:qs', seq); emit('queue', Q); };
+  // the app may be open twice on one device: start from what's saved, so one window never drops what the other is waiting to send
+  const loadQ = () => { if (qOk && LS) { Q = get('jard:q', []); seq = Math.max(seq, get('jard:qs', 0)); } };
   function enqueue(op) {
-    op.n = ++seq;
+    loadQ(); op.n = ++seq;
     const i = Q.findIndex(o => o.key === op.key);
     if (i >= 0) Q.splice(i, 1);
     Q.push(op); saveQ();
   }
   const pending = () => Q.length;
   const pendingEntries = () => Q.filter(o => o.table === 'entries').length;
-  const pendingKeys = table => new Set(Q.filter(o => o.table === table).map(o => o.key));
+  const pendingKeys = table => (loadQ(), new Set(Q.filter(o => o.table === table).map(o => o.key)));
   let flushing = null;
   function flush() {
     if (!flushing) flushing = doFlush().finally(() => { flushing = null; });
@@ -132,9 +135,9 @@ window.Cloud = (() => {
     return rest.upsert(op.table, [op.row], op.conflict || 'id', op.mode === 'insert');
   }
   async function doFlush() {
-    if (!on || !ses || !Q.length) return { sent: 0, bad: 0 };
+    loadQ(); if (!on || !ses || !Q.length) return { sent: 0, bad: 0 };
     let sent = 0, bad = 0;
-    const done = ops => { const ns = new Set(ops.map(o => o.n)); Q = Q.filter(o => !ns.has(o.n)); saveQ(); };
+    const done = ops => { const ns = new Set(ops.map(o => o.n)); loadQ(); Q = Q.filter(o => !ns.has(o.n)); saveQ(); };
     const fail = (op, e) => { const b = get('jard:qbad', []); b.push({ op, err: String(e.message || e), at: new Date().toISOString() }); put('jard:qbad', b.slice(-200)); bad++; };
     for (const table of ORDER) {
       const ops = Q.filter(o => o.table === table);
