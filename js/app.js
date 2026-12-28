@@ -435,7 +435,8 @@ function clRow(m){const n=itemsOf(m.id).length,d=doneOf(m.id),p=n?Math.floor(d/n
  return `<div class="cr${m.id===cur?' cur':''}"><div class="arh"><b>${esc(hdrName(m))}</b>${m.id===cur?'<span class="tag t-cur">مفتوح</span>':''}${tag}</div>
   ${info?`<small>${esc(info)}</small>`:''}
   <div class="crp"><div class="bar"><i style="width:${p}%"></i></div><b class="num">${p}%</b></div><small>اتجرد <b class="num">${d}</b> من <span class="num">${n}</span></small>
-  <div class="row2"><button class="bt" data-clo="${esc(m.id)}" type="button">${m.id===cur?'كمّل':'افتح'}</button>${m.closed||isAdmin()?`<button class="bt pri" data-clx="${esc(m.id)}" type="button">صدّر اكسيل</button>`:`<button class="bt" disabled type="button">التصدير بعد القفل</button>`}</div></div>`}
+  <small class="clP"><b class="num">${p}%</b> · اتجرد <span class="num">${d}</span> من <span class="num">${n}</span></small>
+  <div class="row2"><button class="bt" data-clo="${esc(m.id)}" type="button" title="${esc(info)}">${m.id===cur?'كمّل':'افتح'}</button>${m.closed||isAdmin()?`<button class="bt pri" data-clx="${esc(m.id)}" type="button">صدّر اكسيل</button>`:`<button class="bt" disabled type="button">التصدير بعد القفل</button>`}</div></div>`}
 /* all the counts on this phone, by type: warehouse, branches (and their equipment), assets. Open ones first */
 let clOld=false,clMore=false;/* clMore: opened from "المزيد", where the old closed ones have their own filter */
 function clRender(){const every=Object.values(months).filter(m=>!viewing(m)),olds=every.filter(oldClosed);if(!clMore||!olds.length)clOld=false;
@@ -445,7 +446,12 @@ function clRender(){const every=Object.values(months).filter(m=>!viewing(m)),old
  const G=clOld?[...new Set(all.map(cntMo))].sort().reverse().map(k=>[moLbl(k),all.filter(m=>cntMo(m)===k)]):[['المخزن',all.filter(m=>!IND(m)&&!m.as)],['الفروع',all.filter(IND)],['الأصول',all.filter(m=>m.as)]].filter(g=>g[1].length);
  $('clL').innerHTML=(!all.length?`<div class="empty">${every.length?'مفيش جرد شغال دلوقتي — ابدأ واحد جديد':'لسه مفيش جرد — ابدأ واحد جديد'}</div>`:G.map(([t,L])=>`<div class="cg">${t}<em class="num">${L.length}</em></div>`+L.map(clRow).join('')).join('')
   +(clOld?'<p class="clN">بعد ما الأدمن يعتمد الجرد بـ 60 يوم بيتمسح لوحده.</p>':all.some(m=>m.closed)?'<p class="clN">الجرد المقفول بيراجعه الأدمن. وبعد يوم 15 في الشهر اللي بعده بيتنقل لـ"جرود تم إغلاقها" (المزيد ← قائمة الجرود).</p>':''))}
-function clOpen(more){clMore=more===true;clOld=false;$('menu').classList.remove('on');clRender();$('cl').classList.add('on')}
+function clOpen(more){clMore=more===true;clOld=false;$('menu').classList.remove('on');clRender();clPos();$('cl').classList.add('on');if(WIDE.matches)setTimeout(()=>($('clL').querySelector('.cur [data-clo]')||$('clL').querySelector('[data-clo]')||$('clN')).focus({preventScroll:true}),60)}
+/* PC: the list drops from the title, with the page still showing. The arrows move between the counts */
+function clPos(){const r=$('ttlB').getBoundingClientRect(),d=$('cl').firstElementChild;d.style.setProperty('--clt',Math.round(r.bottom+6)+'px');d.style.setProperty('--clr',Math.round(document.documentElement.clientWidth-r.right)+'px')}
+addEventListener('resize',()=>{if($('cl').classList.contains('on'))clPos()});
+$('cl').addEventListener('keydown',e=>{if(!WIDE.matches)return;if(e.key==='Escape'){e.stopPropagation();$('cl').classList.remove('on');$('ttlB').focus();return}
+ if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;const L=[...$('clL').querySelectorAll('[data-clo]')];if(!L.length)return;e.preventDefault();const i=L.indexOf(document.activeElement);L[i<0?0:(i+(e.key==='ArrowDown'?1:-1)+L.length)%L.length].focus()});
 $('ttlB').onclick=()=>clOpen();$('clB').onclick=()=>clOpen(true);
 $('clF').onclick=e=>{const b=e.target.closest('[data-old]');if(b){clOld=b.dataset.old==='1';clRender()}};
 $('clX').onclick=()=>$('cl').classList.remove('on');
