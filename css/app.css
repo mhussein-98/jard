@@ -248,7 +248,7 @@ body:not(.canman) #wipe{display:none}
 /* a name with its edit button right beside it */
 .nmr{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;min-width:0}.nmr b{flex:0 1 auto!important;font-size:16px;overflow-wrap:anywhere}.arh .nmr{flex:1}
 .nme{position:relative;display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 9px;border-radius:9px;background:var(--accBg);color:light-dark(#7a3a0a,#ffd2ad);font-size:13px;font-weight:700;white-space:nowrap}
-.sh-h .nme{align-self:center}.nme.rm{background:light-dark(#fde8e8,#3a1515);color:var(--red)}.nme.rm:hover{background:var(--red);color:#fff}.nme[hidden]{display:none}.nme::after{content:"";position:absolute;inset:-8px -4px}.nme svg{flex:none}.nme:hover{background:var(--mint);color:#0b0b0b}.nme:active{transform:scale(.96)}
+.sh-h .nme{align-self:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:10px}.sh-h .nme::after{inset:-5px}.nme.rm{background:light-dark(#fde8e8,#3a1515);color:var(--red)}.nme.rm:hover{background:var(--red);color:#fff}.nme[hidden]{display:none}.nme::after{content:"";position:absolute;inset:-8px -4px}.nme svg{flex:none}.nme:hover{background:var(--mint);color:#0b0b0b}.nme:active{transform:scale(.96)}
 .acct small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
 .dlg .bt.sm2,.bt.sm2{display:inline-block;width:auto;height:36px;line-height:33px;margin:0;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);font-weight:700;font-size:14px}
 /* participants */
