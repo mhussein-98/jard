@@ -339,7 +339,7 @@ $('ar').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;fA=b.datas
 
 /* sheet */
 function findItem(k){return items().find(i=>key(i)===k)}
-function openSheet(it){openKey=key(it);$('sq').value='';srRender();sheetFill();$('sheet').style.transform='';$('ov').classList.add('open');$('ex').value='';pv();vvFit();
+function openSheet(it){openKey=key(it);lastIt=[cur,openKey];$('sq').value='';srRender();sheetFill();$('sheet').style.transform='';$('ov').classList.add('open');$('ex').value='';pv();vvFit();
  /* focus right away, inside the tap: the keyboard opens while the sheet slides in (and iOS only opens it this way) */
  if(!document.body.classList.contains('ro'))$('ex').focus({preventScroll:true});tMark();$('sheet').scrollTop=0;setTimeout(()=>{$('sheet').scrollTop=0;vvFit()},300)}
 function closeSheet(){const k=openKey;openKey=null;$('ex').blur();$('sq').blur();$('sheet').style.transform='';$('ov').classList.remove('open');
@@ -347,7 +347,7 @@ function closeSheet(){const k=openKey;openKey=null;$('ex').blur();$('sq').blur()
 function sheetFill(){
  const it=findItem(openKey);if(!it)return closeSheet();
  const c=counts[openKey];const has=c&&c.entries?.length;
- $('shN').textContent=it.n;$('ex').placeholder=isBr()?'الكمية':(it.u||'الكمية');$('shM').textContent=Array.isArray(it.ids)&&it.ids.length?it.g+' · '+(it.ids.length>6?it.ids.slice(0,6).join('، ')+' و'+(it.ids.length-6)+' كمان':it.ids.join('، ')):codeTxt(it);
+ $('shN').textContent=it.n;$('shRn').hidden=!canRen(it);$('ex').placeholder=isBr()?'الكمية':(it.u||'الكمية');$('shM').textContent=Array.isArray(it.ids)&&it.ids.length?it.g+' · '+(it.ids.length>6?it.ids.slice(0,6).join('، ')+' و'+(it.ids.length-6)+' كمان':it.ids.join('، ')):codeTxt(it);
  if(months[cur]?.as){$('shBl').textContent='العدد الدفتري';$('shB').className='num';$('shB').textContent=fmt(it.b)}else if(isBr()){$('shBl').textContent='الوحدة';$('shB').textContent=it.u||'—';$('shB').className='u'}else{$('shBl').textContent='الرصيد الدفتري';$('shB').className='num';$('shB').textContent=fmt(it.b)}
  $('zB').classList.toggle('on',!!(c?.entries?.length===1&&c.entries[0].z));
  const pk=Array.isArray(it.p)?it.p:autoPacks(it);$('pk').innerHTML=''+(/اللحوم/.test(it.g||"")&&/^(kilo|kg|كيلو|كجم|ك)$/i.test(String(it.u||"").trim())?`<button class="tr" data-tr="6">سطوار</button>`:"")+pk.map((p,i)=>`<button data-f="${p.f}" data-l="${esc(p.l)}">${esc(p.l)}${p.h?'':` <span class="num">×${fmt(p.f)}</span>`}</button>`).join('');
@@ -374,7 +374,7 @@ function srRender(){
  box.innerHTML=srList.length?srList.map((it,i)=>{const s=status(it);return `<button data-r="${i}" class="${key(it)===openKey?'cur':''}"><span><b>${esc(it.n)}</b><small>${esc(codeTxt(it))} · ${esc(it.u)} · ${esc(it.g)}</small></span><span class="tag t-${s}">${SL[s]}</span></button>`}).join(''):'<div class="no">مفيش صنف بالاسم ده</div>';
  box.innerHTML+=`<button class="addit" data-add="sheet">+ ضيف "${esc(q.trim())}" كصنف جديد</button>`;
 }
-function jump(it){openKey=key(it);$('sq').value='';srRender();$('ex').value='';sheetFill();pv();$('ex').focus();tMark()}
+function jump(it){openKey=key(it);lastIt=[cur,openKey];$('sq').value='';srRender();$('ex').value='';sheetFill();pv();$('ex').focus();tMark()}
 function pv(){const v=$('ex').value;const r=calc(v);const e=$('pv');
  if(!v.trim()){e.className='prev';e.textContent='';return}
  if(r==null||isNaN(r)){e.className='prev bad';e.textContent='العملية مش مكتملة';return}
@@ -782,7 +782,7 @@ function logH(ev){
  try{const a=JSON.parse(ls?.getItem('jard:h')||'[]');a.push(e);ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}catch(x){}
  qHist(e);if(hOpen)hLocal();
 }
-const KT={unit:'خلّص موقع أو مجموعة',reopen:'فتح موقع أو مجموعة تاني',photo:'صورة',unphoto:'حذف صورة',sign:'إمضاء',unsign:'حذف إمضاء',add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',erp:'ملف ERP',name:'تعديل اسم',parts:'المشاركين'};
+const KT={unit:'خلّص موقع أو مجموعة',reopen:'فتح موقع أو مجموعة تاني',photo:'صورة',unphoto:'حذف صورة',sign:'إمضاء',unsign:'حذف إمضاء',add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',itname:'تعديل اسم صنف',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',erp:'ملف ERP',name:'تعديل اسم',parts:'المشاركين'};
 /* "from 12 to 14" when the event knows the total before (older events only had the total after) */
 const prTo=e=>e.pr!=null?`من <b class="num">${fmt(+e.pr)}</b> لـ <b class="num">${fmt(+e.tot)}</b>`:`<b class="num">${fmt(+e.tot)}</b>`;
 function evText(e){
@@ -802,6 +802,7 @@ function evText(e){
   case 'resp':return e.v?`${esc(e.x)}: <b>${esc(e.v)}</b>`:`مسح اسم ${esc(e.x)}`;
   case 'note':return e.x?`ملاحظة: <b>${esc(e.x)}</b>`:'مسح الملاحظة';
   case 'additem':return `ضاف صنف جديد للقايمة${e.u?' — الوحدة '+esc(e.u):''}`;
+  case 'itname':return `عدّل اسم الصنف من <b>${esc(e.o||'')}</b> لـ <b>${esc(e.n||'')}</b>`;
   case 'newbr':return `بدأ <b>${esc(e.ml||'')}</b>`;
   case 'name':return `عدّل الاسم${e.o?' من <b>'+esc(e.o)+'</b>':''} لـ <b>${esc(e.x||'')}</b>`;
   case 'erp':return `جهّز ملف ERP: <b>${esc(e.x||'')}</b> — اتنقل <b>${esc(erpIt(+e.y||0))}</b>${+e.z?`، ومتنقلش <b class="num">${esc(e.z)}</b>`:''}`;
@@ -1040,23 +1041,23 @@ $('ntB').onclick=()=>{if($('nt').hidden)ntShow();else{$('nt').blur();$('nt').hid
 $('ntV').onclick=ntShow;
 $('nt').addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==$('nt')){$('nt').hidden=true;sheetFill()}},150));
 /* add item */
-let aiFrom='';
-function aiOpen(q,from){aiFrom=from;const its=items();$('aiCatL').hidden=!isBr()||!isOwnerF;$('aiCatT').textContent=months[cur]?.kind==='eq'?'أصناف العدة':'أصناف الفروع';$('aiCat').checked=isOwnerF;
- $('aiN').value=q||'';$('aiC').value='';$('aiU').value='';
+let aiFrom='',lastIt=null; /* lastIt: the last item opened, [count, key]: a new item starts in the same section */
+function aiOpen(q,from){aiFrom=from;const its=items();
+ $('aiN').value=q||'';$('aiU').value='';
  $('aiUl').innerHTML=[...new Set(its.map(i=>i.u).filter(Boolean))].slice(0,80).map(u=>`<option value="${esc(u)}">`).join('');
- const ws=[...new Set(its.map(i=>i.w))],ow=findItem(openKey);$('aiWL').hidden=ws.length<2;$('aiWT').textContent=months[cur]?.as?'الموقع':'المخزن';
- $('aiW').innerHTML=ws.map(w=>`<option value="${esc(w)}">${esc(w)}</option>`).join('');$('aiW').value=fWh||(from==='sheet'&&ow?.w)||(fG&&its.find(i=>i.g===fG)?.w)||ws[0]||'';aiGs();
- ['aiN','aiC'].forEach(i=>$(i).classList.remove('bad'));$('ai').classList.add('on');setTimeout(()=>$('aiN').focus(),50)}
-function aiGs(){const gs=[...new Set(items().filter(i=>i.w===$('aiW').value).map(i=>i.g))];
- $('aiG').innerHTML=gs.map(g=>`<option value="${esc(g)}"${g===fG?' selected':''}>${esc(g)}</option>`).join('')+(gs.includes('أصناف مضافة')?'':'<option value="أصناف مضافة">أصناف مضافة</option>')}
+ const ws=[...new Set(its.map(i=>i.w))],ow=from==='sheet'?findItem(openKey):!fG&&lastIt?.[0]===cur?findItem(lastIt[1]):null;$('aiWL').hidden=ws.length<2;$('aiWT').textContent=months[cur]?.as?'الموقع':'المخزن';
+ $('aiW').innerHTML=ws.map(w=>`<option value="${esc(w)}">${esc(w)}</option>`).join('');$('aiW').value=fWh||ow?.w||(fG&&its.find(i=>i.g===fG)?.w)||ws[0]||'';aiG0=ow?.g||fG;aiGs();
+ $('aiN').classList.remove('bad');$('ai').classList.add('on');setTimeout(()=>$('aiN').focus(),50)}
+let aiG0='';
+function aiGs(){const m=months[cur],gs=[...new Set(items().filter(i=>i.w===$('aiW').value).map(i=>i.g))];
+ $('aiG').innerHTML=gs.map(g=>`<option value="${esc(g)}"${g===aiG0?' selected':''}>${esc(g)}</option>`).join('')+(gs.includes('أصناف مضافة')||(gs.length&&grpLimited(m)&&!m.as)?'':'<option value="أصناف مضافة">أصناف مضافة</option>')}
 $('aiW').onchange=aiGs;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;e.preventDefault();aiOpen(b.dataset.add==='sheet'?$('sq').value.trim():fQ.trim(),b.dataset.add)});
 $('aiX').onclick=()=>$('ai').classList.remove('on');
-$('aiGo').onclick=()=>{if(!canWrite()){$('ai').classList.remove('on');return toast(roMsg())}const n=$('aiN').value.replace(/\s+/g,' ').trim(),c=$('aiC').value.trim(),u=$('aiU').value.trim(),g=$('aiG').value,w0=$('aiW').value;
+$('aiGo').onclick=()=>{if(!canWrite()){$('ai').classList.remove('on');return toast(roMsg())}const n=$('aiN').value.replace(/\s+/g,' ').trim(),u=$('aiU').value.trim(),g=$('aiG').value,w0=$('aiW').value;
  $('aiN').classList.toggle('bad',!n);if(!n)return toast('اكتب اسم الصنف');
- const its=items();if(c&&its.some(i=>i.c===c&&i.w===w0)){$('aiC').classList.add('bad');return toast('الكود ده موجود: '+its.find(i=>i.c===c).n)}
- const it={id:'L'+Date.now().toString(36),c:c||'x-'+Date.now().toString(36),n,g,u,w:w0,o:Math.max(0,...its.map(i=>i.o||0))+1};if(!isBr())it.b=0;if(months[cur]?.as){it.a=w0;it.ids=[]}
- if(isBr()&&isOwnerF&&$('aiCat').checked){const C=editCat(months[cur].kind);if(c&&C.items.some(i=>i.c===c&&!i.k)){$('aiC').classList.add('bad');return toast('الكود ده موجود في قايمة الأصناف')}it.id='c'+Date.now().toString(36);const ci={id:it.id,c:it.c,n,g,u,o:it.o};let at=-1;C.items.forEach((x,i)=>{if(x.g===g)at=i});C.items.splice(at<0?C.items.length:at+1,0,ci);saveDraft(months[cur].kind,'ضاف صنف '+n)}else it.local=1;
+ const its=items();
+ const it={id:'L'+Date.now().toString(36),c:'x-'+Date.now().toString(36),n,g,u,w:w0,o:Math.max(0,...its.map(i=>i.o||0))+1,local:1};if(ME())it.ab=ME();if(!isBr())it.b=0;if(months[cur]?.as){it.a=w0;it.ids=[]}
  /* a participant (not the uploader) adding to the warehouse count: the item goes up on its own */
  if(CLOUD&&!isBr()&&!canManage()){it.xi=1;qItem(cur,it)}
  {const arr=months[cur].items;let at=-1;arr.forEach((x,i)=>{if(x.g===g)at=i});arr.splice(at<0?arr.length:at+1,0,it)}saveMonth(cur);logH({k:'additem',c:it.c,n:it.n,w:it.w,u});
@@ -1065,6 +1066,17 @@ $('aiGo').onclick=()=>{if(!canWrite()){$('ai').classList.remove('on');return toa
  $('ai').classList.remove('on');head();filters();render();
  if(aiFrom==='sheet'&&openKey)jump(it);else{fQ='';$('q').value='';render();openSheet(it)}
  toast('اتضاف '+n)};
+
+/* an item added inside the count: whoever added it can fix its name. Items from the list or the uploaded sheet can't be renamed here */
+function itBy(it){if(it.ab)return it.ab;const m=months[cur];if(IND(m))return m.owner;/* added before 3.27: the log knows who */
+ try{return JSON.parse(ls?.getItem('jard:h')||'[]').find(e=>e.k==='additem'&&e.m===cur&&e.c===it.c&&e.w===it.w)?.by||null}catch(e){return null}}
+const canRen=it=>!!it?.local&&canWrite()&&(!CLOUD||!months[cur]?.owner||itBy(it)===ME());
+let rnK=null;
+$('shRn').onclick=()=>{const it=findItem(openKey);if(!canRen(it))return;rnK=[cur,openKey];$('rnI').value=it.n;$('rnI').classList.remove('bad');$('rnD').classList.add('on');setTimeout(()=>{$('rnI').focus();$('rnI').select()},250)};
+$('rnX').onclick=()=>$('rnD').classList.remove('on');$('rnI').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('rnGo').click()}};
+$('rnGo').onclick=()=>{const n=$('rnI').value.replace(/\s+/g,' ').trim(),it=rnK?.[0]===cur?findItem(rnK[1]):null;$('rnI').classList.toggle('bad',!n);if(!n)return toast('اكتب اسم الصنف');
+ $('rnD').classList.remove('on');if(!it||!canRen(it))return toast('الصنف ده مش متاح للتعديل دلوقتي');const o=it.n;if(n===o)return;
+ it.n=n;if(it.xi)qItem(cur,it);saveMonth(cur);logH({k:'itname',c:it.c,n,w:it.w,o});render();if(openKey)sheetFill();toast('✓ الاسم بقى '+n)};
 
 /* item catalog (branch list) with versions */
 /* item lists: br = branch items (server id "branch"), eq = equipment (server id "eq") */
@@ -1491,7 +1503,9 @@ async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{
   for(const r of G){if(pg.has('g:'+r.id))continue;const v={id:r.id,n:r.name,p:r.place||null,img:r.img,t:r.t,u:r.user_id};if(r.deleted)v.d=1;
    const i=a.findIndex(y=>y.id===r.id);if(i<0)a.push(v);else if(!!a[i].d!==!!v.d||a[i].img!==v.img)a[i]=v;else continue;x=true}
   if(x){sigsPut(id,a);ch=true}}
- if(I.length){let a=false;for(const r of I){const it={...r.item,xi:1};if(!it.id)it.id=r.id;if(addExtra(m,it))a=true}if(a){saveMonthRaw(id);ch=true}}
+ if(I.length){let a=false;const pi=CL.pendingKeys('sheet_items');for(const r of I){const it={...r.item,xi:1};if(!it.id)it.id=r.id;if(addExtra(m,it)){a=true;continue}
+  /* already here: whoever added it may have fixed its name */
+  const o=m.items.find(i=>i.xi&&key(i)===key(it));if(o&&o.n!==it.n&&!pi.has('i:'+r.id)){o.n=it.n;a=true}}if(a){saveMonthRaw(id);ch=true}}
  if(H.length){try{const a=JSON.parse(ls?.getItem('jard:h')||'[]');const seen=new Set(a.map(e=>e.id).filter(Boolean));let add=0;
    for(const r of H)if(!seen.has(r.id)){a.push({...r.ev,id:r.id,by:r.user_id});add++}
    if(add){a.sort((x,y)=>String(x.t).localeCompare(String(y.t)));ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}}catch(e){}}
@@ -1792,7 +1806,7 @@ async function admReopen(id,g,b){const r=admRows.find(x=>x.id===id);
  if(!(await confirmBox('تفتح '+g+' تاني؟','هيرجع مفتوح عند اللي عليه لحد ما يدوس "إنهاء الجرد" من جديد، والجرد هيرجع "شغال". الكميات زي ما هي.','افتحه')))return;
  busy(b,true,'…');try{await CL.rest.rpc('open_unit',{sid:id,unit:g});logH({k:'reopen',x:g,mm:id,ml:sheetName(r)});toast('اتفتح '+g);sync();await admLoad(true)}catch(e){toast(authErr(e));busy(b,false,'افتحه تاني')}}
 /* what changed after closing: item, change, who and when (from the history) */
-const EDK=['add','del','clr','wipe','zero','note','resp','additem'];
+const EDK=['add','del','clr','wipe','zero','note','resp','additem','itname'];
 async function admEdits(id){const r=admRows.find(x=>x.id===id);if(!r)return;$('edP').textContent=sheetName(r);$('edL').innerHTML='<div class="empty">جارٍ التحميل…</div>';$('edD').classList.add('on');
  try{if(r.grp){if(!admU[id])await admUnits(id);if(!months[id])await admSheet(id)}
   const U=r.grp?new Map((admU[id]||[]).filter(u=>u.closed).map(u=>[u.g,u.closed])):null,from=U?[...U.values()].sort()[0]:r.closed_at;if(!from)throw new Error('الجرد ده لسه مفتوح');
@@ -2046,7 +2060,7 @@ erpWide.addEventListener('change',()=>{if(erp?.step===3&&$('erp').classList.cont
  E.ondrop=e=>{e.preventDefault();dz(false);const f=e.dataTransfer.files[0];if(f&&erp?.step===1)erpFile(f)}}
 $('erpL').onkeydown=e=>{if(e.target.id==='erpUp'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('erpIn').click()}};
 $('erpQ').oninput=erpFind;$('erpKX').onclick=()=>$('erpK').classList.remove('on');$('erpKL').onclick=e=>{const b=e.target.closest('[data-c]');if(b)erpSet(b.dataset.c)};
-const cleanIt=i=>{const o={c:i.c,n:i.n,g:i.g,u:i.u};if(i.w!=null)o.w=i.w;if(i.b!=null)o.b=i.b;if(i.o!=null)o.o=i.o;if(i.id)o.id=i.id;if(Array.isArray(i.p))o.p=i.p;if(i.local)o.local=1;if(i.xi)o.xi=1;if(i.gone)o.gone=1;if(i.a!=null)o.a=i.a;if(Array.isArray(i.ids))o.ids=i.ids;if(i.k)o.k=i.k;return o};
+const cleanIt=i=>{const o={c:i.c,n:i.n,g:i.g,u:i.u};if(i.w!=null)o.w=i.w;if(i.b!=null)o.b=i.b;if(i.o!=null)o.o=i.o;if(i.id)o.id=i.id;if(Array.isArray(i.p))o.p=i.p;if(i.local)o.local=1;if(i.xi)o.xi=1;if(i.ab)o.ab=i.ab;if(i.gone)o.gone=1;if(i.a!=null)o.a=i.a;if(Array.isArray(i.ids))o.ids=i.ids;if(i.k)o.k=i.k;return o};
 const clean=m=>({...m,items:m.items.map(cleanIt)});
 const saveMonth=id=>{try{ls?.setItem('jard:m:'+id,JSON.stringify(clean(months[id])))}catch(e){toast('مساحة التخزين مش كفاية')}qSheet(id)};
 async function lsAll(){const o={v:1,at:new Date().toISOString(),months:{},counts:{},notes:{},sg:{},ph:{},phf:{},hist:[],cat:getCat('br'),catEq:getCat('eq')};

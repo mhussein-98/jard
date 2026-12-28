@@ -671,8 +671,9 @@ drop policy if exists sheet_items_ins on public.sheet_items;
 create policy sheet_items_ins on public.sheet_items for insert to authenticated
   with check (user_id = auth.uid() and public.can_write_group(sheet_id, coalesce(item->>'a', item->>'g')));
 drop policy if exists sheet_items_upd on public.sheet_items;
+-- اللي ضاف الصنف بس هو اللي يعدّله (اسمه)
 create policy sheet_items_upd on public.sheet_items for update to authenticated
-  using (public.can_write_group(sheet_id, coalesce(item->>'a', item->>'g'))) with check (public.can_write_group(sheet_id, coalesce(item->>'a', item->>'g')));
+  using (user_id = auth.uid() and public.can_write_group(sheet_id, coalesce(item->>'a', item->>'g'))) with check (user_id = auth.uid() and public.can_write_group(sheet_id, coalesce(item->>'a', item->>'g')));
 
 alter table public.assign enable row level security;
 drop policy if exists assign_sel on public.assign;

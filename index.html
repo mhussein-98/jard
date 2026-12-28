@@ -96,7 +96,7 @@
   <div class="ss"><input id="sq" type="search" autocomplete="off" placeholder="🔍 ابحث عن صنف (اسم أو كود)"><button class="x" id="shX" aria-label="إغلاق">✕</button></div>
   <div class="sr" id="sr"></div>
   <div class="rob" id="roNote"></div>
-  <div class="sh-h dragzone"><h2 id="shN"></h2><span id="shM"></span></div>
+  <div class="sh-h dragzone"><h2 id="shN"></h2><button class="nme" id="shRn" type="button" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>تعديل الاسم</button><span id="shM"></span></div>
   <div class="cmp">
    <div><span id="shBl">الرصيد الدفتري</span><b><span class="num" id="shB"></span></b></div>
    <div class="cbox"><span>الجرد الفعلي</span><b><span class="num" id="shC"></span></b><button type="button" class="zb" id="zB">رصيد صفر</button></div>
@@ -209,11 +209,9 @@
  <h3>صنف جديد</h3>
  <p id="aiP">الصنف هيتضاف لقايمة الجرد ده.</p>
  <label class="fl">اسم الصنف<input class="srch" id="aiN"></label>
- <label class="fl">الكود (لو معروف)<input class="srch" id="aiC" inputmode="numeric" placeholder="اختياري"></label>
  <label class="fl">الوحدة<input class="srch" id="aiU" list="aiUl" placeholder="مثلاً Kilo أو كيس1ك"></label><datalist id="aiUl"></datalist>
  <label class="fl" id="aiWL" hidden><span id="aiWT">المخزن</span><select class="sel" id="aiW"></select></label>
  <label class="fl">القسم<select class="sel" id="aiG"></select></label>
- <label class="ck ownonly" id="aiCatL"><input type="checkbox" id="aiCat" checked> ضيفه كمان لقايمة <span id="aiCatT">أصناف الفروع</span> (هتبقى نسخة جديدة)</label>
  <button class="bt pri" id="aiGo" style="margin-top:16px">ضيف الصنف</button>
  <button class="bt" id="aiX">إلغاء</button>
 </div></div>
@@ -287,6 +285,13 @@
  <div class="prf" id="erpF" hidden><button class="bt" id="erpBack" type="button"></button><button class="bt pri" id="erpGo" type="button"></button></div>
  <input type="file" id="erpIn" accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel" hidden>
 </div>
+<div class="dlg drw" id="rnD"><div>
+ <h3>تعديل اسم الصنف</h3>
+ <p>الاسم بيتغير في الجرد ده بس، والكميات المتسجلة مبتتغيرش.</p>
+ <input class="srch" id="rnI" maxlength="140" autocomplete="off" enterkeyhint="done" aria-label="اسم الصنف">
+ <button class="bt pri" id="rnGo" type="button" style="margin-top:14px">احفظ</button>
+ <button class="bt" id="rnX" type="button">إلغاء</button>
+</div></div>
 <div class="dlg drw" id="nmD"><div>
  <h3 id="nmT">تعديل الاسم</h3>
  <p id="nmP"></p>
