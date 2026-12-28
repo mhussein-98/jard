@@ -530,11 +530,6 @@ body.cloud:not(.canwh) #nk .upz,body.cloud:not(.canwh) #nkAs{display:none}
 .gpw{display:block;color:var(--mute);font-size:12px;margin-top:4px}
 
 /* names of the people responsible (reports) */
-.rsp{display:grid;gap:8px;margin:6px 0 14px}
-.rspr{display:grid;grid-template-columns:minmax(96px,38%) 1fr;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
-.rspr span{font-size:14px;font-weight:700;overflow-wrap:anywhere}
-.rspr .srch{margin:0;height:42px}
-.rspr .srch:disabled{opacity:.7}
 
 /* mine / all switch (admin and supervisor in a count by groups) */
 .seg.mine{grid-template-columns:1fr 1fr;margin:8px 12px 0}
@@ -682,7 +677,6 @@ body.cloud:not(.isadm) .bkonly{display:none!important}
  #list>.it{margin:0;height:100%}
  .kps{grid-template-columns:repeat(4,minmax(0,1fr))}
  .gps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
- .rsp{grid-template-columns:repeat(2,minmax(0,1fr))}
  .hl{max-width:900px}
 }
 
@@ -721,7 +715,7 @@ body.cloud:not(.isadm) .bkonly{display:none!important}
  .vh{font-size:20px;margin:2px 0 10px}
  #vRep{max-width:var(--mw)}
  body[data-tab=rep] #vRep{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
- #repB{display:contents}#repB>*{flex:0 0 100%;margin:0}#repB>.rspb{order:3}#repG{order:2;flex:1 1 620px;min-width:0}
+ #repB{display:contents}#repB>*{flex:0 0 100%;margin:0}#repG{order:2;flex:1 1 620px;min-width:0}
  /* the action buttons keep a line of their own, however wide the screen is */
  #vRep::after{content:"";order:1;flex:0 0 100%;height:0;margin-top:-12px}
  #repB>.vh{margin-bottom:-4px}
@@ -734,7 +728,6 @@ body.cloud:not(.isadm) .bkonly{display:none!important}
  #vRep .expx small{margin-top:0;line-height:1.35}
  #exp{order:0}
  .vh4{margin:8px 2px 8px;font-size:14px;color:var(--ink);font-weight:700}
- .rspb .rsp{grid-template-columns:repeat(auto-fill,minmax(330px,1fr));margin:0}.rspr{padding:6px 10px}.rspr .srch{height:38px}
  /* more */
  /* windows open in the middle, not from the bottom */
  .dlg{place-items:center;padding:24px}

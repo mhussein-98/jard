@@ -307,7 +307,7 @@ function revRow(it,k){const c=counts[key(it)];const s=status(it);const nt=notes[
  const d=k==='chk'&&!isBr()?`<small class="${s==='short'?'neg':'pos'}">${s==='short'?'عجز':'زيادة'} <span class="num">${fmt(Math.abs(c.total-it.b))}</span></small>`:'';
  return `<button class="rv" data-rk="${esc(key(it))}" type="button"><span class="nm">${esc(it.n)}<span class="meta">${esc([codeTxt(it),it.u,it.g].filter(Boolean).join(' · '))}</span>${k==='note'&&nt?`<span class="ntl">ملاحظة: ${esc(nt)}</span>`:''}</span><span class="cv t-${s}">${v}${d}</span></button>`}
 /* reports: the count's summary; closing and Excel export live here */
-function repRender(){finRender();if(document.activeElement?.closest?.('#repB [data-rsp]'))return;/* typing a name: don't redraw under the finger */if(cur&&months[cur]?.grp)asgNames();if(!cur){$('repB').innerHTML=noCount('ابدأ جرد عشان تشوف ملخصه هنا');$('repG').innerHTML='';return}
+function repRender(){finRender();if(cur&&months[cur]?.grp)asgNames();if(!cur){$('repB').innerHTML=noCount('ابدأ جرد عشان تشوف ملخصه هنا');$('repG').innerHTML='';return}
  const m=months[cur],all=items(),n=all.length,done=all.filter(hasC).length,zero=all.filter(isZero).length,p=n?Math.round(done/n*100):0;
  let last='';for(const x of Object.values(counts))for(const e of x.entries||[])if(e.t>last)last=e.t;
  const ld=last?new Date(last):null;
@@ -318,7 +318,7 @@ function repRender(){finRender();if(document.activeElement?.closest?.('#repB [da
  $('repB').innerHTML=`<h2 class="vh">التقارير<small>${esc(lbl(cur))}</small></h2>
   <div class="rpc"><div class="rph">${st}<span>${esc(IND(m)?(m.by||m.ownerName||''):'رفعه '+(m.by||m.ownerName||'—'))}${ld&&!isNaN(ld)?' · آخر إدخال '+(ymd(ld)===ymd(new Date())?'النهارده ':ymd(ld)+' ')+ld.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):''}</span></div>
    <div class="rpp"><b class="num">${p}%</b><span>نسبة الإنجاز</span></div><div class="bar big"><i style="width:${p}%"></i></div></div>
-  <div class="kps">${k(n,'إجمالي الأصناف')+k(done,'اتجردت','ok')+k(n-done,'فاضل')+k(zero,isBr()?'رصيد صفر':'بصفر')+wh}</div>`+respHtml(m);
+  <div class="kps">${k(n,'إجمالي الأصناف')+k(done,'اتجردت','ok')+k(n-done,'فاضل')+k(zero,isBr()?'رصيد صفر':'بصفر')+wh}</div>`;
  if(WIDE.matches){$('repG').innerHTML=repTbl(m,all,gs,gOf);return}
  $('repG').innerHTML=`<h4 class="vh4">${m.as?'حسب الموقع':'حسب القسم'}</h4><div class="gps">${gs.map(g=>{const l=all.filter(i=>gOf(i)===g),d=l.filter(hasC).length,q=l.length?Math.round(d/l.length*100):0;
    const who=m.grp&&isMgr(m)?(asgOf(cur).get(g)||[]):null;
@@ -398,18 +398,10 @@ function lsSave(){try{ls?.setItem('jard:c:'+cur,JSON.stringify(counts))}catch(e)
 function lsLoad(){try{counts=JSON.parse(ls?.getItem('jard:c:'+cur)||'{}')}catch(e){counts={}}try{notes=JSON.parse(ls?.getItem('jard:n:'+cur)||'{}')}catch(e){notes={}}}
 function saveNote(it,txt){if(!canWrite())return toast(roMsg());const k=key(it);txt=String(txt||'').trim();if((notes[k]||'')===txt)return;if(txt)notes[k]=txt;else delete notes[k];try{ls?.setItem('jard:n:'+cur,JSON.stringify(notes))}catch(e){toast('التخزين على الجهاز مش متاح')}qNote(cur,k,txt);logH({k:'note',x:txt,c:it.c,n:it.n,w:it.w});render();toast(txt?'اتحفظت الملاحظة':'اتمسحت الملاحظة')}
 
-/* names of the people responsible: warehouse only (one per group), kept as notes under '@g|group' (the server checks it against the group's
-   own permission). Branch and equipment counts don't ask for names any more: they sign the printed count. Names written before stay saved. */
-function respList(m,mine){if(!m||m.as||IND(m))return [];
- const gs=[...new Set((mine?itemsOf(m.id):m.items).map(i=>i.g))];return gs.map(g=>({k:'@g|'+g,l:g}))}
+/* who is responsible for a warehouse group: comes from the signature. Names that used to be typed in the reports stay saved as notes
+   under '@g|group' and still show where there's no signature. */
+const respOf=(id,g)=>[...new Set(sigs(id).filter(s=>s.p===g&&s.n).map(s=>s.n))].join('، ')||notesOf(id)['@g|'+g]||'';
 const notesOf=id=>id===cur?notes:(()=>{try{return JSON.parse(ls?.getItem('jard:n:'+id)||'{}')}catch(e){return {}}})();
-function saveResp(k,l,txt){if(!canWrite())return toast(roMsg());txt=String(txt||'').replace(/\s+/g,' ').trim();if((notes[k]||'')===txt)return;
- if(txt)notes[k]=txt;else delete notes[k];try{ls?.setItem('jard:n:'+cur,JSON.stringify(notes))}catch(e){toast('التخزين على الجهاز مش متاح')}
- qNote(cur,k,txt);logH({k:'resp',x:l,v:txt});toast(txt?'اتحفظ: '+l:'اتمسح: '+l)}
-function respHtml(m){const L=respList(m,true);if(!L.length)return '';const ro=!canWrite(m);const wh=!IND(m);
- return `<div class="rspb"><h4 class="vh4">${wh?'مسئول كل مجموعة':'المسئولين اللي اتجرد معاهم'}</h4><div class="rsp">${L.map(x=>`<label class="rspr"><span>${esc(x.l)}</span><input class="srch" data-rsp="${esc(x.k)}" data-l="${esc(wh?'مسئول '+x.l:x.l)}" value="${esc(notes[x.k]||'')}" placeholder="الاسم" autocomplete="off" enterkeyhint="done"${ro?' disabled':''}></label>`).join('')}</div></div>`}
-$('repB').addEventListener('change',e=>{const i=e.target.closest('[data-rsp]');if(i)saveResp(i.dataset.rsp,i.dataset.l,i.value)});
-$('repB').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('[data-rsp]'))e.target.blur()});
 function subscribe(){
  counts={};notes={};if(cur)lsLoad();roApply();render();
 }
@@ -628,8 +620,7 @@ function expAsk(m){const W=expWhs(m);if(W.length<2)return Promise.resolve('');
   $('xwD').classList.add('on');ob.observe($('xwD'),{attributes:true,attributeFilter:['class']})})}
 function brSheet(m){
  const d=new Date(m.month+'-01T00:00:00');
- const R=respList(m).map(x=>x.l+': '+(notes[x.k]||'—')).join('   ·   ');
- const PHN=phCounts();const aoa=[[`${m.kind==='eq'?'جرد العدة':'الجرد الفعلي'} - فرع ${m.branch} - شهر ${d.getMonth()+1} ${d.getFullYear()} - الموظف: ${m.by||''}`],[R],['الكود','الصنف','الوحدة','كميات الجرد','الإجمالي','ملاحظات','صور']];
+ const PHN=phCounts();const aoa=[[`${m.kind==='eq'?'جرد العدة':'الجرد الفعلي'} - فرع ${m.branch} - شهر ${d.getMonth()+1} ${d.getFullYear()} - الموظف: ${m.by||''}`],[''],['الكود','الصنف','الوحدة','كميات الجرد','الإجمالي','ملاحظات','صور']];
  const merges=[{s:{r:0,c:0},e:{r:0,c:6}},{s:{r:1,c:0},e:{r:1,c:6}}];let g=null;
  const gOrd=[...new Set(m.items.map(i=>i.g))];for(const it of [...m.items].sort((a,b)=>gOrd.indexOf(a.g)-gOrd.indexOf(b.g))){
   if(it.g!==g){g=it.g;merges.push({s:{r:aoa.length,c:0},e:{r:aoa.length,c:6}});aoa.push([g||'بدون قسم'])}
@@ -650,7 +641,7 @@ const expRun=async w=>{
   const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[18,22,34,12,12,9,10,24,26,6,60].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
   const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'جرد الأصول');return saveX(wb)}
  const rows=m.items.filter(i=>!w||i.w===w).map(it=>{const c=counts[key(it)];const has=c&&c.entries?.length;const d=has?Math.round((c.total-it.b)*1e4)/1e4:null;
-  return {'التاريخ':(m.gd?.[it.g]?.d)||m.date,'كود الصنف':codeX(it.c),'اسم الصنف':it.n,'المجموعة':it.g,'المخزن':it.w,'الوحدة':it.u,'الرصيد الدفتري':it.b,'الجرد الفعلي':has?c.total:'','الفرق':d??'','الحالة':SL[status(it)],'تفاصيل الإدخال':has?exprOf(c.entries):'','ملاحظات':notes[key(it)]||'','صور':PHN.get(key(it))||'','مسئول المجموعة':notes['@g|'+it.g]||''}});
+  return {'التاريخ':(m.gd?.[it.g]?.d)||m.date,'كود الصنف':codeX(it.c),'اسم الصنف':it.n,'المجموعة':it.g,'المخزن':it.w,'الوحدة':it.u,'الرصيد الدفتري':it.b,'الجرد الفعلي':has?c.total:'','الفرق':d??'','الحالة':SL[status(it)],'تفاصيل الإدخال':has?exprOf(c.entries):'','ملاحظات':notes[key(it)]||'','صور':PHN.get(key(it))||'','مسئول المجموعة':respOf(cur,it.g)}});
  const ws=XLSX.utils.json_to_sheet(rows);codeFmt(ws,1);ws['!cols']=[12,12,34,26,20,9,14,13,11,10,30,30,6,18].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
  const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'الجرد');
  return saveX(wb,w)};
@@ -944,7 +935,6 @@ async function upWait(){if(CL.pending()&&navigator.onLine){kick();toast('بير�
 /* I finished my location (or group): closes this one only. Recording stays open until the admin approves the count */
 const finLeft=(id,g)=>uncounted(id).filter(i=>unitOf(i)===g);
 async function finishUnit(id,g){const m=months[id];if(!m?.grp||!myGroups(id).has(g))return;const w=UW(m).one;if(!(await upWait()))return;
- if(!m.as&&!notesOf(id)['@g|'+g]&&!(await confirmBox('اسم المسئول ناقص','مكتبتش اسم مسئول "'+g+'" في التقارير. تكمّل من غيره؟','كمّل')))return;
  const left=finLeft(id,g);
  if(left.length){if((await ckAsk(id,left,g))!=='close')return}
  else if(!(await confirmBox('خلّصت '+g+'؟','ال'+w+(m.as?' ده هيتقفل لوحده':' دي هتتقفل لوحدها')+'، وباقي '+UW(m).many+' تفضل زي ما هي. وهتفضل تقدر تسجّل وتعدّل لحد ما الأدمن يعتمد الجرد.','أيوه خلّصت')))return;
@@ -971,9 +961,6 @@ async function closeCount(id,ask=true){const m=months[id];if(!m)return false;
  /* last entries still going up: wait a few seconds for them instead of refusing right away */
  if(CLOUD&&m.owner&&CL.pending()&&navigator.onLine){kick();toast('بيرفع آخر حاجات…');for(let i=0;i<25&&CL.pending();i++)await new Promise(r=>setTimeout(r,300))}
  if(CLOUD&&m.owner&&CL.pending()){toast(navigator.onLine?'لسه فيه حاجات بتترفع — جرّب تاني كمان شوية':'لازم الجرد كله يترفع الأول — شغّل النت وجرّب تاني');kick();return false}
- {const N=notesOf(id),miss=respList(m).filter(x=>!N[x.k]);
-  if(miss.length&&!(await confirmBox('فيه أسماء مسئولين ناقصة','ناقص: '+miss.slice(0,6).map(x=>IND(m)?x.l:'مسئول '+x.l).join('، ')+(miss.length>6?' و'+(miss.length-6)+' كمان':'')+'. تقدر تكتبهم من "التقارير"، أو تقفل من غيرهم.','اقفل برضه'))){
-   if(id!==cur)setMonth(id);setTab('rep');setTimeout(()=>{const i=[...document.querySelectorAll('#repB [data-rsp]')].find(x=>!x.value&&!x.disabled);if(i){i.scrollIntoView({block:'center'});i.focus()}},150);return false}}
  const left=uncounted(id);
  if(left.length){if((await ckAsk(id,left))!=='close')return false}
  else if(ask&&!(await confirmBox('تقفل '+lbl(id)+'؟',CLOUD&&m.owner?'هيروح للأدمن يراجعه. هتفضل تقدر تعدّل فيه وتصدّره اكسيل لحد ما الأدمن يعتمده، بس مش هتقدر تمسحه. بعد 60 يوم من اعتماده بيتمسح لوحده.':'هيفضل موجود تعدّل فيه وتصدّره اكسيل.','اقفل الجرد')))return false;
@@ -1714,7 +1701,7 @@ function distRender(){const m=months[cur];if(!m)return;const A=asgOf(cur),all=m.
    return `<div class="cr dg${who.length?'':' free'}"><div class="arh"><b>${esc(g)}</b><span class="tag ${unitAt(cur,g)?'t-lock':who.length?'t-over':'t-none'}">${unitAt(cur,g)?W.lk:who.length?W.op:W.cl}</span></div>
     <small><span class="num">${l.length}</span> صنف${m.as?' · <span class="num">'+l.reduce((a,i)=>a+(+i.b||0),0)+'</span> أصل':''} · اتجرد <span class="num">${d}</span></small><div class="bar"><i style="width:${p}%"></i></div>
     ${!m.as&&whGd(m)[g]?`<small class="dgb">${esc(gdTxt(whGd(m)[g]))}</small>`:''}
-    ${!m.as?`<small class="dgb">المسئول: ${esc(notesOf(cur)['@g|'+g]||'لسه مكتبش')}</small>`:''}
+    ${!m.as&&respOf(cur,g)?`<small class="dgb">المسئول: ${esc(respOf(cur,g))}</small>`:''}
     <div class="dgw">${who.length?who.map(x=>`<span class="chip">${esc(nmOf(x.u))}</span>`).join(''):'<span class="dgf">'+W.free.replace('لسه ','')+'</span>'}</div>
     ${lastCh?`<small class="dgb">${lastCh.a||who.length?'وزّعها':'غيّرها'} ${esc(nmOf(lastCh.by))} · ${esc(whenTxt(lastCh.t))}</small>`:''}
     ${ro?'':`<button class="bt" data-dge="${esc(g)}" type="button">${who.length?'غيّر الموظفين':'وزّعها'}</button>`}</div>`}).join('')}
@@ -1732,7 +1719,7 @@ function dgWide(m,A,gs,ro,W){const sc=$('dgL').querySelector('.ppl')?.scrollTop|
  const g=dgSel,s=st(g),last=asgRows(cur).filter(x=>x.g===g).sort((a,b)=>String(b.t).localeCompare(String(a.t)))[0];const on=dgDr||new Set(s.who.map(x=>x.u));
  $('dgL').innerHTML='<div class="dgt"><div class="dgh"><span>'+(m.as?'الموقع':'المجموعة')+'</span><span>التقدم</span><span>الموظفين</span><span>الحالة</span></div>'+gs.map(x=>{const o=st(x);return `<button class="dgr" type="button" data-dgr="${esc(x)}" aria-pressed="${x===g}"><b>${esc(x)}</b>${pb(o.p,o.d,o.l.length)}<span class="dgw">${chips(o.who)}</span>${o.tag}</button>`}).join('')+'</div>'
   +`<aside class="dgp" aria-label="${esc(g)}"><div class="arh"><b>${esc(g)}</b>${s.tag}</div><small><span class="num">${s.l.length}</span> صنف${m.as?' · <span class="num">'+s.l.reduce((a,i)=>a+(+i.b||0),0)+'</span> أصل':''} · اتجرد <span class="num">${s.d}</span></small>`
-  +(!m.as&&whGd(m)[g]?`<small>${esc(gdTxt(whGd(m)[g]))}</small>`:'')+(last?`<small>${last.a||s.who.length?'وزّعها':'غيّرها'} ${esc(nmOf(last.by))} · ${esc(whenTxt(last.t))}</small>`:'')+(!m.as?`<small>المسئول: ${esc(notesOf(cur)['@g|'+g]||'لسه مكتبش')}</small>`:'')
+  +(!m.as&&whGd(m)[g]?`<small>${esc(gdTxt(whGd(m)[g]))}</small>`:'')+(last?`<small>${last.a||s.who.length?'وزّعها':'غيّرها'} ${esc(nmOf(last.by))} · ${esc(whenTxt(last.t))}</small>`:'')+(!m.as&&respOf(cur,g)?`<small>المسئول: ${esc(respOf(cur,g))}</small>`:'')
   +(ro?'<div class="dgw">'+chips(s.who)+'</div>':'<p>اختار موظف أو أكتر. اللي هتختارهم بس هيشوفوا '+(m.as?'الموقع ده ويسجّلوا فيه':'المجموعة دي ويسجّلوا فيها')+'.</p><div class="ppl">'+((MEM||[]).map(p=>`<label class="ck"><input type="checkbox" value="${esc(p.id)}"${on.has(p.id)?' checked':''}> <b>${esc(p.name||'—')}</b> <small>${esc(ROLES[p.role]||'')}</small></label>`).join('')||'<div class="empty">مفيش موظفين</div>')+`</div><button class="bt pri" id="dgSv" type="button"${dgDr?'':' disabled'}>احفظ التوزيع</button>`)+'</aside>';
  const pl=$('dgL').querySelector('.ppl');if(pl)pl.scrollTop=sc;
  if(fk)[...$('dgL').querySelectorAll(fk[0]==='dgr'?'[data-dgr]':'.ppl input')].find(x=>(fk[0]==='dgr'?x.dataset.dgr:x.value)===fk[1])?.focus({preventScroll:true})}
