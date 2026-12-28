@@ -1106,23 +1106,43 @@ function mgRender(){const C={items:catView(mgT)};const q=$('mgQ').value.trim();c
  const gs=[...new Set(C.items.map(i=>i.g))];
  $('mgG').innerHTML=`<option value="">كل الأقسام (${C.items.length})</option>`+gs.map(x=>`<option value="${esc(x)}"${x===g?' selected':''}>${esc(x)} (${C.items.filter(i=>i.g===x).length})</option>`).join('');
  let list=C.items.filter(i=>!g||i.g===g);if(q)list=search(list.map(i=>({...i})),q);
+ ieDock();if(WIDE.matches)return mgWide(list);
  let cg=null,h='';
  for(const i of list){if(!q&&i.g!==cg){cg=i.g;h+=`<div class="hd2">${esc(cg||'بدون قسم')}</div>`}
   const pk=Array.isArray(i.p)?i.p:autoPacks(i);
   h+=`<button class="mr" data-id="${esc(i.id)}"><b>${esc(i.n)}</b><small>${String(i.c).startsWith('x-')||!i.c?'بدون كود':'كود '+esc(i.c)} · ${esc(i.u||'بدون وحدة')}${pk.length?` · <span class="pp">${pk.map(p=>esc(p.l)+' ×'+fmt(p.f)).join('، ')}</span>`:''}${Array.isArray(i.p)?' (معدّلة)':''}</small></button>`}
  $('mgL').innerHTML=h||'<div class="empty">مفيش أصناف</div>'}
-function mgOpen(){$('menu').classList.remove('on');mgT=months[cur]?.kind==='eq'?'eq':'br';catInfo();catRemoteUI();$('mgQ').value='';$('mgG').value='';mgRender();$('mg').classList.add('on')}
-$('mgB').onclick=mgOpen;$('mgX').onclick=()=>{$('mg').classList.remove('on');const n=['br','eq'].map(getDraft).filter(Boolean).reduce((a,d)=>a+d.ch.length,0);if(n)toast(n+' تعديل في الأصناف لسه متنشرش — ادخل "إدارة الأصناف" وانشرهم',5000)};
-$('mgPub').onclick=async()=>{if(!isOwnerF)return;const d=getDraft(mgT);if(!d)return;const C=getCat(mgT);
+function mgOpen(){$('menu').classList.remove('on');mgT=months[cur]?.kind==='eq'?'eq':'br';catInfo();catRemoteUI();$('mgQ').value='';$('mgG').value='';ieId=null;ieJ='';ieDock();if(IED)ieOpen(catView(mgT)[0]?.id);mgRender();$('mgL').scrollTop=0;$('mg').classList.add('on')}
+/* PC: the items in a table, and the open one beside it — the same edit box, moved out of its window */
+function mgWide(list){const L=$('mgL');let T=L.querySelector('.dgt');if(!T){L.innerHTML='<div class="dgt"></div>';T=L.firstChild}
+ if(IED){if(mgP.parentNode!==L)L.append(mgP)}else mgP.remove();
+ const fk=T.contains(document.activeElement)?document.activeElement.dataset.id:null;
+ T.innerHTML='<div class="dgh"><span>الكود</span><span>الصنف</span><span>القسم</span><span>الوحدة</span><span>العبوات</span></div>'+(list.map(i=>{const pk=Array.isArray(i.p)?i.p:autoPacks(i);
+  return `<button class="dgr" type="button" data-id="${esc(i.id)}" aria-pressed="${IED&&i.id===ieId}"><span class="num">${String(i.c).startsWith('x-')||!i.c?'<small>بدون كود</small>':esc(i.c)}</span><b>${esc(i.n)}</b><small>${esc(i.g||'بدون قسم')}</small><span>${esc(i.u||'—')}</span><span>${pk.length?pk.map(p=>`<span class="chip">${esc(p.l)} <span class="num">×${fmt(p.f)}</span></span>`).join(''):'<small>—</small>'}${Array.isArray(i.p)?'<small>معدّلة</small>':''}</span></button>`}).join('')||'<div class="empty">مفيش أصناف</div>');
+ if(fk)mgRow(fk)?.focus({preventScroll:true});
+ /* the list changed under an untouched panel (published from another device, or cancelled) */
+ if(IED&&ieId&&!ieDirty()){const it=catView(mgT).find(i=>i.id===ieId);if(!it)ieOpen(list[0]?.id);else if(JSON.stringify(it)!==ieJ)ieOpen(ieId)}}
+const mgRow=id=>[...$('mgL').querySelectorAll('.dgr')].find(r=>r.dataset.id===id);
+$('mgB').onclick=mgOpen;$('mgX').onclick=async()=>{if(!(await ieLeave()))return;$('mg').classList.remove('on');const n=['br','eq'].map(getDraft).filter(Boolean).reduce((a,d)=>a+d.ch.length,0);if(n)toast(n+' تعديل في الأصناف لسه متنشرش — ادخل "إدارة الأصناف" وانشرهم',5000)};
+$('mgPub').onclick=async()=>{if(!isOwnerF||!(await ieLeave()))return;const d=getDraft(mgT);if(!d)return;const C=getCat(mgT);
  if(C.v>d.base&&!(await confirmBox('القايمة اتحدثت من مكان تاني','من ساعة ما بدأت تعدّل، القايمة اتنشرت نسخة '+fmtV(C.v)+'. لو نشرت تعديلاتك هتاخد مكانها.','انشر برضه')))return;
  C.items=d.items;const ch=d.ch;dropDraft(mgT);
  saveCat(ch.length===1?ch[0]:ch.length+' تعديلات: '+ch.join('، '));mgRender();toast('اتنشرت نسخة '+fmtV(C.v)+' — هتوصل للكل')};
 $('mgDis').onclick=async()=>{const d=getDraft(mgT);if(!d)return;
  if(!(await confirmBox('تلغي التعديلات؟',d.ch.length+' تعديل هيتشالوا، والقايمة ترجع زي نسخة '+fmtV(getCat(mgT).v)+'.','أيوه الغيها')))return;
- dropDraft(mgT);catInfo();catRemoteUI();mgRender();toast('اتلغت التعديلات')};
-$('mgQ').oninput=mgRender;$('mgK').onclick=e=>{const b=e.target.closest('[data-k]');if(!b||b.dataset.k===mgT)return;mgT=b.dataset.k;$('mgQ').value='';$('mgG').value='';catInfo();catRemoteUI();mgRender()};$('mgG').onchange=mgRender;
+ dropDraft(mgT);if(IED)ieOpen(catView(mgT).some(i=>i.id===ieId)?ieId:catView(mgT)[0]?.id);catInfo();catRemoteUI();mgRender();toast('اتلغت التعديلات')};
+$('mgQ').oninput=mgRender;$('mgK').onclick=async e=>{const b=e.target.closest('[data-k]');if(!b||b.dataset.k===mgT||!(await ieLeave()))return;mgT=b.dataset.k;$('mgQ').value='';$('mgG').value='';if(IED)ieOpen(catView(mgT)[0]?.id);catInfo();catRemoteUI();mgRender();$('mgL').scrollTop=0};$('mgG').onchange=mgRender;
 /* edit dialog */
-let ieId=null,ieP=null;
+let ieId=null,ieP=null,ieS='',ieJ='',IED=false; /* ieS: the fields as they were opened · ieJ: the item itself · IED: the box is in the PC panel */
+const ieB=$('ie').firstElementChild,mgP=Object.assign(document.createElement('aside'),{className:'dgp mgp'});mgP.setAttribute('aria-label','تعديل الصنف');
+const ieV=()=>JSON.stringify([...['ieN','ieC','ieU','ieG','ieGn'].map(i=>$(i).value),ieP]),ieDirty=()=>ieV()!==ieS;
+function ieUI(){const d=ieDirty();$('ieGo').disabled=IED&&!d;$('ieX').hidden=IED&&!d&&!!ieId}
+/* puts the box where the screen size wants it; a half-done edit stays open */
+function ieDock(){const w=WIDE.matches&&isOwnerF;if(w===IED)return;IED=w;if(w){$('ie').classList.remove('on');$('mgL').append(mgP);mgP.append(ieB)}else{$('ie').append(ieB);if(isOwnerF&&ieDirty()&&$('mg').classList.contains('on'))$('ie').classList.add('on')}ieUI()}
+function ieDone(id){$('ie').classList.remove('on');if(IED)ieOpen(id)}
+async function ieLeave(){if(!IED||!ieDirty())return true;const n=$('ieN').value.trim();if(!(await confirmBox('التعديل متحفظش',(ieId?'غيّرت في "'+(n||'الصنف')+'"':'كتبت صنف جديد')+' ومدوستش احفظ. تسيبه؟','سيبه من غير حفظ')))return false;ieOpen(ieId);return true}
+WIDE.addEventListener('change',()=>{if(!$('mg').classList.contains('on'))return ieDock();$('mgL').innerHTML='';mgRender();if(IED&&!ieId&&!ieDirty())ieOpen(catView(mgT)[0]?.id)});
+['input','change','click'].forEach(t=>ieB.addEventListener(t,()=>ieUI()));
 function ieRenderP(){const u=$('ieU').value;const auto=ieP==null;const list=auto?autoPacks({n:$('ieN').value,u:$('ieU').value,g:$('ieG').value==='__n'?$('ieGn').value:$('ieG').value}):ieP;
  $('ieAuto').textContent=auto?'(محسوبة تلقائي من الوحدة)':'(معدّلة بإيدك)';
  $('ieP').innerHTML=list.length?list.map((p,i)=>`<span>${esc(p.l)} <em class="num">×${fmt(p.f)}</em><button type="button" data-pd="${i}" aria-label="شيل">✕</button></span>`).join(''):'<em style="color:var(--mute);font-size:13px">مفيش أزرار تعبئة</em>'}
@@ -1133,10 +1153,11 @@ function ieOpen(id){const C={items:catView(mgT)};const it=id?C.items.find(i=>i.i
  $('ieG').innerHTML=gs.map(g=>`<option value="${esc(g)}"${g===g0?' selected':''}>${esc(g)}</option>`).join('')+'<option value="__n">قسم جديد…</option>';
  $('ieGn').hidden=true;$('ieGn').value='';$('iePl').value='';$('iePf').value='';
  $('aiUl').innerHTML=[...new Set(C.items.map(i=>i.u).filter(Boolean))].map(u=>`<option value="${esc(u)}">`).join('');
- ['ieN','ieC','ieGn'].forEach(i=>$(i).classList.remove('bad'));ieRenderP();$('ie').classList.add('on')}
-$('mgL').onclick=e=>{const b=e.target.closest('[data-id]');if(!b)return;if(!isOwnerF)return toast('تعديل قايمة الأصناف لصاحب الصفحة بس');ieOpen(b.dataset.id)};
-$('mgAdd').onclick=()=>{if(isOwnerF)ieOpen(null)};
-$('ieX').onclick=()=>$('ie').classList.remove('on');
+ ['ieN','ieC','ieGn'].forEach(i=>$(i).classList.remove('bad'));ieRenderP();ieS=ieV();ieJ=it?JSON.stringify(it):'';ieUI();
+ if(!IED)return $('ie').classList.add('on');mgP.scrollTop=0;$('mgL').querySelectorAll('.dgr').forEach(r=>r.setAttribute('aria-pressed',r.dataset.id===ieId))}
+$('mgL').onclick=async e=>{const b=e.target.closest('[data-id]');if(!b)return;if(!isOwnerF)return toast('تعديل قايمة الأصناف لصاحب الصفحة بس');if(IED&&b.dataset.id===ieId)return;if(await ieLeave())ieOpen(b.dataset.id)};
+$('mgAdd').onclick=async()=>{if(!isOwnerF||!(await ieLeave()))return;ieOpen(null);if(IED)$('ieN').focus()};
+$('ieX').onclick=()=>ieDone(ieId||catView(mgT)[0]?.id);
 $('ieG').onchange=()=>{$('ieGn').hidden=$('ieG').value!=='__n';if(!$('ieGn').hidden)$('ieGn').focus()};
 $('ieU').oninput=()=>{if(ieP==null)ieRenderP()};
 $('ieP').onclick=e=>{const b=e.target.closest('[data-pd]');if(!b)return;if(ieP==null)ieP=autoPacks({n:$('ieN').value,u:$('ieU').value,g:$('ieG').value==='__n'?$('ieGn').value:$('ieG').value}).map(p=>({...p}));ieP.splice(+b.dataset.pd,1);ieRenderP()};
@@ -1144,24 +1165,25 @@ $('iePa').onclick=()=>{const l=$('iePl').value.trim(),f=calc($('iePf').value);
  if(!l)return toast('اكتب اسم الزرار، زي كرتونة');if(!(f>0))return toast('اكتب رقم أكبر من صفر');
  if(ieP==null)ieP=autoPacks({n:$('ieN').value,u:$('ieU').value,g:$('ieG').value==='__n'?$('ieGn').value:$('ieG').value}).map(p=>({...p}));ieP.push({l,f});$('iePl').value='';$('iePf').value='';ieRenderP()};
 $('ieR').onclick=()=>{ieP=null;ieRenderP();toast('هترجع تتحسب من الوحدة')};
-$('ieGo').onclick=()=>{if(!isOwnerF)return toast('تعديل قايمة الأصناف لصاحب الصفحة بس');const C=editCat(mgT);const n=$('ieN').value.replace(/\s+/g,' ').trim(),c=$('ieC').value.trim(),u=$('ieU').value.trim();
+$('ieGo').onclick=()=>{if(!isOwnerF)return toast('تعديل قايمة الأصناف لصاحب الصفحة بس');let C={items:catView(mgT)};const n=$('ieN').value.replace(/\s+/g,' ').trim(),c=$('ieC').value.trim(),u=$('ieU').value.trim();
  const g=$('ieG').value==='__n'?$('ieGn').value.trim():$('ieG').value;
  $('ieN').classList.toggle('bad',!n);$('ieGn').classList.toggle('bad',$('ieG').value==='__n'&&!g);if(!n||!g)return toast('كمّل البيانات الناقصة');
  const dup=c&&C.items.find(i=>i.c===c&&i.id!==ieId&&!i.k===!C.items.find(x=>x.id===ieId)?.k);if(dup){$('ieC').classList.add('bad');return toast('الكود ده بتاع: '+dup.n)}
- const old=ieId?C.items.find(i=>i.id===ieId):null;
+ let old=ieId?C.items.find(i=>i.id===ieId):null;
  const it={id:ieId||'c'+Date.now().toString(36),c:c||(old&&String(old.c).startsWith('x-')?old.c:'x-'+Date.now().toString(36)),n,g,u,o:old?.o??(Math.max(0,...C.items.map(i=>i.o||0))+1)};if(ieP!=null)it.p=ieP;if(old?.k)it.k=old.k;
  let desc;
  if(old){const ch=[];if(old.n!==n)ch.push('الاسم');if((String(old.c).startsWith('x-')?'':old.c)!==c)ch.push('الكود');if(old.u!==u)ch.push('الوحدة');if(old.g!==g)ch.push('القسم');if(JSON.stringify(old.p||null)!==JSON.stringify(it.p||null))ch.push('أزرار التعبئة');
-  if(!ch.length){$('ie').classList.remove('on');return toast('مفيش تغيير')}
+  if(!ch.length){ieDone(ieId);return toast('مفيش تغيير')}
+  C=editCat(mgT);old=C.items.find(i=>i.id===ieId);
   desc='عدّل '+ch.join(' و')+' — '+n;
   if(old.g!==g){C.items.splice(C.items.indexOf(old),1);let at=-1;C.items.forEach((x,i)=>{if(x.g===g)at=i});C.items.splice(at<0?C.items.length:at+1,0,it)}else C.items[C.items.indexOf(old)]=it}
- else{desc='ضاف صنف '+n;let at=-1;C.items.forEach((x,i)=>{if(x.g===g)at=i});C.items.splice(at<0?C.items.length:at+1,0,it)}
- saveDraft(mgT,desc);$('ie').classList.remove('on');mgRender();toast('اتحفظ — هيوصل للكل لما تدوس "انشر التعديلات"')};
-$('ieD').onclick=async()=>{if(!isOwnerF)return;const C=editCat(mgT);const it=C.items.find(i=>i.id===ieId);if(!it)return;
+ else{C=editCat(mgT);desc='ضاف صنف '+n;let at=-1;C.items.forEach((x,i)=>{if(x.g===g)at=i});C.items.splice(at<0?C.items.length:at+1,0,it)}
+ saveDraft(mgT,desc);ieDone(it.id);mgRender();if(IED)mgRow(it.id)?.scrollIntoView({block:'nearest'});toast('اتحفظ — هيوصل للكل لما تدوس "انشر التعديلات"')};
+$('ieD').onclick=async()=>{if(!isOwnerF)return;const it=catView(mgT).find(i=>i.id===ieId);if(!it)return;
  const si=months[cur]?.kind===mgT?items().find(i=>(i.id||'i'+i.o)===it.id):null;const cc=si&&counts[key(si)];
  const extra=cc?.entries?.length?' الصنف ده عليه '+fmt(cc.total)+' في الجرد المفتوح، وهيفضل فيه عشان الجرد ميضيعش.':'';
  if(!(await confirmBox('تشيل '+it.n+'؟',(mgT==='eq'?'هيتشال من قايمة أصناف العدة، وأي جرد عدة جديد هيطلع من غيره.':'هيتشال من قايمة أصناف الفروع، وأي جرد فرع جديد هيطلع من غيره.')+extra,'أيوه شيله')))return;
- C.items.splice(C.items.indexOf(it),1);saveDraft(mgT,'شال صنف '+it.n);$('ie').classList.remove('on');mgRender();toast('اتشال — هيوصل للكل لما تدوس "انشر التعديلات"')};
+ const C=editCat(mgT),at=C.items.findIndex(i=>i.id===it.id);if(at<0)return;const r=IED&&mgRow(it.id),nx=r&&(r.nextElementSibling||r.previousElementSibling)?.dataset.id;C.items.splice(at,1);saveDraft(mgT,'شال صنف '+it.n);ieDone(nx||C.items[0]?.id);mgRender();toast('اتشال — هيوصل للكل لما تدوس "انشر التعديلات"')};
 /* theme: auto follows the viewer, or forced light / dark */
 const RT=document.documentElement;const viewerTheme=()=>RT.dataset.vt??'';
 let thPref='auto';try{thPref=ls?.getItem('jard:theme')||'auto'}catch(e){}
