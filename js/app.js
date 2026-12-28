@@ -171,7 +171,12 @@ function filters(){
 }
 /* where each branch item is counted (one quantity, it just shows under each place it belongs to). The fresh meat group: صالة */
 const FRESH=[{"c":"34036","n":"مفروم بقري عادي 500 جم","g":"21 - لحوم فريش","u":"Unit","o":333,"id":"f1","k":"f"},{"c":"34054","n":"زند ضاني 2 كيلو","g":"21 - لحوم فريش","u":"Unit","o":334,"id":"f2","k":"f"},{"c":"32072","n":"كوارع 500 جم","g":"21 - لحوم فريش","u":"Unit","o":335,"id":"f3","k":"f"},{"c":"32071","n":"موزة اوسوبوكو 500 جم","g":"21 - لحوم فريش","u":"Unit","o":336,"id":"f4","k":"f"},{"c":"32005","n":"لحم رقبة ضاني 500 جم","g":"21 - لحوم فريش","u":"Unit","o":337,"id":"f5","k":"f"},{"c":"33007","n":"سجق مجهز 500 جم","g":"21 - لحوم فريش","u":"Unit","o":338,"id":"f6","k":"f"},{"c":"32073","n":"برجر بقرى 500 جم","g":"21 - لحوم فريش","u":"Unit","o":339,"id":"f7","k":"f"},{"c":"34047","n":"كفتة ارز 400 جم","g":"21 - لحوم فريش","u":"Unit","o":340,"id":"f8","k":"f"},{"c":"32078","n":"مواسير نخاع بالعضم","g":"21 - لحوم فريش","u":"Unit","o":341,"id":"f9","k":"f"},{"c":"32019","n":"انتركوت 400 جم","g":"21 - لحوم فريش","u":"Unit","o":342,"id":"f10","k":"f"},{"c":"32062","n":"طواجن امامي 400 جم + مجمد","g":"21 - لحوم فريش","u":"Unit","o":343,"id":"f11","k":"f"},{"c":"32063","n":"طواجن خلفي 400 جم + مجمد","g":"21 - لحوم فريش","u":"Unit","o":344,"id":"f12","k":"f"},{"c":"32064","n":"فليتو 400 جم","g":"21 - لحوم فريش","u":"Unit","o":345,"id":"f13","k":"f"},{"c":"32061","n":"اسكالوب كندوز 400 جم","g":"21 - لحوم فريش","u":"Unit","o":346,"id":"f14","k":"f"},{"c":"32070","n":"موزة بقري 400 جم","g":"21 - لحوم فريش","u":"Unit","o":347,"id":"f15","k":"f"},{"c":"32074","n":"بيكاتا كندوز 400 جم","g":"21 - لحوم فريش","u":"Unit","o":348,"id":"f16","k":"f"},{"c":"32006","n":"لحم طواجن ضاني 500 جم","g":"21 - لحوم فريش","u":"Unit","o":349,"id":"f17","k":"f"},{"c":"32004","n":"لحم موزة ضاني","g":"21 - لحوم فريش","u":"Unit","o":350,"id":"f18","k":"f"},{"c":"32080","n":"فلانك استيك من 500 الى 550 جم","g":"21 - لحوم فريش","u":"Unit","o":351,"id":"f19","k":"f"},{"c":"32081","n":"دوش كندوز 800 جم","g":"21 - لحوم فريش","u":"Unit","o":352,"id":"f20","k":"f"},{"c":"32082","n":"لحم سن كندوز 800 جم","g":"21 - لحوم فريش","u":"Unit","o":353,"id":"f21","k":"f"},{"c":"33006","n":"كفتة جاهز للشوي 500 جم","g":"21 - لحوم فريش","u":"Unit","o":354,"id":"f22","k":"f"},{"c":"32083","n":"بيت لوح كندوز","g":"21 - لحوم فريش","u":"Unit","o":355,"id":"f23","k":"f"},{"c":"31019","n":"كبدة شرائح + كبدة اسكندراني 500 جم","g":"21 - لحوم فريش","u":"Unit","o":356,"id":"f24","k":"f"}];
-const AREAS=JardAreas.list,areasOf=JardAreas.of;
+const AREAS=JardAreas.list;
+/* the places chosen for an item in the items list (ar), or the ones built into the app. A count follows the current list, so a change there
+   shows in every count at once. It only drives the filter: the quantity is one, whatever the number of places */
+const arOf=i=>Array.isArray(i.ar)?i.ar:JardAreas.of(i);
+let arM=null,arF=null;
+function areasOf(i){const L=getCat('br').items;if(arF!==L){arF=L;arM=new Map(L.map(x=>[x.c+'|'+(x.k||''),x]))}return arOf(arM.get(i.c+'|'+(i.k||''))||i)}
 const hasAreas=()=>months[cur]?.kind==='br';
 const inArea=i=>!fA||!hasAreas()||(fA==='-'?!areasOf(i).length:areasOf(i).includes(fA));
 function arChips(inWh){const on=hasAreas();$('ar').hidden=!on;if(!on)return;
@@ -181,7 +186,7 @@ function arChips(inWh){const on=hasAreas();$('ar').hidden=!on;if(!on)return;
 function fixFresh(items){const isF=i=>i.k==='f'||i.g==='21 - لحوم فريش';
  const rest=items.filter(i=>!isF(i)),fr=items.filter(isF),used=new Set();const o0=Math.max(0,...rest.map(i=>i.o||0));
  const pick=d=>{const ex=fr.find(i=>!used.has(i)&&i.id===d.id)||fr.find(i=>!used.has(i)&&String(i.c)===d.c);if(ex)used.add(ex);return ex};
- const want=FRESH.map((d,j)=>{const ex=pick(d);const it={id:ex?.id||d.id,c:d.c,n:d.n,g:d.g,u:d.u,o:o0+1+j,k:'f'};if(Array.isArray(ex?.p))it.p=ex.p;return it});
+ const want=FRESH.map((d,j)=>{const ex=pick(d);const it={id:ex?.id||d.id,c:d.c,n:d.n,g:d.g,u:d.u,o:o0+1+j,k:'f'};if(Array.isArray(ex?.p))it.p=ex.p;if(Array.isArray(ex?.ar))it.ar=ex.ar;return it});
  const sig=a=>JSON.stringify(a.map(i=>[i.id,i.c,i.n,i.g,i.u,i.o,i.k||'']));
  const out=rest.concat(want);return sig(out)===sig(items)?null:out}
 /* status filters: the item states, plus counted as zero / needs a second look / has a note (what the review tab had) */
@@ -1045,7 +1050,7 @@ $('aiX').onclick=()=>$('ai').classList.remove('on');
 $('aiGo').onclick=()=>{if(!canWrite()){$('ai').classList.remove('on');return toast(roMsg())}const n=$('aiN').value.replace(/\s+/g,' ').trim(),u=$('aiU').value.trim(),g=$('aiG').value,w0=$('aiW').value;
  $('aiN').classList.toggle('bad',!n);if(!n)return toast('اكتب اسم الصنف');
  const its=items();
- const it={id:'L'+Date.now().toString(36),c:'x-'+Date.now().toString(36),n,g,u,w:w0,o:Math.max(0,...its.map(i=>i.o||0))+1,local:1};if(ME())it.ab=ME();if(!isBr())it.b=0;if(months[cur]?.as){it.a=w0;it.ids=[]}
+ const it={id:'L'+Date.now().toString(36),c:'x-'+Date.now().toString(36),n,g,u,w:w0,o:Math.max(0,...its.map(i=>i.o||0))+1,local:1};if(ME())it.ab=ME();if(!isBr())it.b=0;if(hasAreas()&&AREAS.includes(fA))it.ar=[fA];if(months[cur]?.as){it.a=w0;it.ids=[]}
  /* a participant (not the uploader) adding to the warehouse count: the item goes up on its own */
  if(CLOUD&&!isBr()&&!canManage()){it.xi=1;qItem(cur,it)}
  {const arr=months[cur].items;let at=-1;arr.forEach((x,i)=>{if(x.g===g)at=i});arr.splice(at<0?arr.length:at+1,0,it)}saveMonth(cur);logH({k:'additem',c:it.c,n:it.n,w:it.w,u});
@@ -1092,7 +1097,7 @@ function saveDraft(t,desc){t=catT(t);const d=editCat(t);d.ch.push(desc);try{ls?.
 function dropDraft(t){t=catT(t);DRAFT[t]=null;try{ls?.removeItem(catLS(t)+':draft')}catch(e){}}
 const catQK=t=>catT(t)==='eq'?'cat:eq':'cat';
 const catPend=t=>{const p=CL?.pendingKeys?.('catalog');return !!p&&p.has(catQK(t))};
-function normCat(c){return {v:Math.max(1,+c.v||1),at:c.at||null,by:c.by||'',items:(c.items||[]).map((i,ix)=>{const x={id:String(i.id||('i'+(i.o??ix+1))),c:String(i.c??''),n:String(i.n??''),g:String(i.g??''),u:String(i.u??''),o:+(i.o??ix+1)};if(Array.isArray(i.p))x.p=i.p.map(p=>({l:String(p.l),f:+p.f})).filter(p=>p.f>0);if(i.k)x.k=String(i.k);else if(x.g==='21 - لحوم فريش')x.k='f';return x}).filter(i=>i.n)}}
+function normCat(c){return {v:Math.max(1,+c.v||1),at:c.at||null,by:c.by||'',items:(c.items||[]).map((i,ix)=>{const x={id:String(i.id||('i'+(i.o??ix+1))),c:String(i.c??''),n:String(i.n??''),g:String(i.g??''),u:String(i.u??''),o:+(i.o??ix+1)};if(Array.isArray(i.p))x.p=i.p.map(p=>({l:String(p.l),f:+p.f})).filter(p=>p.f>0);if(Array.isArray(i.ar))x.ar=AREAS.filter(a=>i.ar.includes(a));if(i.k)x.k=String(i.k);else if(x.g==='21 - لحوم فريش')x.k='f';return x}).filter(i=>i.n)}}
 function getCat(t){t=catT(t);if(CATS[t])return CATS[t];let c=null;try{c=JSON.parse(ls?.getItem(catLS(t))||'null')}catch(e){}
  if(c&&Array.isArray(c.items))c.items.forEach(i=>{if(i.n==='مميار مجهز')i.n='ممبار مجهز'});
  CATS[t]=c&&Array.isArray(c.items)?normCat(c):{v:1,at:null,by:'',items:(t==='eq'?EQ_TPL.map(i=>({...i,id:'e'+i.o})):BR_TPL.map(i=>({...i,id:'i'+i.o})).concat(FRESH.map(i=>({...i}))))};return CATS[t]}
@@ -1120,15 +1125,15 @@ function mgRender(){const C={items:catView(mgT)};const q=$('mgQ').value.trim();c
  let cg=null,h='';
  for(const i of list){if(!q&&i.g!==cg){cg=i.g;h+=`<div class="hd2">${esc(cg||'بدون قسم')}</div>`}
   const pk=Array.isArray(i.p)?i.p:autoPacks(i);
-  h+=`<button class="mr" data-id="${esc(i.id)}"><b>${esc(i.n)}</b><small>${String(i.c).startsWith('x-')||!i.c?'بدون كود':'كود '+esc(i.c)} · ${esc(i.u||'بدون وحدة')}${pk.length?` · <span class="pp">${pk.map(p=>esc(p.l)+' ×'+fmt(p.f)).join('، ')}</span>`:''}${Array.isArray(i.p)?' (معدّلة)':''}</small></button>`}
+  h+=`<button class="mr" data-id="${esc(i.id)}"><b>${esc(i.n)}</b><small>${String(i.c).startsWith('x-')||!i.c?'بدون كود':'كود '+esc(i.c)} · ${esc(i.u||'بدون وحدة')}${mgT==='br'?' · '+(arOf(i).join(' + ')||'من غير مكان'):''}${pk.length?` · <span class="pp">${pk.map(p=>esc(p.l)+' ×'+fmt(p.f)).join('، ')}</span>`:''}${Array.isArray(i.p)?' (معدّلة)':''}</small></button>`}
  $('mgL').innerHTML=h||'<div class="empty">مفيش أصناف</div>'}
 function mgOpen(){$('menu').classList.remove('on');mgT=months[cur]?.kind==='eq'?'eq':'br';catInfo();catRemoteUI();$('mgQ').value='';$('mgG').value='';ieId=null;ieJ='';ieDock();if(IED)ieOpen(catView(mgT)[0]?.id);mgRender();$('mgL').scrollTop=0;$('mg').classList.add('on')}
 /* PC: the items in a table, and the open one beside it — the same edit box, moved out of its window */
 function mgWide(list){const L=$('mgL');let T=L.querySelector('.dgt');if(!T){L.innerHTML='<div class="dgt"></div>';T=L.firstChild}
  if(IED){if(mgP.parentNode!==L)L.append(mgP)}else mgP.remove();
  const fk=T.contains(document.activeElement)?document.activeElement.dataset.id:null;
- T.innerHTML='<div class="dgh"><span>الكود</span><span>الصنف</span><span>القسم</span><span>الوحدة</span><span>العبوات</span></div>'+(list.map(i=>{const pk=Array.isArray(i.p)?i.p:autoPacks(i);
-  return `<button class="dgr" type="button" data-id="${esc(i.id)}" aria-pressed="${IED&&i.id===ieId}"><span class="num">${String(i.c).startsWith('x-')||!i.c?'<small>بدون كود</small>':esc(i.c)}</span><b>${esc(i.n)}</b><small>${esc(i.g||'بدون قسم')}</small><span>${esc(i.u||'—')}</span><span>${pk.length?pk.map(p=>`<span class="chip">${esc(p.l)} <span class="num">×${fmt(p.f)}</span></span>`).join(''):'<small>—</small>'}${Array.isArray(i.p)?'<small>معدّلة</small>':''}</span></button>`}).join('')||'<div class="empty">مفيش أصناف</div>');
+ const br=mgT==='br';T.classList.toggle('har',br);T.innerHTML='<div class="dgh"><span>الكود</span><span>الصنف</span><span>القسم</span>'+(br?'<span class="arc">المكان</span>':'')+'<span>الوحدة</span><span>العبوات</span></div>'+(list.map(i=>{const pk=Array.isArray(i.p)?i.p:autoPacks(i);
+  return `<button class="dgr" type="button" data-id="${esc(i.id)}" aria-pressed="${IED&&i.id===ieId}"><span class="num">${String(i.c).startsWith('x-')||!i.c?'<small>بدون كود</small>':esc(i.c)}</span><b>${esc(i.n)}</b><small>${esc(i.g||'بدون قسم')}</small>${br?`<span class="arc">${arOf(i).map(a=>`<span class="chip">${esc(a)}</span>`).join('')||'<small>من غير مكان</small>'}</span>`:''}<span>${esc(i.u||'—')}</span><span>${pk.length?pk.map(p=>`<span class="chip">${esc(p.l)} <span class="num">×${fmt(p.f)}</span></span>`).join(''):'<small>—</small>'}${Array.isArray(i.p)?'<small>معدّلة</small>':''}</span></button>`}).join('')||'<div class="empty">مفيش أصناف</div>');
  if(fk)mgRow(fk)?.focus({preventScroll:true});
  /* the list changed under an untouched panel (published from another device, or cancelled) */
  if(IED&&ieId&&!ieDirty()){const it=catView(mgT).find(i=>i.id===ieId);if(!it)ieOpen(list[0]?.id);else if(JSON.stringify(it)!==ieJ)ieOpen(ieId)}}
@@ -1143,9 +1148,9 @@ $('mgDis').onclick=async()=>{const d=getDraft(mgT);if(!d)return;
  dropDraft(mgT);if(IED)ieOpen(catView(mgT).some(i=>i.id===ieId)?ieId:catView(mgT)[0]?.id);catInfo();catRemoteUI();mgRender();toast('اتلغت التعديلات')};
 $('mgQ').oninput=mgRender;$('mgK').onclick=async e=>{const b=e.target.closest('[data-k]');if(!b||b.dataset.k===mgT||!(await ieLeave()))return;mgT=b.dataset.k;$('mgQ').value='';$('mgG').value='';if(IED)ieOpen(catView(mgT)[0]?.id);catInfo();catRemoteUI();mgRender();$('mgL').scrollTop=0};$('mgG').onchange=mgRender;
 /* edit dialog */
-let ieId=null,ieP=null,ieS='',ieJ='',IED=false; /* ieS: the fields as they were opened · ieJ: the item itself · IED: the box is in the PC panel */
+let ieId=null,ieP=null,ieA=[],ieS='',ieJ='',IED=false; /* ieS: the fields as they were opened · ieJ: the item itself · IED: the box is in the PC panel */
 const ieB=$('ie').firstElementChild,mgP=Object.assign(document.createElement('aside'),{className:'dgp mgp'});mgP.setAttribute('aria-label','تعديل الصنف');
-const ieV=()=>JSON.stringify([...['ieN','ieC','ieU','ieG','ieGn'].map(i=>$(i).value),ieP]),ieDirty=()=>ieV()!==ieS;
+const ieV=()=>JSON.stringify([...['ieN','ieC','ieU','ieG','ieGn'].map(i=>$(i).value),ieP,ieA]),ieDirty=()=>ieV()!==ieS;
 function ieUI(){const d=ieDirty();$('ieGo').disabled=IED&&!d;$('ieX').hidden=IED&&!d&&!!ieId}
 /* puts the box where the screen size wants it; a half-done edit stays open */
 function ieDock(){const w=WIDE.matches&&isOwnerF;if(w===IED)return;IED=w;if(w){$('ie').classList.remove('on');$('mgL').append(mgP);mgP.append(ieB)}else{$('ie').append(ieB);if(isOwnerF&&ieDirty()&&$('mg').classList.contains('on'))$('ie').classList.add('on')}ieUI()}
@@ -1156,6 +1161,8 @@ WIDE.addEventListener('change',()=>{if(!$('mg').classList.contains('on'))return 
 function ieRenderP(){const u=$('ieU').value;const auto=ieP==null;const list=auto?autoPacks({n:$('ieN').value,u:$('ieU').value,g:$('ieG').value==='__n'?$('ieGn').value:$('ieG').value}):ieP;
  $('ieAuto').textContent=auto?'(محسوبة تلقائي من الوحدة)':'(معدّلة بإيدك)';
  $('ieP').innerHTML=list.length?list.map((p,i)=>`<span>${esc(p.l)} <em class="num">×${fmt(p.f)}</em><button type="button" data-pd="${i}" aria-label="شيل">✕</button></span>`).join(''):'<em style="color:var(--mute);font-size:13px">مفيش أزرار تعبئة</em>'}
+function ieRenderA(){$('ieAr').innerHTML=AREAS.map(a=>`<button class="chip" type="button" data-ar="${esc(a)}" aria-pressed="${ieA.includes(a)}">${esc(a)}</button>`).join('')}
+$('ieAr').onclick=e=>{const b=e.target.closest('[data-ar]');if(!b)return;const a=b.dataset.ar;ieA=AREAS.filter(x=>x===a?!ieA.includes(a):ieA.includes(x));b.setAttribute('aria-pressed',ieA.includes(a))};
 function ieOpen(id){const C={items:catView(mgT)};const it=id?C.items.find(i=>i.id===id):null;ieId=id||null;ieP=it&&Array.isArray(it.p)?it.p.map(p=>({...p})):null;
  $('ieT').textContent=it?'تعديل صنف':'صنف جديد';$('ieD').hidden=!it;
  $('ieN').value=it?.n||'';$('ieC').value=it&&!String(it.c).startsWith('x-')?it.c:'';$('ieU').value=it?.u||'';
@@ -1163,7 +1170,7 @@ function ieOpen(id){const C={items:catView(mgT)};const it=id?C.items.find(i=>i.i
  $('ieG').innerHTML=gs.map(g=>`<option value="${esc(g)}"${g===g0?' selected':''}>${esc(g)}</option>`).join('')+'<option value="__n">قسم جديد…</option>';
  $('ieGn').hidden=true;$('ieGn').value='';$('iePl').value='';$('iePf').value='';
  $('aiUl').innerHTML=[...new Set(C.items.map(i=>i.u).filter(Boolean))].map(u=>`<option value="${esc(u)}">`).join('');
- ['ieN','ieC','ieGn'].forEach(i=>$(i).classList.remove('bad'));ieRenderP();ieS=ieV();ieJ=it?JSON.stringify(it):'';ieUI();
+ ['ieN','ieC','ieGn'].forEach(i=>$(i).classList.remove('bad'));ieA=it?[...arOf(it)]:[];$('ieArB').hidden=mgT!=='br';ieRenderA();ieRenderP();ieS=ieV();ieJ=it?JSON.stringify(it):'';ieUI();
  if(!IED)return $('ie').classList.add('on');mgP.scrollTop=0;$('mgL').querySelectorAll('.dgr').forEach(r=>r.setAttribute('aria-pressed',r.dataset.id===ieId))}
 $('mgL').onclick=async e=>{const b=e.target.closest('[data-id]');if(!b)return;if(!isOwnerF)return toast('تعديل قايمة الأصناف لصاحب الصفحة بس');if(IED&&b.dataset.id===ieId)return;if(await ieLeave())ieOpen(b.dataset.id)};
 $('mgAdd').onclick=async()=>{if(!isOwnerF||!(await ieLeave()))return;ieOpen(null);if(IED)$('ieN').focus()};
@@ -1180,9 +1187,9 @@ $('ieGo').onclick=()=>{if(!isOwnerF)return toast('تعديل قايمة الأص
  $('ieN').classList.toggle('bad',!n);$('ieGn').classList.toggle('bad',$('ieG').value==='__n'&&!g);if(!n||!g)return toast('كمّل البيانات الناقصة');
  const dup=c&&C.items.find(i=>i.c===c&&i.id!==ieId&&!i.k===!C.items.find(x=>x.id===ieId)?.k);if(dup){$('ieC').classList.add('bad');return toast('الكود ده بتاع: '+dup.n)}
  let old=ieId?C.items.find(i=>i.id===ieId):null;
- const it={id:ieId||'c'+Date.now().toString(36),c:c||(old&&String(old.c).startsWith('x-')?old.c:'x-'+Date.now().toString(36)),n,g,u,o:old?.o??(Math.max(0,...C.items.map(i=>i.o||0))+1)};if(ieP!=null)it.p=ieP;if(old?.k)it.k=old.k;
+ const it={id:ieId||'c'+Date.now().toString(36),c:c||(old&&String(old.c).startsWith('x-')?old.c:'x-'+Date.now().toString(36)),n,g,u,o:old?.o??(Math.max(0,...C.items.map(i=>i.o||0))+1)};if(ieP!=null)it.p=ieP;if(old?.k)it.k=old.k;if(mgT==='br'&&String(JardAreas.of(it))!==String(ieA))it.ar=[...ieA];
  let desc;
- if(old){const ch=[];if(old.n!==n)ch.push('الاسم');if((String(old.c).startsWith('x-')?'':old.c)!==c)ch.push('الكود');if(old.u!==u)ch.push('الوحدة');if(old.g!==g)ch.push('القسم');if(JSON.stringify(old.p||null)!==JSON.stringify(it.p||null))ch.push('أزرار التعبئة');
+ if(old){const ch=[];if(old.n!==n)ch.push('الاسم');if((String(old.c).startsWith('x-')?'':old.c)!==c)ch.push('الكود');if(old.u!==u)ch.push('الوحدة');if(old.g!==g)ch.push('القسم');if(JSON.stringify(old.p||null)!==JSON.stringify(it.p||null))ch.push('أزرار التعبئة');if(mgT==='br'&&String(arOf(old))!==String(ieA))ch.push('المكان');
   if(!ch.length){ieDone(ieId);return toast('مفيش تغيير')}
   C=editCat(mgT);old=C.items.find(i=>i.id===ieId);
   desc='عدّل '+ch.join(' و')+' — '+n;
@@ -1518,7 +1525,8 @@ async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{
 async function pullCatalog(){const rows=(await CL.rest.sel('catalog','select=id,v,items,at,by&id=in.(branch,eq)'))||[];
  for(const t of ['br','eq']){const x=rows.find(r=>r.id===(t==='eq'?'eq':'branch'));const C=getCat(t);const pend=catPend(t);
   if(!x){if(isAdmin()&&!pend)qCatalog(t);continue}
-  if(+x.v>C.v&&!pend){const N=CATS[t]=normCat(x);try{ls?.setItem(catLS(t),JSON.stringify(N))}catch(e){}catInfo();syncSession();if($('mg').classList.contains('on'))mgRender();toast((t==='eq'?'أصناف العدة':'قايمة الأصناف')+' اتحدثت لـ '+fmtV(N.v))}
+  /* same version but no places here: it came down while this device still had the version before them */
+  if((+x.v>C.v||+x.v===C.v&&x.items?.some(i=>i.ar)&&!C.items.some(i=>i.ar))&&!pend){const N=CATS[t]=normCat(x);try{ls?.setItem(catLS(t),JSON.stringify(N))}catch(e){}catInfo();syncSession();if($('mg').classList.contains('on'))mgRender();toast((t==='eq'?'أصناف العدة':'قايمة الأصناف')+' اتحدثت لـ '+fmtV(N.v))}
   else if(C.v>+x.v&&isAdmin()&&!pend)qCatalog(t)}
  {const x=rows.find(r=>r.id==='branch'),C=getCat('br');if(x&&isAdmin()&&!catPend('br')&&C.v>=+x.v){const f=fixFresh(C.items);if(f){const had=C.items.filter(i=>i.k==='f'||i.g==='21 - لحوم فريش').length;C.items=f;
   {const d=getDraft('br');const fd=d&&fixFresh(d.items);if(fd){d.items=fd;try{ls?.setItem(catLS('br')+':draft',JSON.stringify(d))}catch(e){}}}
@@ -2063,7 +2071,7 @@ erpWide.addEventListener('change',()=>{if(erp?.step===3&&$('erp').classList.cont
  E.ondrop=e=>{e.preventDefault();dz(false);const f=e.dataTransfer.files[0];if(f&&erp?.step===1)erpFile(f)}}
 $('erpL').onkeydown=e=>{if(e.target.id==='erpUp'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('erpIn').click()}};
 $('erpQ').oninput=erpFind;$('erpKX').onclick=()=>$('erpK').classList.remove('on');$('erpKL').onclick=e=>{const b=e.target.closest('[data-c]');if(b)erpSet(b.dataset.c)};
-const cleanIt=i=>{const o={c:i.c,n:i.n,g:i.g,u:i.u};if(i.w!=null)o.w=i.w;if(i.b!=null)o.b=i.b;if(i.o!=null)o.o=i.o;if(i.id)o.id=i.id;if(Array.isArray(i.p))o.p=i.p;if(i.local)o.local=1;if(i.xi)o.xi=1;if(i.ab)o.ab=i.ab;if(i.del)o.del=1;if(i.gone)o.gone=1;if(i.a!=null)o.a=i.a;if(Array.isArray(i.ids))o.ids=i.ids;if(i.k)o.k=i.k;return o};
+const cleanIt=i=>{const o={c:i.c,n:i.n,g:i.g,u:i.u};if(i.w!=null)o.w=i.w;if(i.b!=null)o.b=i.b;if(i.o!=null)o.o=i.o;if(i.id)o.id=i.id;if(Array.isArray(i.p))o.p=i.p;if(Array.isArray(i.ar))o.ar=i.ar;if(i.local)o.local=1;if(i.xi)o.xi=1;if(i.ab)o.ab=i.ab;if(i.del)o.del=1;if(i.gone)o.gone=1;if(i.a!=null)o.a=i.a;if(Array.isArray(i.ids))o.ids=i.ids;if(i.k)o.k=i.k;return o};
 const clean=m=>({...m,items:m.items.map(cleanIt)});
 const saveMonth=id=>{try{ls?.setItem('jard:m:'+id,JSON.stringify(clean(months[id])))}catch(e){toast('مساحة التخزين مش كفاية')}qSheet(id)};
 async function lsAll(){const o={v:1,at:new Date().toISOString(),months:{},counts:{},notes:{},sg:{},ph:{},phf:{},hist:[],cat:getCat('br'),catEq:getCat('eq')};
