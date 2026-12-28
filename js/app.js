@@ -1649,13 +1649,14 @@ function perPerson(id){const m=months[id],A=asgOf(id),out=new Map();
 async function distOpen(){const m=months[cur];if(!m||!m.grp)return;$('menu').classList.remove('on');
  if(!navigator.onLine&&!MEM)return toast('محتاج نت عشان تجيب أسماء الموظفين');
  try{await members()}catch(e){return toast(authErr(e))}
- dgTab='g';distRender();$('dist').classList.add('on')}
+ dgTab='g';dgSel=null;dgDr=null;distRender();$('dist').classList.add('on')}
 function distRender(){const m=months[cur];if(!m)return;const A=asgOf(cur),all=m.items,gs=[...new Set(all.map(unitOf))];const ro=!isMgr(m)||!!m.approved;const W=UW(m);
  $('dgH').textContent='توزيع '+W.many;document.querySelector('#dgK [data-k="g"]').textContent=W.many;
  $('dgS').textContent=lbl(cur)+(ro?' · للمشاهدة بس':'');
  const free=gs.filter(g=>!A.has(g)).length;
  $('dgN').textContent=free?free+' '+W.one+' '+W.cl+' — محدش هيقدر يجرد'+(m.as?'ه':'ها')+' لحد ما توزّعه'+(m.as?'':'ا'):W.all+' متوزعة ✓';$('dgN').classList.toggle('warn',!!free);
  document.querySelectorAll('#dgK [data-k]').forEach(b=>b.setAttribute('aria-checked',b.dataset.k===dgTab));
+ $('dist').classList.toggle('ug',dgTab==='u');if(WIDE.matches)return dgWide(m,A,gs,ro,W);
  if(dgTab==='g'){$('dgL').innerHTML=gs.map(g=>{const l=all.filter(i=>unitOf(i)===g),d=l.filter(hasC).length,p=l.length?Math.round(d/l.length*100):0,who=A.get(g)||[];
    const lastCh=asgRows(cur).filter(x=>x.g===g).sort((a,b)=>String(b.t).localeCompare(String(a.t)))[0];
    return `<div class="cr dg${who.length?'':' free'}"><div class="arh"><b>${esc(g)}</b><span class="tag ${unitAt(cur,g)?'t-lock':who.length?'t-over':'t-none'}">${unitAt(cur,g)?W.lk:who.length?W.op:W.cl}</span></div>
@@ -1668,23 +1669,46 @@ function distRender(){const m=months[cur];if(!m)return;const A=asgOf(cur),all=m.
  else{const P=perPerson(cur);$('dgL').innerHTML=P.size?[...P].sort((a,b)=>nmOf(a[0]).localeCompare(nmOf(b[0]),'ar')).map(([u,o])=>{const p=o.n?Math.round(o.d/o.n*100):0;
    return `<div class="cr"><div class="arh"><b>${esc(nmOf(u))}</b><span class="num">${p}%</span></div><small>${esc(o.gs.join('، '))}</small><div class="bar"><i style="width:${p}%"></i></div><small>اتجرد <span class="num">${o.d}</span> من <span class="num">${o.n}</span></small></div>`}).join(''):'<div class="empty">لسه محدش اتوزعله حاجة</div>'}}
 let dgS=null,dgCb=null;
+/* PC: the groups as a table, and beside it the open group with its people to tick. dgDr: ticks not saved yet, kept when the screen redraws */
+let dgSel=null,dgDr=null;
+function dgWide(m,A,gs,ro,W){const sc=$('dgL').querySelector('.ppl')?.scrollTop||0,fo=$('dgL').contains(document.activeElement)?document.activeElement:null,fk=fo?.dataset?.dgr!=null?['dgr',fo.dataset.dgr]:fo?.value&&fo.type==='checkbox'?['ck',fo.value]:null;
+ const pb=(p,d,n)=>`<span><span class="bar"><i style="width:${p}%"></i></span><small><b class="num">${p}%</b> · اتجرد <span class="num">${d}</span> من <span class="num">${n}</span></small></span>`;
+ if(dgTab==='u'){const P=perPerson(cur);$('dgL').innerHTML=P.size?'<div class="dgt"><div class="dgh"><span>الموظف</span><span>'+W.many+'</span><span>التقدم</span></div>'+[...P].sort((a,b)=>nmOf(a[0]).localeCompare(nmOf(b[0]),'ar')).map(([u,o])=>`<div class="dgr"><b>${esc(nmOf(u))}</b><span>${esc(o.gs.join('، '))}</span>${pb(o.n?Math.round(o.d/o.n*100):0,o.d,o.n)}</div>`).join('')+'</div>':'<div class="empty">لسه محدش اتوزعله حاجة</div>';return}
+ if(!gs.includes(dgSel)){dgSel=gs.find(g=>!A.has(g))??gs[0];dgDr=null}
+ const st=g=>{const l=m.items.filter(i=>unitOf(i)===g),d=l.filter(hasC).length,who=A.get(g)||[];return {l,d,p:l.length?Math.round(d/l.length*100):0,who,tag:`<span class="tag ${unitAt(cur,g)?'t-lock':who.length?'t-over':'t-none'}">${unitAt(cur,g)?W.lk:who.length?W.op:W.cl}</span>`}};
+ const chips=w=>w.length?w.map(x=>`<span class="chip">${esc(nmOf(x.u))}</span>`).join(''):'<span class="dgf">'+W.free.replace('لسه ','')+'</span>';
+ const g=dgSel,s=st(g),last=asgRows(cur).filter(x=>x.g===g).sort((a,b)=>String(b.t).localeCompare(String(a.t)))[0];const on=dgDr||new Set(s.who.map(x=>x.u));
+ $('dgL').innerHTML='<div class="dgt"><div class="dgh"><span>'+(m.as?'الموقع':'المجموعة')+'</span><span>التقدم</span><span>الموظفين</span><span>الحالة</span></div>'+gs.map(x=>{const o=st(x);return `<button class="dgr" type="button" data-dgr="${esc(x)}" aria-pressed="${x===g}"><b>${esc(x)}</b>${pb(o.p,o.d,o.l.length)}<span class="dgw">${chips(o.who)}</span>${o.tag}</button>`}).join('')+'</div>'
+  +`<aside class="dgp" aria-label="${esc(g)}"><div class="arh"><b>${esc(g)}</b>${s.tag}</div><small><span class="num">${s.l.length}</span> صنف${m.as?' · <span class="num">'+s.l.reduce((a,i)=>a+(+i.b||0),0)+'</span> أصل':''} · اتجرد <span class="num">${s.d}</span></small>`
+  +(!m.as&&whGd(m)[g]?`<small>${esc(gdTxt(whGd(m)[g]))}</small>`:'')+(last?`<small>${last.a||s.who.length?'وزّعها':'غيّرها'} ${esc(nmOf(last.by))} · ${esc(whenTxt(last.t))}</small>`:'')+(!m.as?`<small>المسئول: ${esc(notesOf(cur)['@g|'+g]||'لسه مكتبش')}</small>`:'')
+  +(ro?'<div class="dgw">'+chips(s.who)+'</div>':'<p>اختار موظف أو أكتر. اللي هتختارهم بس هيشوفوا '+(m.as?'الموقع ده ويسجّلوا فيه':'المجموعة دي ويسجّلوا فيها')+'.</p><div class="ppl">'+((MEM||[]).map(p=>`<label class="ck"><input type="checkbox" value="${esc(p.id)}"${on.has(p.id)?' checked':''}> <b>${esc(p.name||'—')}</b> <small>${esc(ROLES[p.role]||'')}</small></label>`).join('')||'<div class="empty">مفيش موظفين</div>')+`</div><button class="bt pri" id="dgSv" type="button"${dgDr?'':' disabled'}>احفظ التوزيع</button>`)+'</aside>';
+ const pl=$('dgL').querySelector('.ppl');if(pl)pl.scrollTop=sc;
+ if(fk)[...$('dgL').querySelectorAll(fk[0]==='dgr'?'[data-dgr]':'.ppl input')].find(x=>(fk[0]==='dgr'?x.dataset.dgr:x.value)===fk[1])?.focus({preventScroll:true})}
+/* leaving a group with ticks that aren't saved: ask first */
+async function dgLeave(){if(!dgDr)return true;if(!(await confirmBox('التوزيع متحفظش','غيّرت موظفين "'+dgSel+'" ومدوستش احفظ. تسيب التغيير؟','سيبه من غير حفظ')))return false;dgDr=null;return true}
+$('dgL').addEventListener('change',e=>{if(!e.target.closest('.dgp'))return;const w=new Set([...$('dgL').querySelectorAll('.ppl input:checked')].map(i=>i.value)),h=new Set((asgOf(cur).get(dgSel)||[]).map(x=>x.u));
+ dgDr=w.size===h.size&&[...w].every(u=>h.has(u))?null:w;$('dgSv').disabled=!dgDr});
+WIDE.addEventListener('change',()=>{dgDr=null;if($('dist').classList.contains('on'))distRender()});
 function dgeOpen(g,sid=cur,cb=null){dgG=g;dgS=sid;dgCb=cb;const who=new Set((asgOf(sid).get(g)||[]).map(x=>x.u));const n=months[sid].items.filter(i=>unitOf(i)===g).length;const W=UW(months[sid]);
  $('dgeT').textContent=g;$('dgeP').textContent=n+' صنف · اختار موظف أو أكتر. اللي هتختارهم بس هيشوفوا '+(m0=>m0.as?'الموقع ده':'المجموعة دي')(months[sid])+' ويسجّلوا فيه'+(months[sid].as?'':'ا')+'.';
  $('dgeL').innerHTML=(MEM||[]).map(p=>`<label class="ck"><input type="checkbox" value="${esc(p.id)}"${who.has(p.id)?' checked':''}> ${esc(p.name||'—')} <small>${esc(ROLES[p.role]||'')}</small></label>`).join('')||'<div class="empty">مفيش موظفين</div>';
  $('dge').classList.add('on')}
-$('dgeGo').onclick=()=>{const sid=dgS,m=months[sid];if(!m||!dgG)return;const g=dgG,me=ME(),now=new Date().toISOString();
- const want=new Set([...$('dgeL').querySelectorAll('input:checked')].map(i=>i.value)),had=new Set((asgOf(sid).get(g)||[]).map(x=>x.u));
+$('dgeGo').onclick=()=>{if(months[dgS]&&dgG)dgSave(dgS,dgG,new Set([...$('dgeL').querySelectorAll('input:checked')].map(i=>i.value)))};
+function dgSave(sid,g,want){const m=months[sid],me=ME(),now=new Date().toISOString();
+ const had=new Set((asgOf(sid).get(g)||[]).map(x=>x.u));
  const add=[...want].filter(u=>!had.has(u)),rm=[...had].filter(u=>!want.has(u));
  if(!add.length&&!rm.length){$('dge').classList.remove('on');return toast('مفيش تغيير')}
  const rows=asgRows(sid);
  for(const [u,a] of [...add.map(u=>[u,true]),...rm.map(u=>[u,false])]){const o=rows.find(x=>x.g===g&&x.u===u);const v={g,u,a,by:me,t:now};if(o)Object.assign(o,v);else rows.push(v);
   CL.enqueue({key:'a:'+sid+'|'+g+'|'+u,table:'assign',mode:'upsert',conflict:'sheet_id,g,user_id',row:{sheet_id:sid,g,user_id:u,active:a}})}
  asgSave(sid);kick();logH({k:'asg',x:g,add:add.map(nmOf),rm:rm.map(nmOf),mm:sid,ml:lbl(sid)});
- $('dge').classList.remove('on');if(sid===cur){distRender();filters();render()}toast(want.size?'اتوزع على '+want.size+' موظف':'ال'+UW(m).one+' بقى '+UW(m).cl);dgCb?.()};
+ $('dge').classList.remove('on');if(sid===cur){distRender();filters();render()}toast(want.size?'اتوزع على '+want.size+' موظف':'ال'+UW(m).one+' بقى '+UW(m).cl);dgCb?.()}
 $('dgeX').onclick=()=>$('dge').classList.remove('on');
-$('dgL').onclick=e=>{const b=e.target.closest('[data-dge]');if(b)dgeOpen(b.dataset.dge)};
-$('dgK').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;dgTab=b.dataset.k;distRender()};
-$('dgX').onclick=()=>$('dist').classList.remove('on');
+$('dgL').onclick=async e=>{const b=e.target.closest('[data-dge]');if(b)return dgeOpen(b.dataset.dge);
+ const r=e.target.closest('[data-dgr]');if(r){if(r.dataset.dgr!==dgSel&&await dgLeave()){dgSel=r.dataset.dgr;distRender()}return}
+ if(e.target.closest('#dgSv')&&dgDr){const w=dgDr;dgDr=null;dgCb=null;dgSave(cur,dgSel,w)}};
+$('dgK').onclick=async e=>{const b=e.target.closest('[data-k]');if(!b||b.dataset.k===dgTab||!(await dgLeave()))return;dgTab=b.dataset.k;distRender()};
+$('dgX').onclick=async()=>{if(await dgLeave())$('dist').classList.remove('on')};
 
 /* --- admin panel: every count's progress, export any count, and the allowed emails --- */
 let admTab='s',admRows=[],admAllow=[],admProfs=[],admMonth='',admDel=[],admRej=[],admSeen={},admF='all',admOn=new Set(),admU={},admQ='';
