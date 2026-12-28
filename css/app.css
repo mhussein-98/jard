@@ -222,7 +222,7 @@ div.ro,p.ro{font-size:13px;color:var(--amb);background:var(--ambBg);border-radiu
 .hd2{position:sticky;top:0;background:var(--bg);font-size:13px;font-weight:700;color:var(--mute);padding:10px 0 6px}
 .he{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .he i{grid-row:1/3;width:10px;height:10px;border-radius:5px;margin-top:7px;background:var(--mute)}
-.he i.k-add{background:var(--grn)}.he i.k-del,.he i.k-clr,.he i.k-wipe,.he i.k-delsheet{background:var(--red)}.he i.k-up{background:var(--ink)}
+.he i.k-add{background:var(--grn)}.he i.k-del,.he i.k-delitem,.he i.k-clr,.he i.k-wipe,.he i.k-delsheet{background:var(--red)}.he i.k-up{background:var(--ink)}
 .he b{font-size:15px}
 .hp{display:block;width:100%;text-align:right;padding:12px 0;border-bottom:1px solid var(--line)}
 .hpt{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.hpt b{font-size:16px}
@@ -248,7 +248,7 @@ body:not(.canman) #wipe{display:none}
 /* a name with its edit button right beside it */
 .nmr{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;min-width:0}.nmr b{flex:0 1 auto!important;font-size:16px;overflow-wrap:anywhere}.arh .nmr{flex:1}
 .nme{position:relative;display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 9px;border-radius:9px;background:var(--accBg);color:light-dark(#7a3a0a,#ffd2ad);font-size:13px;font-weight:700;white-space:nowrap}
-.sh-h .nme{align-self:center}.nme[hidden]{display:none}.nme::after{content:"";position:absolute;inset:-8px -4px}.nme svg{flex:none}.nme:hover{background:var(--mint);color:#0b0b0b}.nme:active{transform:scale(.96)}
+.sh-h .nme{align-self:center}.nme.rm{background:light-dark(#fde8e8,#3a1515);color:var(--red)}.nme.rm:hover{background:var(--red);color:#fff}.nme[hidden]{display:none}.nme::after{content:"";position:absolute;inset:-8px -4px}.nme svg{flex:none}.nme:hover{background:var(--mint);color:#0b0b0b}.nme:active{transform:scale(.96)}
 .acct small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
 .dlg .bt.sm2,.bt.sm2{display:inline-block;width:auto;height:36px;line-height:33px;margin:0;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);font-weight:700;font-size:14px}
 /* participants */
@@ -580,6 +580,10 @@ body.sgLock{overflow:hidden;overscroll-behavior:none}
 .sgHint{position:absolute;right:9%;bottom:calc(26% + 8px);color:#9a9a9a;font-size:15px;pointer-events:none}
 .sgRot{position:absolute;top:10px;left:0;right:0;text-align:center;color:#8a6d1a;font-size:13px;pointer-events:none}
 .sgBot{display:flex;gap:8px;flex:none}.sgBot .bt{flex:1;height:50px;margin:0}.sgBot .pri{flex:2}
+.sgMsg{position:absolute;top:10px;left:50%;transform:translateX(-50%);max-width:92%;background:#b3261e;color:#fff;font-size:15px;font-weight:700;border-radius:10px;padding:8px 14px;pointer-events:none}
+/* a phone whose browser can't turn the screen: the pad is drawn sideways */
+.sgp.rot{inset:auto;top:0;left:100%;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg);padding:max(8px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-top))}
+.rot .sgTop{flex-direction:row;align-items:center}.rot .sgH{order:3}.rot .sgH b{display:none}.rot .sgF{flex:1}.rot .sgPl{flex:2}.sgp.rot .srch{height:40px}.sgp.rot .sgBot .bt{height:44px}
 @media (orientation:landscape) and (max-height:520px){.sgTop{flex-direction:row;align-items:center}.sgH b{display:none}.sgF{flex:1}.sgPl{flex:2}.sgp .srch{height:40px}.sgBot .bt{height:44px}}
 #sgv .bt,.sgp .bt{display:block;border-radius:12px;border:1.5px solid var(--line);font-weight:700;text-align:center;transition:transform .12s}
 #sgv .bt:active,.sgp .bt:active{transform:scale(.96)}

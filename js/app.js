@@ -347,7 +347,7 @@ function closeSheet(){const k=openKey;openKey=null;$('ex').blur();$('sq').blur()
 function sheetFill(){
  const it=findItem(openKey);if(!it)return closeSheet();
  const c=counts[openKey];const has=c&&c.entries?.length;
- $('shN').textContent=it.n;$('shRn').hidden=!canRen(it);$('ex').placeholder=isBr()?'الكمية':(it.u||'الكمية');$('shM').textContent=Array.isArray(it.ids)&&it.ids.length?it.g+' · '+(it.ids.length>6?it.ids.slice(0,6).join('، ')+' و'+(it.ids.length-6)+' كمان':it.ids.join('، ')):codeTxt(it);
+ $('shN').textContent=it.n;$('shRn').hidden=$('shRm').hidden=!canRen(it);$('ex').placeholder=isBr()?'الكمية':(it.u||'الكمية');$('shM').textContent=Array.isArray(it.ids)&&it.ids.length?it.g+' · '+(it.ids.length>6?it.ids.slice(0,6).join('، ')+' و'+(it.ids.length-6)+' كمان':it.ids.join('، ')):codeTxt(it);
  if(months[cur]?.as){$('shBl').textContent='العدد الدفتري';$('shB').className='num';$('shB').textContent=fmt(it.b)}else if(isBr()){$('shBl').textContent='الوحدة';$('shB').textContent=it.u||'—';$('shB').className='u'}else{$('shBl').textContent='الرصيد الدفتري';$('shB').className='num';$('shB').textContent=fmt(it.b)}
  $('zB').classList.toggle('on',!!(c?.entries?.length===1&&c.entries[0].z));
  const pk=Array.isArray(it.p)?it.p:autoPacks(it);$('pk').innerHTML=''+(/اللحوم/.test(it.g||"")&&/^(kilo|kg|كيلو|كجم|ك)$/i.test(String(it.u||"").trim())?`<button class="tr" data-tr="6">سطوار</button>`:"")+pk.map((p,i)=>`<button data-f="${p.f}" data-l="${esc(p.l)}">${esc(p.l)}${p.h?'':` <span class="num">×${fmt(p.f)}</span>`}</button>`).join('');
@@ -782,7 +782,7 @@ function logH(ev){
  try{const a=JSON.parse(ls?.getItem('jard:h')||'[]');a.push(e);ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}catch(x){}
  qHist(e);if(hOpen)hLocal();
 }
-const KT={unit:'خلّص موقع أو مجموعة',reopen:'فتح موقع أو مجموعة تاني',photo:'صورة',unphoto:'حذف صورة',sign:'إمضاء',unsign:'حذف إمضاء',add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',itname:'تعديل اسم صنف',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',erp:'ملف ERP',name:'تعديل اسم',parts:'المشاركين'};
+const KT={unit:'خلّص موقع أو مجموعة',reopen:'فتح موقع أو مجموعة تاني',photo:'صورة',unphoto:'حذف صورة',sign:'إمضاء',unsign:'حذف إمضاء',add:'إضافة كمية',del:'حذف إدخال',clr:'مسح جرد صنف',wipe:'مسح كل الكميات',up:'رفع كشف رصيد',delsheet:'مسح الشيت',zero:'رصيد صفر',note:'ملاحظة',resp:'اسم مسئول',additem:'صنف جديد',itname:'تعديل اسم صنف',delitem:'حذف صنف',newbr:'جرد فرع جديد',close:'قفل الجرد',approve:'اعتماد الجرد',cat:'قايمة الأصناف',erp:'ملف ERP',name:'تعديل اسم',parts:'المشاركين'};
 /* "from 12 to 14" when the event knows the total before (older events only had the total after) */
 const prTo=e=>e.pr!=null?`من <b class="num">${fmt(+e.pr)}</b> لـ <b class="num">${fmt(+e.tot)}</b>`:`<b class="num">${fmt(+e.tot)}</b>`;
 function evText(e){
@@ -802,6 +802,7 @@ function evText(e){
   case 'resp':return e.v?`${esc(e.x)}: <b>${esc(e.v)}</b>`:`مسح اسم ${esc(e.x)}`;
   case 'note':return e.x?`ملاحظة: <b>${esc(e.x)}</b>`:'مسح الملاحظة';
   case 'additem':return `ضاف صنف جديد للقايمة${e.u?' — الوحدة '+esc(e.u):''}`;
+  case 'delitem':return 'حذف الصنف من الجرد'+(e.x?` (كان عليه <b class="num">${esc(e.x)}</b>)`:'');
   case 'itname':return `عدّل اسم الصنف من <b>${esc(e.o||'')}</b> لـ <b>${esc(e.n||'')}</b>`;
   case 'newbr':return `بدأ <b>${esc(e.ml||'')}</b>`;
   case 'name':return `عدّل الاسم${e.o?' من <b>'+esc(e.o)+'</b>':''} لـ <b>${esc(e.x||'')}</b>`;
@@ -1067,7 +1068,7 @@ $('aiGo').onclick=()=>{if(!canWrite()){$('ai').classList.remove('on');return toa
  if(aiFrom==='sheet'&&openKey)jump(it);else{fQ='';$('q').value='';render();openSheet(it)}
  toast('اتضاف '+n)};
 
-/* an item added inside the count: whoever added it can fix its name. Items from the list or the uploaded sheet can't be renamed here */
+/* an item added inside the count: whoever added it can fix its name or take it out. Items from the list or the uploaded sheet can't be renamed here */
 function itBy(it){if(it.ab)return it.ab;const m=months[cur];if(IND(m))return m.owner;/* added before 3.27: the log knows who */
  try{return JSON.parse(ls?.getItem('jard:h')||'[]').find(e=>e.k==='additem'&&e.m===cur&&e.c===it.c&&e.w===it.w)?.by||null}catch(e){return null}}
 const canRen=it=>!!it?.local&&canWrite()&&(!CLOUD||!months[cur]?.owner||itBy(it)===ME());
@@ -1077,6 +1078,16 @@ $('rnX').onclick=()=>$('rnD').classList.remove('on');$('rnI').onkeydown=e=>{if(e
 $('rnGo').onclick=()=>{const n=$('rnI').value.replace(/\s+/g,' ').trim(),it=rnK?.[0]===cur?findItem(rnK[1]):null;$('rnI').classList.toggle('bad',!n);if(!n)return toast('اكتب اسم الصنف');
  $('rnD').classList.remove('on');if(!it||!canRen(it))return toast('الصنف ده مش متاح للتعديل دلوقتي');const o=it.n;if(n===o)return;
  it.n=n;if(it.xi)qItem(cur,it);saveMonth(cur);logH({k:'itname',c:it.c,n,w:it.w,o});render();if(openKey)sheetFill();toast('✓ الاسم بقى '+n)};
+$('shRm').onclick=async()=>{const sid=cur,k=openKey,it=findItem(k);if(!canRen(it))return;const other=()=>(counts[k]?.entries||[]).some(e=>e.u&&ME()&&e.u!==ME()),no=()=>toast('فيه موظف تاني سجّل كمية على الصنف ده، فمينفعش يتحذف. خليه يمسح كميته الأول',5000);if(other())return no();
+ const c=counts[k],ph=phLive(cur).filter(p=>p.k===k),w=[c?.entries?.length?'الكمية المتسجلة عليه ('+fmt(c.total)+')':'',notes[k]?'الملاحظة':'',ph.length?'الصور':''].filter(Boolean);
+ if(!(await confirmBox('تحذف '+it.n+'؟','الصنف هيتشال من الجرد ده عند الكل'+(w.length?'، ومعاه '+w.join(' و'):'')+'.','أيوه احذفه')))return;
+ if(cur!==sid||findItem(k)!==it||!canRen(it))return toast('الصنف ده مش متاح للحذف دلوقتي');if(other())return no();
+ const E=counts[k]?.entries||[],tot=E.length?counts[k].total:null;if(E.length){delete counts[k];lsSave();qEntries(cur,k,E,[])}
+ if(notes[k]){delete notes[k];try{ls?.setItem('jard:n:'+cur,JSON.stringify(notes))}catch(e){}qNote(cur,k,'')}
+ if(ph.length){const a=phAll(cur);for(const p of a)if(p.k===k&&!p.d)p.d=1;if(phPut(cur,a))for(const p of ph)if(p.up)qPhoto(cur,{...p,d:1});else JardPhotos.del(p.id)}
+ /* on its own row: marked, not removed. If someone else's quantity on it arrives late, it comes back with it */
+ if(it.xi)qItem(cur,{...it,del:1});months[cur].items=months[cur].items.filter(i=>i!==it);saveMonth(cur);
+ logH({k:'delitem',c:it.c,n:it.n,w:it.w,...(tot!=null?{x:fmt(tot)}:{})});closeSheet();head();filters();render();toast('اتحذف '+it.n)};
 
 /* item catalog (branch list) with versions */
 /* item lists: br = branch items (server id "branch"), eq = equipment (server id "eq") */
@@ -1460,7 +1471,7 @@ async function elsewhere(id,ids){const out=new Set();for(let i=0;i<ids.length;i+
 async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{};const q=`sheet_id=eq.${enc(id)}`;const had=c.e||c.n?null:hadBefore(id);
  const E=await selAll('entries',`select=id,k,user_id,e,v,z,t,deleted,updated_at&${q}&updated_at=gte.${enc(back(c.e||T0))}&order=updated_at.asc`);
  const N=await selAll('notes',`select=k,txt,updated_at&${q}&updated_at=gte.${enc(back(c.n||T0))}&order=updated_at.asc`);
- const I=await selAll('sheet_items',`select=id,item,updated_at&${q}&updated_at=gte.${enc(back(c.i||T0))}&order=updated_at.asc`);
+ const I=await selAll('sheet_items',`select=id,item,user_id,updated_at&${q}&updated_at=gte.${enc(back(c.i2||T0))}&order=updated_at.asc`);
  const H=await selAll('history',`select=id,user_id,ev,created_at&${q}&created_at=gte.${enc(back(c.h||T0))}&order=created_at.asc`);
  /* signatures: a server without the table yet (SQL not run) mustn't stop the rest of the sync */
  const PR=await selAll('photos',`select=id,k,cap,t,user_id,deleted,updated_at&${q}&updated_at=gte.${enc(back(c.p||T0))}&order=updated_at.asc`).catch(()=>[]);
@@ -1503,14 +1514,19 @@ async function pullSheetData(id){const sc=CL.get('jard:sc',{});const c=sc[id]||{
   for(const r of G){if(pg.has('g:'+r.id))continue;const v={id:r.id,n:r.name,p:r.place||null,img:r.img,t:r.t,u:r.user_id};if(r.deleted)v.d=1;
    const i=a.findIndex(y=>y.id===r.id);if(i<0)a.push(v);else if(!!a[i].d!==!!v.d||a[i].img!==v.img)a[i]=v;else continue;x=true}
   if(x){sigsPut(id,a);ch=true}}
- if(I.length){let a=false;const pi=CL.pendingKeys('sheet_items');for(const r of I){const it={...r.item,xi:1};if(!it.id)it.id=r.id;if(addExtra(m,it)){a=true;continue}
+ if(I.length){let a=false;const pi=CL.pendingKeys('sheet_items');for(const r of I){if(pi.has('i:'+r.id))continue;const it={...r.item,xi:1};if(!it.id)it.id=r.id;if(!it.ab)it.ab=r.user_id;const o=m.items.find(i=>i.xi&&key(i)===key(it));
+  /* taken out by whoever added it: gone here too, unless a quantity is still on it */
+  if(it.del){delete it.del;if(!cc[key(it)]?.entries?.length){if(o){m.items=m.items.filter(i=>i!==o);a=true}continue}}
+  if(addExtra(m,it)){a=true;continue}
   /* already here: whoever added it may have fixed its name */
-  const o=m.items.find(i=>i.xi&&key(i)===key(it));if(o&&o.n!==it.n&&!pi.has('i:'+r.id)){o.n=it.n;a=true}}if(a){saveMonthRaw(id);ch=true}}
+  if(o&&(o.n!==it.n||!o.ab)){o.n=it.n;o.ab=it.ab;a=true}}if(a){saveMonthRaw(id);ch=true}}
  if(H.length){try{const a=JSON.parse(ls?.getItem('jard:h')||'[]');const seen=new Set(a.map(e=>e.id).filter(Boolean));let add=0;
    for(const r of H)if(!seen.has(r.id)){a.push({...r.ev,id:r.id,by:r.user_id});add++}
    if(add){a.sort((x,y)=>String(x.t).localeCompare(String(y.t)));ls?.setItem('jard:h',JSON.stringify(a.slice(-5000)))}}catch(e){}}
+ /* a quantity on an item that isn't here (taken out, then someone who was offline counted it): read the added items again */
+ const lost=E.some(r=>!r.deleted&&!m.items.some(i=>key(i)===r.k));
  const mx=(L,f,o)=>L.reduce((a,r)=>r[f]>a?r[f]:a,o||T0);
- {const s=CL.get('jard:sc',{});s[id]={p:mx(PR,'updated_at',c.p),g:mx(G,'updated_at',c.g),e:okE?mx(E,'updated_at',c.e):c.e,n:okN?mx(N,'updated_at',c.n):c.n,i:mx(I,'updated_at',c.i),h:mx(H,'created_at',c.h),a:mx(A,'updated_at',c.a)};CL.put('jard:sc',s)}
+ {const s=CL.get('jard:sc',{});s[id]={p:mx(PR,'updated_at',c.p),g:mx(G,'updated_at',c.g),e:okE?mx(E,'updated_at',c.e):c.e,n:okN?mx(N,'updated_at',c.n):c.n,i2:lost?T0:mx(I,'updated_at',c.i2),h:mx(H,'created_at',c.h),a:mx(A,'updated_at',c.a)};CL.put('jard:sc',s)}
  return ch}
 async function pullCatalog(){const rows=(await CL.rest.sel('catalog','select=id,v,items,at,by&id=in.(branch,eq)'))||[];
  for(const t of ['br','eq']){const x=rows.find(r=>r.id===(t==='eq'?'eq':'branch'));const C=getCat(t);const pend=catPend(t);
@@ -1806,7 +1822,7 @@ async function admReopen(id,g,b){const r=admRows.find(x=>x.id===id);
  if(!(await confirmBox('تفتح '+g+' تاني؟','هيرجع مفتوح عند اللي عليه لحد ما يدوس "إنهاء الجرد" من جديد، والجرد هيرجع "شغال". الكميات زي ما هي.','افتحه')))return;
  busy(b,true,'…');try{await CL.rest.rpc('open_unit',{sid:id,unit:g});logH({k:'reopen',x:g,mm:id,ml:sheetName(r)});toast('اتفتح '+g);sync();await admLoad(true)}catch(e){toast(authErr(e));busy(b,false,'افتحه تاني')}}
 /* what changed after closing: item, change, who and when (from the history) */
-const EDK=['add','del','clr','wipe','zero','note','resp','additem','itname'];
+const EDK=['add','del','clr','wipe','zero','note','resp','additem','itname','delitem'];
 async function admEdits(id){const r=admRows.find(x=>x.id===id);if(!r)return;$('edP').textContent=sheetName(r);$('edL').innerHTML='<div class="empty">جارٍ التحميل…</div>';$('edD').classList.add('on');
  try{if(r.grp){if(!admU[id])await admUnits(id);if(!months[id])await admSheet(id)}
   const U=r.grp?new Map((admU[id]||[]).filter(u=>u.closed).map(u=>[u.g,u.closed])):null,from=U?[...U.values()].sort()[0]:r.closed_at;if(!from)throw new Error('الجرد ده لسه مفتوح');
@@ -1967,7 +1983,7 @@ async function erpPick(id){const r=erp.L?.find(x=>x.id===id);if(!r||erp.busy)ret
  try{let m,C;
   if(r.own&&months[id]){m=months[id];C=id===cur?counts:JSON.parse(ls?.getItem('jard:c:'+id)||'{}')}
   else{const q='sheet_id=eq.'+enc(id);const [R,I,E]=await Promise.all([CL.rest.sel('sheets','select=id,kind,owner,parts,closed_at,approved_at,updated_at,grp,data&deleted=eq.false&id=eq.'+enc(id)),selAll('sheet_items','select=id,item&'+q+'&order=id.asc'),selAll('entries','select=id,k,v&deleted=eq.false&'+q+'&order=id.asc')]);
-   if(!R?.[0])throw new Error('gone');m=fromRow(R[0]);for(const x of I){const it={...x.item,xi:1};if(!it.id)it.id=x.id;addExtra(m,it)}
+   if(!R?.[0])throw new Error('gone');m=fromRow(R[0]);for(const x of I){const it={...x.item,xi:1};if(!it.id)it.id=x.id;if(it.del&&!E.some(e=>e.k===key(it)))continue;delete it.del;addExtra(m,it)}
    C={};for(const e of E){const x=C[e.k]||(C[e.k]={entries:[],total:0});x.entries.push(e);x.total+=+e.v}}
   if(erp!==me)return;me.m={id,branch:r.br,month:r.mo};me.items=erpItems(m,C);me.step=3;me.sec=me.fq='';me.busy='';erpPlan()}
  catch(e){me.busy='';if(!e?.net)console.error(e);toast(e?.net?'النت فصل — جرّب تاني':'معرفتش أفتح الجرد ده — جرّب تاني');if(erp===me)erpDraw()}}
@@ -2060,7 +2076,7 @@ erpWide.addEventListener('change',()=>{if(erp?.step===3&&$('erp').classList.cont
  E.ondrop=e=>{e.preventDefault();dz(false);const f=e.dataTransfer.files[0];if(f&&erp?.step===1)erpFile(f)}}
 $('erpL').onkeydown=e=>{if(e.target.id==='erpUp'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('erpIn').click()}};
 $('erpQ').oninput=erpFind;$('erpKX').onclick=()=>$('erpK').classList.remove('on');$('erpKL').onclick=e=>{const b=e.target.closest('[data-c]');if(b)erpSet(b.dataset.c)};
-const cleanIt=i=>{const o={c:i.c,n:i.n,g:i.g,u:i.u};if(i.w!=null)o.w=i.w;if(i.b!=null)o.b=i.b;if(i.o!=null)o.o=i.o;if(i.id)o.id=i.id;if(Array.isArray(i.p))o.p=i.p;if(i.local)o.local=1;if(i.xi)o.xi=1;if(i.ab)o.ab=i.ab;if(i.gone)o.gone=1;if(i.a!=null)o.a=i.a;if(Array.isArray(i.ids))o.ids=i.ids;if(i.k)o.k=i.k;return o};
+const cleanIt=i=>{const o={c:i.c,n:i.n,g:i.g,u:i.u};if(i.w!=null)o.w=i.w;if(i.b!=null)o.b=i.b;if(i.o!=null)o.o=i.o;if(i.id)o.id=i.id;if(Array.isArray(i.p))o.p=i.p;if(i.local)o.local=1;if(i.xi)o.xi=1;if(i.ab)o.ab=i.ab;if(i.del)o.del=1;if(i.gone)o.gone=1;if(i.a!=null)o.a=i.a;if(Array.isArray(i.ids))o.ids=i.ids;if(i.k)o.k=i.k;return o};
 const clean=m=>({...m,items:m.items.map(cleanIt)});
 const saveMonth=id=>{try{ls?.setItem('jard:m:'+id,JSON.stringify(clean(months[id])))}catch(e){toast('مساحة التخزين مش كفاية')}qSheet(id)};
 async function lsAll(){const o={v:1,at:new Date().toISOString(),months:{},counts:{},notes:{},sg:{},ph:{},phf:{},hist:[],cat:getCat('br'),catEq:getCat('eq')};
@@ -2079,8 +2095,9 @@ async function srvAll(step){
  const o={v:2,all:1,at:new Date().toISOString(),months:{},counts:{},notes:{},sg:{},ph:{},phf:{},asg:{},done:{},hist:[],cat:getCat('br'),catEq:getCat('eq'),people:PF,allowed:AL};
  for(const r of R){const m=fromRow(r);delete m.srv;delete m.foreign;m.ownerName=nm.get(r.owner)||'';if(r.deleted)m.deleted=1;o.months[r.id]=m;o.counts[r.id]={};o.notes[r.id]={};o.sg[r.id]=[];o.ph[r.id]=[];o.asg[r.id]=[];o.done[r.id]=[]}
  const each=async(t,q,f)=>{for(const r of await selAll(t,q))if(o.months[r.sheet_id])f(r,r.sheet_id)};
- await each('sheet_items','select=id,sheet_id,item&order=id.asc',(r,s)=>{const it={...r.item,xi:1};if(!it.id)it.id=r.id;addExtra(o.months[s],it)});
+ const dl=[];await each('sheet_items','select=id,sheet_id,item,user_id&order=id.asc',(r,s)=>{const it={...r.item,xi:1};if(!it.id)it.id=r.id;if(!it.ab)it.ab=r.user_id;if(it.del)dl.push([s,it]);else addExtra(o.months[s],it)});
  step('الكميات');await each('entries','select=id,sheet_id,k,user_id,e,v,z,t&deleted=eq.false&order=id.asc',(r,s)=>{const c=o.counts[s],x=c[r.k]||(c[r.k]={entries:[],total:0});const e={id:r.id,e:r.e,v:+r.v,t:r.t,u:r.user_id};if(r.z)e.z=1;x.entries.push(e)});
+ for(const [s,it] of dl)if(o.counts[s][key(it)]){delete it.del;addExtra(o.months[s],it)}
  for(const c of Object.values(o.counts))for(const x of Object.values(c)){x.entries.sort((a,b)=>String(a.t).localeCompare(String(b.t)));x.total=Math.round(x.entries.reduce((a,e)=>a+e.v,0)*1e6)/1e6}
  await each('notes','select=sheet_id,k,txt&order=sheet_id.asc,k.asc',(r,s)=>{if(r.txt)o.notes[s][r.k]=r.txt});
  await each('assign','select=sheet_id,g,user_id,active&order=sheet_id.asc,g.asc,user_id.asc',(r,s)=>o.asg[s].push({g:r.g,u:r.user_id,a:!!r.active}));

@@ -339,12 +339,20 @@ language plpgsql as $$ begin new.created_at := now(); return new; end $$;
 drop trigger if exists history_stamp on public.history;
 create trigger history_stamp before insert on public.history for each row execute function public.history_stamp();
 
+-- صنف ضافه موظف وبعدين حذفه: الصف بيفضل ومتعلّم عليه (del)، ومبيتحسبش إلا لو لسه عليه كمية متسجلة
+create or replace function public.live_item(sid text, it jsonb) returns boolean
+language sql stable security definer set search_path = public as
+$$ select coalesce(it->>'del', '') = '' or exists (
+  select 1 from public.entries e where e.sheet_id = sid and not e.deleted
+    and e.k = (it->>'c') || '|' || coalesce(it->>'w', '') || coalesce('|' || nullif(it->>'k', ''), '')) $$;
+revoke execute on function public.live_item(text, jsonb) from public, anon, authenticated;
+
 -- مواقع (أو مجموعات) الجرد المتوزع وكل واحد اتقفل امتى. d = أصناف الجرد (عشان تتحسب وقت الحفظ نفسه)
 create or replace function public.sheet_units(sid text, d jsonb) returns table (g text, closed_at timestamptz, forced boolean, free boolean)
 language sql stable security definer set search_path = public as
 $$ with gs as (
     select coalesce(i->>'a', i->>'g') as g from jsonb_array_elements(coalesce(d->'items', '[]'::jsonb)) i
-    union select coalesce(si.item->>'a', si.item->>'g') from public.sheet_items si where si.sheet_id = sid),
+    union select coalesce(si.item->>'a', si.item->>'g') from public.sheet_items si where si.sheet_id = sid and public.live_item(sid, si.item)),
   who as (
     select a.g, count(*) filter (where al.email is not null) as n,
       count(*) filter (where al.email is not null and ud.at is null) as waiting, max(ud.at) as at
@@ -498,7 +506,7 @@ create or replace function public.sheet_keys(sid text) returns table (k text, g 
 language sql stable security definer set search_path = public as
 $$ with it as (
     select i from public.sheets s, jsonb_array_elements(coalesce(s.data->'items', '[]'::jsonb)) i where s.id = sid
-    union all select si.item from public.sheet_items si where si.sheet_id = sid),
+    union all select si.item from public.sheet_items si where si.sheet_id = sid and public.live_item(sid, si.item)),
   ks as (select (i->>'c') || '|' || coalesce(i->>'w', '') || coalesce('|' || nullif(i->>'k', ''), '') as k, min(coalesce(i->>'a', i->>'g')) as g from it group by 1),
   dn as (select distinct e.k from public.entries e where e.sheet_id = sid and not e.deleted)
   select ks.k, ks.g, dn.k is not null from ks left join dn on dn.k = ks.k $$;
@@ -671,7 +679,7 @@ drop policy if exists sheet_items_ins on public.sheet_items;
 create policy sheet_items_ins on public.sheet_items for insert to authenticated
   with check (user_id = auth.uid() and public.can_write_group(sheet_id, coalesce(item->>'a', item->>'g')));
 drop policy if exists sheet_items_upd on public.sheet_items;
--- اللي ضاف الصنف بس هو اللي يعدّله (اسمه)
+-- اللي ضاف الصنف بس هو اللي يعدّل اسمه أو يحذفه
 create policy sheet_items_upd on public.sheet_items for update to authenticated
   using (user_id = auth.uid() and public.can_write_group(sheet_id, coalesce(item->>'a', item->>'g'))) with check (user_id = auth.uid() and public.can_write_group(sheet_id, coalesce(item->>'a', item->>'g')));
 
@@ -901,7 +909,7 @@ $$ with l as (
     where l.scope is null or coalesce(e.i->>'a', e.i->>'g') = any (l.scope)),
   ext as (
     select si.item, si.updated_at from l join public.sheet_items si on si.sheet_id = l.id
-    where l.scope is null or coalesce(si.item->>'a', si.item->>'g') = any (l.scope)),
+    where public.live_item(l.id, si.item) and (l.scope is null or coalesce(si.item->>'a', si.item->>'g') = any (l.scope))),
   ks as (
     select (i->>'c') || '|' || coalesce(i->>'w', '') as k from its
     union select (item->>'c') || '|' || coalesce(item->>'w', '') from ext)
