@@ -1945,7 +1945,7 @@ const erpIn=i=>erpSp(i.w)===erpSp(erp.S.wh);
 function erpCodes(){const M=new Map();for(const c of erp.S.byCode.keys()){const k=erpSp(c);M.set(k,M.has(k)?null:c)}return c=>!c||erp.S.byCode.has(c)?c:M.get(erpSp(c))||c}
 function erpItems(m,C,wh){const cd=wh?erpCodes():c=>c;const L=(wh?m.items.filter(erpIn):m.items).map(i=>{const x=C[key(i)];return {id:erpId(i),c:cd(erpCode(i)),n:i.n,g:i.g||'',u:i.u||'',fresh:erpFresh(i),counted:!!x?.entries?.length,total:+x?.total||0}});
  /* a quantity whose item is no longer in the list: shown, never dropped quietly */
- const ks=new Set(m.items.map(key));for(const [k,x] of Object.entries(C))if(!ks.has(k)&&x?.entries?.length&&(!wh||erpSp(k.split('|')[1])===erpSp(erp.S.wh)))L.push({id:'o:'+k,c:k.split('|')[0].replace(/^x-.*/,''),n:'صنف اتشال من القايمة',g:'',u:'',orphan:1,counted:true,total:+x.total||0});
+ const ks=new Set(m.items.map(key));for(const [k,x] of Object.entries(C))if(!ks.has(k)&&x?.entries?.length&&(!wh||erpSp(k.split('|')[1])===erpSp(erp.S.wh)))L.push({id:'o:'+k,fresh:k.split('|')[2]==='f',c:k.split('|')[0].replace(/^x-.*/,''),n:'صنف اتشال من القايمة',g:'',u:'',orphan:1,counted:true,total:+x.total||0});
  return L}
 function erpOpen(){if(!erp||erp.step===4||erp.me!==ME())erp={me:ME(),step:1};else if(erp.step===3)erp.step=2;
  $('erp').classList.add('on');if(erp.step===2)erpList();else erpDraw()}
@@ -2015,7 +2015,7 @@ function erpDraw(){const e=erp,st=e.step;erpSecs=[];$('erp').dataset.st=st;
    +(!L?'<div class="empty">جارٍ التحميل…</div>':!L.length?'<div class="empty">'+(two&&!erpAll&&e.L.length?'مفيش جرد فروع باسمك. شوف "كل الجرود".':(e.note?'':'مفيش جرد فروع'))+'</div>':'<div class="ecs">'+L.map(r=>{const p=r.n?Math.min(100,Math.floor(r.d/r.n*100)):0;
     return '<div class="cr"><div class="arh"><b>'+(r.wh?esc(r.t):'فرع '+esc(r.br)+' · '+esc(moLbl(r.mo)))+'</b>'+(!r.wh&&r.br===w?'<span class="tag t-cur">فرع الشيت</span>':'')+(r.appr?'<span class="tag t-appr">اتعمد ✓</span>':r.closed?'<span class="tag t-lock">مقفول</span>':'')+'</div>'+(r.by?'<small>'+esc(r.by)+'</small>':'')+'<div class="crp"><div class="bar"><i style="width:'+p+'%"></i></div><b class="num">'+p+'%</b></div><small>اتجرد <b class="num">'+r.d+'</b> من <span class="num">'+r.n+'</span></small><button class="bt'+(r.wh||r.br===w?' pri':'')+'" data-erp="'+esc(r.id)+'" type="button"'+(e.busy?' disabled':'')+'>'+(e.busy===r.id?'بيتفتح…':'اختار')+'</button></div>'}).join('')+'</div>')}
  if(st===3){const P=e.P,q=i=>fmt(i.total),mem=erpMem().it;const sub=(i,x)=>[i.c?'كود '+i.c:'من غير كود',i.g,x&&x!=='من غير كود'?x:''];
-  const inList=new Map(e.items.filter(i=>i.c).map(i=>[i.c,i]));
+  const inList=new Map(e.items.filter(i=>i.c&&!i.fresh).map(i=>[i.c,i]));
   if(P.neg.length)h+=erpBox('أصناف إجماليها بالسالب',P.neg.length,P.neg.map(i=>erpRow(i.n,sub(i),q(i))).join(''),{k:'neg',s:'إجماليها بالسالب',x:'nn nb',top:1,open:1,cls:'red',d:P.negOut.length?'السالب مينفعش يترفع على ERP. صلّح الكمية في الجرد الأول وارجع هنا.':'مش هتتكتب بالسالب في الملف، بس راجعها.'});
   h+=P.left.length?erpBox('أصناف متنقلتش',P.left.length,P.left.map((x,i)=>erpRow(x.it.n,sub(x.it,erpWhy(x)),q(x.it),x.it.orphan?'':'<button class="bt sm2" data-lk="'+i+'" type="button">اربط</button>')).join('')+'<div class="prm"><button class="bt sm2" id="erpX" type="button">نزّل القايمة اكسيل</button></div>',{k:'left',x:P.left.some(x=>x.why!=='nocode')?'':'nn',top:1,open:1,cls:'amb',d:'عليها كمية في الجرد وملهاش مكان في الشيت. اربطها بكود ERP، أو هتفضل برّه الملف.'})
    :'<div class="prg ert"><div class="prh"><b>كل الكميات لقت مكانها في الشيت ✓</b></div></div>';
@@ -2025,14 +2025,14 @@ function erpDraw(){const e=erp,st=e.step;erpSecs=[];$('erp').dataset.st=st;
   const out=e.m.wh?erpOut():[];
   if(out.length)h+=erpBox('عليها رصيد في السيستم ومش موجودة في الجرد',out.length,out.map(r=>erpRow(r.n||r.c,['كود '+r.c],fmt(r.q))).join(''),{k:'out',s:'رصيد ومش في الجرد',x:'nn ng nb',q:'رصيد السيستم',cls:'red',d:'هتبقى صفر في السيستم. لو دي مجموعة لسه متضافتش للجرد، ضيفها واجردها الأول.'});
   h+=erpBox('كان عليها رصيد في السيستم وهتبقى صفر',P.gone.length-out.length,P.gone.filter(r=>!out.includes(r)).map(r=>{const i=inList.get(r.c);return erpRow(r.n||r.c,['كود '+r.c,'',!i?'مش في قايمة الفروع':i.counted?'اتجرد ومفيش كمية اتنقلت':'متجردش'],fmt(r.q))}).join(''),{k:'gone',s:'كان عليها رصيد وهتبقى صفر',x:'ng nb',q:'رصيد السيستم'});
-  if(P.skip.length)h+=erpBox('فريش متجاهل',P.skip.length,P.skip.map(i=>erpRow(i.n,sub(i),q(i))).join(''),{k:'skip',x:'nn nb',d:'كوده نفس كود الصنف الخام، فبيتكتب الخام بس.'});
+  if(P.skip.length)h+=erpBox('فريش متجاهل',P.skip.length,P.skip.map(i=>erpRow(i.n,sub(i),q(i))).join(''),{k:'skip',x:'nn nb',d:'قسم اللحوم الفريش مش بيتنقل خالص. أكواده في الشيت بتفضل برصيد السيستم زي ما هو، ولو الكود عليه صنف خام بيتكتب الخام بس.'});
   const L=P.moved.filter(x=>x.lk);if(L.length)h+=erpBox('أصناف مربوطة بكود ERP',L.length,L.map(x=>erpRow(x.it.n,sub(x.it,'← ERP '+x.lk+(mem[x.it.id]?.n?' '+mem[x.it.id].n:'')),q(x.it),'<button class="bt sm2" data-un="'+esc(x.it.id)+'" type="button">فك</button>')).join(''),{k:'lk',s:'مربوطة بكود ERP'});
   h='<div class="erv"><div class="era"><div class="hd2">'+esc(erpTtl())+'</div>'+sm+'<nav class="ernv" aria-label="قوايم المراجعة">'+erpSecs.map(s=>'<button type="button" data-go="'+s.k+'" class="'+s.cls+'"><span>'+s.s+'</span><em class="num">'+s.n+'</em></button>').join('')+'</nav></div><div class="erm"><input class="srch" id="erpFq" type="search" placeholder="🔍 دوّر بالاسم أو الكود في القايمة" aria-label="دوّر في القايمة" value="'+esc(e.fq||'')+'">'+h+'</div>';
   h+='<p class="ehint">الـ Batch ('+e.S.batch+' صف) مش هيتلمس، والتغيير في عمود qty بس.</p></div>'}
  if(st===4)h='<div class="prg"><div class="prh"><b>✓ الملف جاهز للرفع على ERP</b><small dir="auto">'+esc(e.out)+'</small></div></div><p class="ewarn"><b>متفتحش الملف في Excel وتحفظه قبل الرفع.</b><br>Excel بيبوّظ العربي والأكواد. ارفعه على ERP زي ما نزل.</p><p class="ehint">'+esc(erpTtl())+': اتنقل '+erpIt(e.P.moved.length)+(e.P.left.length?'، ومتنقلش '+erpIt(e.P.left.length):'')+'.</p>';
  $('erpL').innerHTML=h;if(st===3)erpSec(e.sec)}
 async function erpDown(){const P=erp.P;
- if(!P.counted.length)return toast('الجرد ده مفيهوش ولا كمية');
+ if(P.counted.length===P.skip.length)return toast('الجرد ده مفيهوش كمية تتنقل');
  if(P.negOut.length)return toast('فيه '+erpIt(P.negOut.length)+' بالسالب. صلّح الكمية في الجرد الأول',4000);
  const a=[];if(P.left.length)a.push('أصناف عليها كمية ومش هتتنقل للملف: '+P.left.length+'.');if(P.none.length)a.push('أصناف متجردتش وهتبقى صفر: '+P.none.length+'.');
  const out=erp.m.wh?erpOut().length:0;if(out)a.push('أصناف عليها رصيد في السيستم ومش في الجرد أصلاً، وهتبقى صفر: '+out+'.');
